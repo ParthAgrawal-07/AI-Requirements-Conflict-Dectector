@@ -2,14 +2,22 @@
 
 import json
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 import pytest
+from sqlalchemy.orm import Session
 
 from app.classification.budget import CountingBudget
 from app.classification.llm_client import FakeTransport, LLMClient
-from app.classification.narrative import NarrativeOutput, contradictions, known_ids, write
-from app.models import ConsequenceReport
+from app.classification.narrative import (
+    NarrativeOutput,
+    attach,
+    contradictions,
+    known_ids,
+    write,
+)
+from app.models import ChangeRequest, ConsequenceReport, Requirement
 
 
 def report(*, risk: str = "high", failing: bool = True) -> ConsequenceReport:
@@ -181,3 +189,46 @@ def test_the_model_sees_the_structured_report_only() -> None:
     assert "<report>" in user and "&quot;risk_level&quot;: &quot;high&quot;" in user
     assert "RCR-1 on REQ-014" in user
     assert '"summary"' in system  # the output schema is in the system prompt
+
+
+def test_a_malformed_reply_uses_up_one_attempt() -> None:
+    transport = FakeTransport(["not json", _reply(FAITHFUL)])
+    narrative, calls = write(
+        report(),
+        change_request_key="RCR-1",
+        requirement_label="REQ-014",
+        llm=LLMClient(transport),
+        project_id=None,
+    )
+    assert narrative is not None and narrative["summary"] == FAITHFUL
+    assert calls == 2
+    assert "Your previous reply was not valid" not in transport.calls[1][1]  # retries=0
+
+
+def test_attach_writes_the_narrative_onto_the_report_and_counts_its_calls(
+    db_session: Session, make_requirement: Callable[..., Requirement]
+) -> None:
+    requirement = make_requirement(source_req_id="REQ-014")
+    change_request = ChangeRequest(number=1, project_id=requirement.project_id,
+                                   requirement_id=requirement.id)  # fmt: skip
+    consequence = report()
+    transport = FakeTransport([_reply(FAITHFUL)])
+
+    assert attach(db_session, consequence, change_request, LLMClient(transport)) is True
+
+    assert consequence.narrative is not None and consequence.narrative["summary"] == FAITHFUL
+    assert consequence.llm_calls == 1
+    assert "RCR-1 on REQ-014" in transport.calls[0][1]
+
+
+def test_attach_without_a_narrative_keeps_none_and_names_a_missing_requirement_generically(
+    db_session: Session,
+) -> None:
+    change_request = ChangeRequest(number=3, project_id=uuid.uuid4(), requirement_id=uuid.uuid4())
+    consequence = report()
+    transport = FakeTransport([])
+
+    assert attach(db_session, consequence, change_request, LLMClient(transport)) is False
+
+    assert consequence.narrative is None and consequence.llm_calls == 1
+    assert "RCR-3 on the requirement" in transport.calls[0][1]
