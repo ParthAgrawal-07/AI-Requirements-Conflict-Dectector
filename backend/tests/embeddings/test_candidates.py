@@ -280,3 +280,15 @@ def test_two_runs_at_once_share_one_pair(
     assert (earlier.created, later.created) == (1, 0)
     assert earlier.pending == [pair.id]
     assert later.pending == []
+
+
+def test_a_pair_still_waiting_to_be_classified_stays_pending_without_a_reopen(
+    db_session: Session, project: Project, add_document: Callable[..., list[Requirement]]
+) -> None:
+    add_document(project, TIMEOUT_A, TIMEOUT_B, UNRELATED)
+    first = generate_candidates(db_session, project.id, threshold=0.3)
+
+    again = generate_candidates(db_session, project.id, threshold=0.3)
+
+    assert again.pending == first.pending
+    assert again.created == 0 and again.reopened == 0
