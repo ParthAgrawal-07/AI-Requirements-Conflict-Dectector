@@ -28,9 +28,10 @@ import { ProjectCreatePage } from "../features/setup/ProjectCreatePage";
 import { ProjectSetupLayout } from "../features/setup/SetupBanner";
 import { SetupWizard } from "../features/setup/SetupWizard";
 import { WorkspaceActions } from "../features/setup/WorkspaceActions";
+import { BaselineList } from "../features/baselines/BaselineList";
+import { SrsPage } from "../features/srs/SrsPage";
 import { AppShell } from "./AppShell";
 import { useAuth } from "./auth";
-import { ComingSoon } from "./ComingSoon";
 
 /** Routes behind sign-in; a signed-out visitor goes to /login and comes back afterwards. */
 export function RequireAuth({ children }: { children?: ReactNode }) {
@@ -98,10 +99,6 @@ export function NoWorkspace() {
   );
 }
 
-const LATER: { path: string; title: string; sprint: string }[] = [
-  { path: "baselines", title: "Baselines", sprint: "Sprint 5 (US-40)" },
-];
-
 export const routes: RouteObject[] = [
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupWithCodePage /> },
@@ -138,10 +135,8 @@ export const routes: RouteObject[] = [
               { path: "changes/new", element: <ChangeEditor /> },
               { path: "changes/:changeRequestId", element: <ChangeRequestPage /> },
               { path: "insights", element: <DashboardPage /> },
-              ...LATER.map((item) => ({
-                path: item.path,
-                element: <ComingSoon title={item.title} sprint={item.sprint} />,
-              })),
+              { path: "baselines", element: <BaselineList /> },
+              { path: "baselines/srs", element: <SrsPage /> },
             ],
           },
         ],
