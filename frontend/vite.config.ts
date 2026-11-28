@@ -16,7 +16,16 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "html"],
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/main.tsx"],
+      exclude: [
+        "src/main.tsx",
+        // Developer-only pages that no user can reach from the product.
+        "src/features/prototypes/MapSpike.tsx",
+        "src/features/prototypes/Prototypes.tsx",
+        "src/features/kit/KitPage.tsx",
+        // Type-only modules: no runtime code, so v8 reports them as 0%.
+        "src/types.ts",
+        "src/api/types.ts",
+      ],
     },
   },
 });
