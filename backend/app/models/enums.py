@@ -167,6 +167,8 @@ class AuditAction(StrEnum):
     # Severity overrides (US-08). Finding id, old and new severity only; the reason is on the row.
     SEVERITY_CHANGED = "severity_changed"
     FEEDBACK_THRESHOLD_CHANGED = "feedback_threshold_changed"
+    # Compliance (US-18): the audit trail of protected requirements was exported (filters only).
+    AUDIT_EXPORTED = "audit_exported"
     # Channels (US-28). Channel and user ids only — never names, topics or messages (CR-04).
     CHANNEL_CREATED = "channel_created"
     CHANNEL_UPDATED = "channel_updated"

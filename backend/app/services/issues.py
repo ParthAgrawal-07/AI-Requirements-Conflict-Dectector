@@ -293,7 +293,9 @@ def _announce(
         deltas.publish(
             db,
             project.id,
-            deltas.Change(requirements=set(requirement_ids(db, issue.id)), sentences=[sentence]),
+            deltas.Change(
+                requirements=set(requirement_ids(db, issue.id)), sentences=[sentence], kind="issue"
+            ),
             actor=actor,
         )
 

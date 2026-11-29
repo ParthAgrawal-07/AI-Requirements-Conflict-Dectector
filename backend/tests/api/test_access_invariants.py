@@ -33,7 +33,6 @@ AUTHENTICATED_ONLY = {
     ("GET", "/api/v1/notifications"),
     ("GET", "/api/v1/notifications/counts"),
     ("POST", "/api/v1/notifications/read"),
-    ("PUT", "/api/v1/projects/{project_id}/changes/seen"),
     ("GET", "/api/v1/auth/me"),
     ("GET", "/api/v1/me/permissions"),
     ("GET", "/api/v1/workspaces"),
@@ -170,7 +169,13 @@ OWN_STATE_WITH_VIEW = {
     ("PUT", "/api/v1/change-requests/{change_request_id}/watch"),
     ("DELETE", "/api/v1/change-requests/{change_request_id}/watch"),
     ("POST", "/api/v1/channels/{channel_id}/read"),  # unread counts (US-28)
+    ("PUT", "/api/v1/projects/{project_id}/changes/seen"),  # personal change-log cursor (US-55)
 }
+
+
+# US-55 uses POST for a rate-limited AI summary that may spend budget.
+# It reads project changes without editing requirements, findings or the change log.
+READ_REQUESTS_WITH_VIEW = {("POST", "/api/v1/projects/{project_id}/changes/summary")}
 
 
 def test_state_changing_routes_need_more_than_view() -> None:
@@ -178,7 +183,7 @@ def test_state_changing_routes_need_more_than_view() -> None:
         f"{method} {route.path}"
         for method, route in _api_routes()
         if method in {"POST", "PUT", "PATCH", "DELETE"}
-        and (method, route.path) not in OWN_STATE_WITH_VIEW
+        and (method, route.path) not in OWN_STATE_WITH_VIEW | READ_REQUESTS_WITH_VIEW
         and (declaration := _declarations(route.dependant)[0]).kind
         in ("permission", "any_permission")
         and set(declaration.permissions) == {"view"}

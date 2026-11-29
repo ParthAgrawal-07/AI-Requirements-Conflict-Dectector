@@ -43,6 +43,7 @@ from app.models import (
     DocumentFormat,
     Finding,
     FindingCategory,
+    GraphState,
     Issue,
     IssueRequirement,
     JoinRequest,
@@ -106,6 +107,7 @@ class World:
     suggestion: Suggestion  # ready AI options for `finding`
     decision_rule_id: uuid.UUID
     baselines: tuple[Baseline, Baseline]
+    graph_snapshot: GraphState
     other_requirement: Requirement  # a second requirement of `document` (links)
     link: RequirementLink  # the finding's requirement depends on `other_requirement`
     db: Session
@@ -430,6 +432,27 @@ CASES = [
         lambda w: {"target_id": str(w.other_requirement.id), "kind": "related_to"},
     ),
     Case("DELETE", "/api/v1/requirements/{requirement_id}/links/{link_id}"),
+    # Sprint 6 — change log, time slider, preview (Dhavni)
+    Case("GET", "/api/v1/projects/{project_id}/changes"),
+    Case("GET", "/api/v1/projects/{project_id}/changes/summary"),
+    Case("POST", "/api/v1/projects/{project_id}/changes/summary", lambda _: {"narrative": False}),
+    Case("PUT", "/api/v1/projects/{project_id}/changes/seen"),
+    Case("GET", "/api/v1/projects/{project_id}/graph/revisions"),
+    Case("GET", "/api/v1/projects/{project_id}/graph/revisions/{graph_snapshot_id}"),
+    Case("GET", "/api/v1/change-requests/{change_request_id}/graph-preview"),
+    # Sprint 6 — compliance protection (Parth)
+    Case(
+        "PUT",
+        "/api/v1/requirements/{requirement_id}/protection",
+        lambda _: {"protected": True, "reason": "GDPR"},
+    ),
+    Case(
+        "POST",
+        "/api/v1/projects/{project_id}/protection",
+        lambda w: {"requirement_ids": [str(w.finding.requirement_id)]},
+    ),
+    Case("GET", "/api/v1/projects/{project_id}/compliance/queue", needs="req.protect"),
+    Case("GET", "/api/v1/projects/{project_id}/compliance/audit"),
 ]
 
 
@@ -573,6 +596,10 @@ def world(
     )
     db_session.add_all((suggestion, rule, *baselines))
     db_session.commit()
+    graph_snapshot = GraphState(project_id=project.id, graph_revision=0, baseline_revision=0,
+                                baseline_id=baselines[0].id, nodes=[], edges=[])  # fmt: skip
+    db_session.add(graph_snapshot)
+    db_session.commit()
     other = Requirement(document_id=document.id, project_id=project.id, body="It shall log.")
     db_session.add(other)
     db_session.flush()
@@ -600,6 +627,7 @@ def world(
         suggestion=suggestion,
         decision_rule_id=rule.id,
         baselines=(baselines[0], baselines[1]),
+        graph_snapshot=graph_snapshot,
         other_requirement=other,
         link=link,
         db=db_session,
@@ -666,6 +694,7 @@ def _call(api: TestClient, case: Case, world: World, user: User) -> int:
         decision_rule_id=world.decision_rule_id,
         baseline_id=world.baselines[0].id,
         other_baseline_id=world.baselines[1].id,
+        graph_snapshot_id=world.graph_snapshot.id,
         link_id=world.link.id,
     )
     headers = {"Authorization": f"Bearer {security.create_access_token(user.id)[0]}"}

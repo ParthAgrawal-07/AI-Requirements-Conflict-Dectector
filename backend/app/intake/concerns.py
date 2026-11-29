@@ -214,6 +214,7 @@ def raise_concern(
             deltas.Change(
                 new_findings={finding.id},
                 sentences=[narrator.concern_raised(ctx.user.full_name, KIND[category], labels)],
+                kind="concern",
             ),
             actor=ctx.user,
         )

@@ -4,6 +4,7 @@ import type { RouteObject } from "react-router-dom";
 import { Button } from "../components/Button";
 import { LoginPage } from "../features/auth/LoginPage";
 import { SignupWithCodePage } from "../features/auth/SignupWithCodePage";
+import { BaselineList } from "../features/baselines/BaselineList";
 import { ChangeEditor } from "../features/changes/ChangeEditor";
 import { ChangeRequestList } from "../features/changes/ChangeRequestList";
 import { ChangeRequestPage } from "../features/changes/ChangeRequestPage";
@@ -17,6 +18,7 @@ import { IssuePage } from "../features/issues/IssuePage";
 import { KitPage } from "../features/kit/KitPage";
 import { JoinPage } from "../features/members/JoinPage";
 import { MembersPage } from "../features/members/MembersPage";
+import { ProjectSettings } from "../features/members/ProjectSettings";
 import { WorkspaceCreate } from "../features/members/WorkspaceCreate";
 import { MapPage } from "../features/map/MapPage";
 import { Inbox } from "../features/notifications/Inbox";
@@ -31,7 +33,6 @@ import { SetupWizard } from "../features/setup/SetupWizard";
 import { WorkspaceActions } from "../features/setup/WorkspaceActions";
 import { AppShell } from "./AppShell";
 import { useAuth } from "./auth";
-import { ComingSoon } from "./ComingSoon";
 
 /** Routes behind sign-in; a signed-out visitor goes to /login and comes back afterwards. */
 export function RequireAuth({ children }: { children?: ReactNode }) {
@@ -99,10 +100,6 @@ export function NoWorkspace() {
   );
 }
 
-const LATER: { path: string; title: string; sprint: string }[] = [
-  { path: "baselines", title: "Baselines", sprint: "Sprint 5 (US-40)" },
-];
-
 export const routes: RouteObject[] = [
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupWithCodePage /> },
@@ -140,10 +137,9 @@ export const routes: RouteObject[] = [
               { path: "changes/:changeRequestId", element: <ChangeRequestPage /> },
               { path: "insights", element: <DashboardPage /> },
               { path: "insights/ai-feedback", element: <AiFeedbackPage /> },
-              ...LATER.map((item) => ({
-                path: item.path,
-                element: <ComingSoon title={item.title} sprint={item.sprint} />,
-              })),
+              { path: "baselines", element: <BaselineList /> },
+              { path: "settings", element: <ProjectSettings /> },
+              { path: "settings/decision-rules", element: <ProjectSettings tab="decision-rules" /> },
             ],
           },
         ],
