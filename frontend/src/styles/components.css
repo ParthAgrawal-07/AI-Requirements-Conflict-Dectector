@@ -551,3 +551,12 @@ mark.tbd { background: var(--proposed-soft); color: var(--proposed); font-weight
 .discussion .comment-list li { padding-block: var(--space-1); border-bottom: 1px solid var(--border, #e5e1d8); }
 .discussion h4 { margin-block: var(--space-2) var(--space-1); font-size: 0.9rem; }
 .vote-tally { margin-block: var(--space-2); }
+
+/* Sprint 6 (US-18): Compliance UI */
+.protection-control {
+  margin: var(--space-2) 0;
+}
+
+.compliance-page section {
+  margin-top: var(--space-5);
+}
