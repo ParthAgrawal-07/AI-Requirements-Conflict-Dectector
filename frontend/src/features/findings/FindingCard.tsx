@@ -1,4 +1,5 @@
 import { Badge } from "../../components/Badge";
+import { ProtectedBadge } from "../compliance/ProtectedBadge";
 import { CATEGORY_ICONS, STATUS_LABEL, type Finding } from "./api";
 import { SeverityBadge } from "./SeverityBadge";
 
@@ -19,6 +20,9 @@ export function FindingCard({ finding, onOpen }: FindingCardProps) {
           {finding.category}
         </Badge>
         <SeverityBadge finding={finding} />
+        {finding.requirements.some((requirement) => requirement.is_protected) && (
+          <ProtectedBadge compact />
+        )}
         <span className="confidence" title="How sure the analysis is that the category is right">
           {finding.confidence_percent}% confidence
         </span>

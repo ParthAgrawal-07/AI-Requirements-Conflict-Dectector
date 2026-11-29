@@ -43,6 +43,7 @@ from app.models import (
     DocumentFormat,
     Finding,
     FindingCategory,
+    GraphState,
     Issue,
     IssueRequirement,
     JoinRequest,
@@ -50,6 +51,7 @@ from app.models import (
     OwnershipRequest,
     Project,
     Requirement,
+    RequirementLink,
     Role,
     RolePermission,
     Suggestion,
@@ -105,6 +107,9 @@ class World:
     suggestion: Suggestion  # ready AI options for `finding`
     decision_rule_id: uuid.UUID
     baselines: tuple[Baseline, Baseline]
+    graph_snapshot: GraphState
+    other_requirement: Requirement  # a second requirement of `document` (links)
+    link: RequirementLink  # the finding's requirement depends on `other_requirement`
     db: Session
 
 
@@ -238,6 +243,12 @@ CASES = [
     # requirement, so a protected-only finding.review does not count (see the test below).
     Case("POST", "/api/v1/findings/{finding_id}/review", lambda _: {"action": "confirm"}),
     Case("GET", "/api/v1/findings/{finding_id}/reviews"),
+    Case(
+        "PATCH",
+        "/api/v1/findings/{finding_id}/severity",
+        lambda _: {"severity": "medium", "reason": "Reviewed impact"},
+    ),
+    Case("GET", "/api/v1/requirements/{requirement_id}/timeline"),
     # Sprint 3 — ownership (Bansil, US-36). Deciding is for the owner or whoever may reassign; the
     # world's requirement has no owner, so it needs baseline.manage.
     Case("POST", "/api/v1/requirements/{requirement_id}/ownership-requests", lambda _: {}),
@@ -401,6 +412,53 @@ CASES = [
         lambda _: {"text": "A shall B."},
         needs="req.propose",
     ),
+    # Sprint 6 — discussion, votes, watch and links (Madhav)
+    Case("GET", "/api/v1/requirements/{requirement_id}/social"),
+    Case("GET", "/api/v1/requirements/{requirement_id}/comments"),
+    Case("POST", "/api/v1/requirements/{requirement_id}/comments", lambda _: {"body": "Agreed."}),
+    Case("GET", "/api/v1/requirements/{requirement_id}/votes"),
+    Case("PUT", "/api/v1/requirements/{requirement_id}/vote", lambda _: {"stance": "support"}),
+    Case("DELETE", "/api/v1/requirements/{requirement_id}/vote"),
+    Case("GET", "/api/v1/change-requests/{change_request_id}/votes"),
+    Case("PUT", "/api/v1/change-requests/{change_request_id}/vote", lambda _: {"stance": "oppose"}),
+    Case("DELETE", "/api/v1/change-requests/{change_request_id}/vote"),
+    Case("GET", "/api/v1/requirements/{requirement_id}/watch"),
+    Case("PUT", "/api/v1/requirements/{requirement_id}/watch"),
+    Case("DELETE", "/api/v1/requirements/{requirement_id}/watch"),
+    Case("GET", "/api/v1/issues/{issue_id}/watch"),
+    Case("PUT", "/api/v1/issues/{issue_id}/watch"),
+    Case("DELETE", "/api/v1/issues/{issue_id}/watch"),
+    Case("GET", "/api/v1/change-requests/{change_request_id}/watch"),
+    Case("PUT", "/api/v1/change-requests/{change_request_id}/watch"),
+    Case("DELETE", "/api/v1/change-requests/{change_request_id}/watch"),
+    Case("GET", "/api/v1/requirements/{requirement_id}/links"),
+    Case(
+        "POST",
+        "/api/v1/requirements/{requirement_id}/links",
+        lambda w: {"target_id": str(w.other_requirement.id), "kind": "related_to"},
+    ),
+    Case("DELETE", "/api/v1/requirements/{requirement_id}/links/{link_id}"),
+    # Sprint 6 — change log, time slider, preview (Dhavni)
+    Case("GET", "/api/v1/projects/{project_id}/changes"),
+    Case("GET", "/api/v1/projects/{project_id}/changes/summary"),
+    Case("POST", "/api/v1/projects/{project_id}/changes/summary", lambda _: {"narrative": False}),
+    Case("PUT", "/api/v1/projects/{project_id}/changes/seen"),
+    Case("GET", "/api/v1/projects/{project_id}/graph/revisions"),
+    Case("GET", "/api/v1/projects/{project_id}/graph/revisions/{graph_snapshot_id}"),
+    Case("GET", "/api/v1/change-requests/{change_request_id}/graph-preview"),
+    # Sprint 6 — compliance protection (Parth)
+    Case(
+        "PUT",
+        "/api/v1/requirements/{requirement_id}/protection",
+        lambda _: {"protected": True, "reason": "GDPR"},
+    ),
+    Case(
+        "POST",
+        "/api/v1/projects/{project_id}/protection",
+        lambda w: {"requirement_ids": [str(w.finding.requirement_id)]},
+    ),
+    Case("GET", "/api/v1/projects/{project_id}/compliance/queue", needs="req.protect"),
+    Case("GET", "/api/v1/projects/{project_id}/compliance/audit"),
 ]
 
 
@@ -544,6 +602,17 @@ def world(
     )
     db_session.add_all((suggestion, rule, *baselines))
     db_session.commit()
+    graph_snapshot = GraphState(project_id=project.id, graph_revision=0, baseline_revision=0,
+                                baseline_id=baselines[0].id, nodes=[], edges=[])  # fmt: skip
+    db_session.add(graph_snapshot)
+    db_session.commit()
+    other = Requirement(document_id=document.id, project_id=project.id, body="It shall log.")
+    db_session.add(other)
+    db_session.flush()
+    link = RequirementLink(project_id=project.id, source_id=vague.id, target_id=other.id,
+                           kind="depends_on")  # fmt: skip
+    db_session.add(link)
+    db_session.commit()
     return World(
         workspace=workspace,
         project=project,
@@ -564,6 +633,9 @@ def world(
         suggestion=suggestion,
         decision_rule_id=rule.id,
         baselines=(baselines[0], baselines[1]),
+        graph_snapshot=graph_snapshot,
+        other_requirement=other,
+        link=link,
         db=db_session,
     )
 
@@ -628,6 +700,8 @@ def _call(api: TestClient, case: Case, world: World, user: User) -> int:
         decision_rule_id=world.decision_rule_id,
         baseline_id=world.baselines[0].id,
         other_baseline_id=world.baselines[1].id,
+        graph_snapshot_id=world.graph_snapshot.id,
+        link_id=world.link.id,
     )
     headers = {"Authorization": f"Bearer {security.create_access_token(user.id)[0]}"}
     body = case.body(world)

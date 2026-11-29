@@ -23,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError
+from app.graph import revisions
 from app.models import AuditAction, AuditLog, Project, Requirement, RequirementState, User
 from app.models.baseline import Baseline, BaselineItem
 
@@ -130,6 +131,7 @@ def snapshot(
             },
         )
     )
+    revisions.capture_baseline(db, project, baseline)
     db.commit()
     return baseline
 

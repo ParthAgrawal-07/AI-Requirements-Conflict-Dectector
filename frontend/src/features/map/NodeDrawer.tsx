@@ -7,9 +7,12 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { useToast } from "../../components/Toast";
+import { DiscussionPanel } from "../discussion/DiscussionPanel";
 import { CATEGORY_ICONS, useFindings } from "../findings/api";
 import { OwnerChip } from "../requirements/OwnerChip";
 import { OwnershipRequestDialog } from "../requirements/OwnershipRequestDialog";
+import { ProtectedBadge } from "../compliance/ProtectedBadge";
+import { ProtectionControl } from "../compliance/ProtectionControl";
 import { Timeline } from "../requirements/Timeline";
 import { ReviewActions } from "../review/ReviewActions";
 import { useMoveRequirement, useRequirement, type RequirementDetail } from "./api";
@@ -83,12 +86,14 @@ function Detail({ detail, projectId, names }: { detail: RequirementDetail; proje
           {detail.state.replace("_", " ")} · v{detail.current_version}
         </Badge>{" "}
         {detail.priority && <span className="muted small">{detail.priority.toUpperCase()}</span>}{" "}
-        {detail.is_protected && (
-          <Badge tone="neutral" icon="⚑">
-            Protected
-          </Badge>
-        )}
+        {detail.is_protected && <ProtectedBadge />}
       </p>
+      <ProtectionControl
+          projectId={projectId}
+          requirementId={detail.requirement_id}
+          label={detail.source_req_id}
+          isProtected={detail.is_protected}
+      />
       <blockquote className="requirement-quote">{detail.body}</blockquote>
       <p>
         <OwnerChip ownerName={detail.owner_name} group={detail.stakeholder_group} />{" "}
@@ -175,6 +180,7 @@ function Detail({ detail, projectId, names }: { detail: RequirementDetail; proje
         ))}
       </section>
 
+      <DiscussionPanel projectId={projectId} requirementId={detail.requirement_id} label={detail.source_req_id} />
       <Button size="sm" variant="ghost" aria-expanded={history} onClick={() => setHistory(!history)}>
         {history ? "Hide the timeline" : "Show the timeline"}
       </Button>

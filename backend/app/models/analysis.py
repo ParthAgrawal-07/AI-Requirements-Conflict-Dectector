@@ -173,6 +173,16 @@ class Finding(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         server_default=FindingStatus.FLAGGED.value,
     )
     severity: Mapped[Severity | None] = mapped_column(enum_column(Severity, "finding_severity"))
+    # Who set the severity now in force (US-08, migration 0009a): ``system``, ``person`` (whoever
+    # raised a concern) or ``reviewer`` (an override). ``severity_proposed`` keeps what the system
+    # proposed so an override never hides it; the other columns record the override.
+    severity_source: Mapped[str | None] = mapped_column(String(16))
+    severity_proposed: Mapped[str | None] = mapped_column(String(8))
+    severity_reason: Mapped[str | None] = mapped_column(Text)
+    severity_set_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    severity_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Verbatim classifier output — kept even after a human corrects the finding (FR-20).
     original_ai_output: Mapped[dict[str, Any]] = mapped_column(JSONB)
     reviewed_by: Mapped[uuid.UUID | None] = mapped_column(
@@ -197,16 +207,6 @@ class Finding(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # Who decides, as resolved by the project's decision rules (US-57, migration 0010c);
     # refreshed at the item's next update, never retroactively.
     decision: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
-    # Severity provenance (US-08, migration 0009a): who set the severity in force ("system",
-    # "person" for a raised concern, "reviewer" for an override), what the system proposed (kept
-    # after an override) and the override's reason, author and time.
-    severity_source: Mapped[str | None] = mapped_column(String(16))
-    severity_proposed: Mapped[str | None] = mapped_column(String(8))
-    severity_reason: Mapped[str | None] = mapped_column(Text)
-    severity_set_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL")
-    )
-    severity_set_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     candidate_pair: Mapped[CandidatePair | None] = relationship()
     requirement: Mapped[Requirement | None] = relationship()

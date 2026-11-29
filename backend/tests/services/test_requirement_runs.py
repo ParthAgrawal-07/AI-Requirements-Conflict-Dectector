@@ -111,7 +111,7 @@ def test_after_the_run_the_map_hears_about_it(
     orchestrator.after_run(db_session, run.id)
 
     (delta,) = [e for e in events.published if e.type == GRAPH_DELTA]
-    assert delta.data["sentences"] == ["Analysis of REQ-031: 1 conflict with REQ-014."]
+    assert delta.data["sentences"] == ["Analysis of REQ-031: 1 conflict with REQ-014 (high)."]
 
 
 def test_a_rejected_baseline_requirement_is_not_compared(
