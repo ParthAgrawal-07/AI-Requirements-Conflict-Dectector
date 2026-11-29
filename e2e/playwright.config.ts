@@ -2,8 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // End-to-end tests (Affan — Sprint 0 set-up, Sprint 1 join → upload).
 //
-// They run against a stack that is already up — locally `docker compose up` then
-// `docker compose exec backend python -m app.cli seed-demo`; in CI the e2e workflow does the same.
+// Set VITE_REALTIME_ENABLED=true in .env before `docker compose up`, then run
+// `docker compose exec backend python -m app.cli seed-demo`. CI also enables realtime.
 // E2E_BASE_URL points at the frontend, E2E_API_URL at the backend.
 export default defineConfig({
   testDir: ".",
