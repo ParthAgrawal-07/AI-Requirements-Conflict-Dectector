@@ -32,8 +32,6 @@ from app.api.deps import DbSession, requires, requires_any
 from app.core.errors import BadRequestError, NotFoundError
 from app.intake import ownership
 from app.models import (
-    AuditAction,
-    AuditLog,
     ChangeRequest,
     Requirement,
     RequirementOrigin,
@@ -50,7 +48,7 @@ from app.schemas.requirements import (
     RequirementUpdate,
     SignOffRequest,
 )
-from app.services import change_requests, lifecycle
+from app.services import change_requests, compliance, lifecycle
 from app.services import requirements as requirement_service
 from app.services.access import AccessContext
 
@@ -103,16 +101,7 @@ def _detail(db: Session, ctx: AccessContext, requirement_id: uuid.UUID) -> Requi
     if requirement is None:
         raise NotFoundError("Requirement not found")
     db.refresh(requirement)
-    if requirement.is_protected:
-        db.add(
-            AuditLog(
-                workspace_id=ctx.workspace_id,
-                actor_id=ctx.user.id,
-                requirement_id=requirement.id,
-                action=AuditAction.VIEWED_PROTECTED,
-            )
-        )
-        db.commit()
+    compliance.record_view(db, ctx, requirement, "detail")
     return RequirementDetail.build(
         requirement,
         allowed=lifecycle.allowed_moves(db, ctx, requirement),
@@ -300,17 +289,8 @@ def list_versions(
 ) -> list[RequirementVersionRead]:
     rows = change_requests.versions(db, requirement_id)
     requirement = db.get(Requirement, requirement_id)
-    if requirement is not None and requirement.is_protected:
-        # Every version's text is returned: audited like reading the requirement (NFR-13).
-        db.add(
-            AuditLog(
-                workspace_id=ctx.workspace_id,
-                actor_id=ctx.user.id,
-                requirement_id=requirement.id,
-                action=AuditAction.VIEWED_PROTECTED,
-            )
-        )
-        db.commit()
+    if requirement is not None:
+        compliance.record_view(db, ctx, requirement, "versions")
     authors = {
         u.id: u
         for u in db.scalars(
