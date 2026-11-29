@@ -32,6 +32,7 @@ import { ProjectCreatePage } from "../features/setup/ProjectCreatePage";
 import { ProjectSetupLayout } from "../features/setup/SetupBanner";
 import { SetupWizard } from "../features/setup/SetupWizard";
 import { WorkspaceActions } from "../features/setup/WorkspaceActions";
+import { SrsPage } from "../features/srs/SrsPage";
 import { AppShell } from "./AppShell";
 import { useAuth } from "./auth";
 
@@ -140,6 +141,7 @@ export const routes: RouteObject[] = [
               { path: "compliance", element: <ComplianceQueue /> },
               { path: "insights/ai-feedback", element: <AiFeedbackPage /> },
               { path: "baselines", element: <BaselineList /> },
+              { path: "baselines/srs", element: <SrsPage /> },
               { path: "settings", element: <ProjectSettings /> },
               { path: "settings/decision-rules", element: <ProjectSettings tab="decision-rules" /> },
             ],
