@@ -191,6 +191,13 @@ def unlinked(actor: str | None, source: str, words: str, target: str) -> str:
     return f"{_who(actor)} removed the link: {source} {words} {target}."
 
 
+def protection_changed(actor: str | None, labels: Sequence[str], protected: bool) -> str:
+    """US-18, e.g. "Riya marked REQ-007 and REQ-009 protected (compliance review required)"."""
+    if protected:
+        return f"{_who(actor)} marked {_join(list(labels))} protected (compliance review required)."
+    return f"{_who(actor)} removed the protection of {_join(list(labels))}."
+
+
 def merged(actor: str | None, number: int, label: str, version: int) -> str:
     """RCR-n merged (US-35): the requirement has a new version."""
     return f"{_who(actor)} merged RCR-{number}: {label} is now v{version}."

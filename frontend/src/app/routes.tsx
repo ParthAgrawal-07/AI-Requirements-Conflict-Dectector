@@ -4,18 +4,22 @@ import type { RouteObject } from "react-router-dom";
 import { Button } from "../components/Button";
 import { LoginPage } from "../features/auth/LoginPage";
 import { SignupWithCodePage } from "../features/auth/SignupWithCodePage";
+import { BaselineList } from "../features/baselines/BaselineList";
 import { ChangeEditor } from "../features/changes/ChangeEditor";
 import { ChangeRequestList } from "../features/changes/ChangeRequestList";
 import { ChangeRequestPage } from "../features/changes/ChangeRequestPage";
 import { ChannelView } from "../features/channels/ChannelView";
 import { ComposerPage } from "../features/composer/ComposerPage";
+import { ComplianceQueue } from "../features/compliance/ComplianceQueue";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
+import { AiFeedbackPage } from "../features/feedback/AiFeedbackPage";
 import { FindingsPage } from "../features/findings/FindingsPage";
 import { IssueList } from "../features/issues/IssueList";
 import { IssuePage } from "../features/issues/IssuePage";
 import { KitPage } from "../features/kit/KitPage";
 import { JoinPage } from "../features/members/JoinPage";
 import { MembersPage } from "../features/members/MembersPage";
+import { ProjectSettings } from "../features/members/ProjectSettings";
 import { WorkspaceCreate } from "../features/members/WorkspaceCreate";
 import { MapPage } from "../features/map/MapPage";
 import { Inbox } from "../features/notifications/Inbox";
@@ -28,7 +32,6 @@ import { ProjectCreatePage } from "../features/setup/ProjectCreatePage";
 import { ProjectSetupLayout } from "../features/setup/SetupBanner";
 import { SetupWizard } from "../features/setup/SetupWizard";
 import { WorkspaceActions } from "../features/setup/WorkspaceActions";
-import { BaselineList } from "../features/baselines/BaselineList";
 import { SrsPage } from "../features/srs/SrsPage";
 import { AppShell } from "./AppShell";
 import { useAuth } from "./auth";
@@ -135,8 +138,12 @@ export const routes: RouteObject[] = [
               { path: "changes/new", element: <ChangeEditor /> },
               { path: "changes/:changeRequestId", element: <ChangeRequestPage /> },
               { path: "insights", element: <DashboardPage /> },
+              { path: "compliance", element: <ComplianceQueue /> },
+              { path: "insights/ai-feedback", element: <AiFeedbackPage /> },
               { path: "baselines", element: <BaselineList /> },
               { path: "baselines/srs", element: <SrsPage /> },
+              { path: "settings", element: <ProjectSettings /> },
+              { path: "settings/decision-rules", element: <ProjectSettings tab="decision-rules" /> },
             ],
           },
         ],

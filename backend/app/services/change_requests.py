@@ -395,7 +395,18 @@ def merge(
     deltas.publish(
         db,
         project.id,
-        deltas.Change(requirements={requirement.id}, findings=set(stale), sentences=[sentence]),
+        deltas.Change(
+            requirements={requirement.id},
+            findings=set(stale),
+            sentences=[sentence],
+            kind="merged",
+            counts={
+                "change_requests_merged": 1,
+                "requirements_changed"
+                if change_request.kind == "modify"
+                else "requirements_deprecated": 1,
+            },
+        ),
         actor=ctx.user,
     )
     announce(

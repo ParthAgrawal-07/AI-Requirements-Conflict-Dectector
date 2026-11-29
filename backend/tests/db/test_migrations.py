@@ -77,6 +77,9 @@ EXPECTED_TABLES = {
     "votes",
     "watches",
     "requirement_links",
+    # Sprint 6 (0012a_srs_documents)
+    "srs_documents",
+    "srs_sections",
 }
 
 

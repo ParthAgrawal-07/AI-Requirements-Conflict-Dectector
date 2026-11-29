@@ -400,6 +400,6 @@ def announce_opened(
     deltas.publish(
         db,
         project.id,
-        deltas.Change(requirements={requirement.id}, sentences=[sentence]),
+        deltas.Change(requirements={requirement.id}, sentences=[sentence], kind="change_request"),
         actor=actor,
     )
