@@ -5,10 +5,13 @@
   "scripts": {
     "test": "playwright test",
     "test:smoke": "playwright test smoke.spec.ts",
-    "install-browsers": "playwright install --with-deps chromium"
+    "install-browsers": "playwright install --with-deps chromium",
+    "test:a11y": "playwright test a11y.spec.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.1",
     "@playwright/test": "1.48.2",
-    "@types/node": "^20.14.0"
+    "@types/node": "^20.14.0",
+    "playwright-core": "1.48.2"
   }
 }
