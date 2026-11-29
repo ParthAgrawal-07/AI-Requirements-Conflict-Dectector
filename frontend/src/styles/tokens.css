@@ -15,7 +15,7 @@
   --grid-line: rgba(30, 30, 30, 0.06);
   --ink: #1b1b1d;
   --ink-soft: #4a4a4f;
-  --ink-faint: #7a7a80;
+  --ink-faint: #5d5d64; /* Secondary text meets WCAG AA on the paper surfaces (NFR-29). */
   --line: #d9d4c9;
   --line-strong: #b9b3a6;
 
@@ -23,7 +23,7 @@
   --accent-soft: #e6edfb;
   --approved: #2f7a3d;
   --approved-soft: #e7f2e8;
-  --proposed: #9a6a00;
+  --proposed: #865b00;
   --proposed-soft: #fbf3df;
   --conflict: #c2410c;
   --conflict-soft: #fdecea;
