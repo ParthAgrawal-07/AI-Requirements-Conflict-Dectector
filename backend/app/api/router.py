@@ -40,8 +40,10 @@ from app.api import (
     requirements,
     requirements_compose,
     roles,
+    severity,
     social,
     suggestions,
+    timeline,
     workspaces,
 )
 from app.core.auth import get_current_user
@@ -94,6 +96,8 @@ for _router in (
     changes_api.router,
     change_summary.router,
     compliance.router,
+    timeline.router,
+    severity.router,
 ):
     api_router.include_router(_router, dependencies=_authenticated, responses=_unauthorized)
 

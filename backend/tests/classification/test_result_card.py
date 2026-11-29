@@ -124,7 +124,7 @@ def test_a_conflict_is_posted_in_the_thread_and_both_owners_are_mentioned(
     assert card.author_id is None and card.channel_id == channel.id
     lines = card.body.splitlines()
     assert lines[0].startswith("Analysis of REQ-015")  # numbered after the baseline REQ-014
-    assert lines[1].startswith("• Conflicting with REQ-014 · 90% confidence — ")
+    assert lines[1].startswith("• Conflicting with REQ-014 · high · 90% confidence — ")
     assert set(card.mentions) == {str(user.id), str(baseline_owner.id)}
     assert card.payload is not None and card.payload["run_id"] == str(run.id)
     assert card.payload["status"] == "done" and len(card.payload["finding_ids"]) == 1
