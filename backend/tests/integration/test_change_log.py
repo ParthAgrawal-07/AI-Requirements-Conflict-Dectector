@@ -86,8 +86,8 @@ def test_every_delta_is_written_down_exactly_once_with_its_revision(
     for delta in with_sentences:
         rows = [r for r in written if r.revision == delta["to_revision"]]
         assert [r.sentence for r in rows] == delta["sentences"]
-    # A raised concern also opens its issue (US-56): two sentences, two kinds.
-    assert [r.kind for r in written] == ["conflict_resolved", "concern", "issue", "state", "link"]
+    # Raising a concern opens its issue before publishing the concern's own map delta (US-56).
+    assert [r.kind for r in written] == ["conflict_resolved", "issue", "concern", "state", "link"]
     assert str(conflict.id) in written[0].edge_ids
     assert {str(req["REQ-021"].id), str(req["REQ-023"].id)} <= set(written[0].node_ids)
     assert set(written[4].node_ids) == {str(req["REQ-040"].id), str(req["REQ-041"].id)}

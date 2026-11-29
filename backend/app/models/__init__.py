@@ -47,11 +47,16 @@ from app.models.project import Project
 from app.models.requirement import Requirement, RequirementVersion
 from app.models.review import FindingReview, RequirementTransition
 from app.models.role import Role, RolePermission
+from app.models.social import RequirementLink, Vote, Watch
+from app.models.srs import SrsDocument, SrsSection
 from app.models.suggestion import Suggestion, SuggestionFeedback
 from app.models.user import User
 from app.models.workspace import Workspace
 
 __all__ = [
+    "ChangeLogVisit",
+    "GraphEvent",
+    "GraphState",
     "EMBEDDING_DIM",
     "AnalysisRun",
     "AnalysisRunStatus",
@@ -107,6 +112,7 @@ __all__ = [
     "Requirement",
     "RequirementAttribute",
     "RequirementDraft",
+    "RequirementLink",
     "RequirementOrigin",
     "RequirementState",
     "RequirementTransition",
@@ -117,8 +123,12 @@ __all__ = [
     "Role",
     "RolePermission",
     "Severity",
+    "SrsDocument",
+    "SrsSection",
     "Suggestion",
     "SuggestionFeedback",
     "User",
+    "Vote",
+    "Watch",
     "Workspace",
 ]

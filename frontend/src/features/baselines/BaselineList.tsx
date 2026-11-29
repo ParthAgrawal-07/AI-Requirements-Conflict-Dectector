@@ -1,16 +1,18 @@
 import { useState, type FormEvent } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
+import { apiDownload } from "../../api/download";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
 import { useToast } from "../../components/Toast";
+import { ExcludedBanner } from "../srs/ExcludedBanner";
 import { useBaselines, useFreezeBaseline } from "./api";
 import { CompareView } from "./CompareView";
 
 /** Baselines (US-40): labelled, frozen snapshots of the agreed requirements, and the comparison
  *  of any two ("v1.1" against "v1.0"). Freezing needs ``baseline.manage``. */
 export function BaselineList() {
-  const { projectId = "" } = useParams();
+  const { workspaceId = "", projectId = "" } = useParams();
   const { can } = usePermissions({ projectId });
   const notify = useToast();
   const baselines = useBaselines(projectId);
@@ -20,6 +22,9 @@ export function BaselineList() {
   const [base, setBase] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
   const list = baselines.data ?? [];
+  const fail = (error: unknown) => notify(error instanceof ApiError ? error.message : "The download failed", "error");
+  const exportBaseline = (id: string, label: string, format: string) =>
+    void apiDownload(`/baselines/${id}/export`, `srs-${label}.${format}`, { format }).catch(fail);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -46,7 +51,14 @@ export function BaselineList() {
             Frozen snapshots of the approved and implemented requirements. Snapshots never change.
           </p>
         </div>
+        <Link to={`/w/${workspaceId}/p/${projectId}/baselines/srs`}>Updated SRS →</Link>
       </header>
+
+      <ExcludedBanner
+        openItemsPath={`/projects/${projectId}/open-items`}
+        exportPath={`/projects/${projectId}/export`}
+        name="current-baseline"
+      />
 
       {can("baseline.manage") && (
         <form className="inline-form" onSubmit={submit} aria-label="Freeze a baseline">
@@ -75,6 +87,7 @@ export function BaselineList() {
               <th scope="col">Baseline revision</th>
               <th scope="col">Frozen by</th>
               <th scope="col">When</th>
+              <th scope="col">Export</th>
               <th scope="col">Compare</th>
             </tr>
           </thead>
@@ -89,6 +102,14 @@ export function BaselineList() {
                 <td>{row.baseline_revision}</td>
                 <td>{row.created_by_name ?? "—"}</td>
                 <td>{new Date(row.created_at).toLocaleString()}</td>
+                <td>
+                  {(["docx", "pdf", "md"] as const).map((format) => (
+                    <Button key={format} size="sm" variant="ghost" aria-label={`Export ${row.label} as ${format.toUpperCase()}`}
+                      onClick={() => exportBaseline(row.id, row.label, format)}>
+                      {format.toUpperCase()}
+                    </Button>
+                  ))}
+                </td>
                 <td>
                   <label>
                     <input type="radio" name="base" checked={base === row.id} onChange={() => setBase(row.id)} /> from
