@@ -243,7 +243,7 @@ def _publish(
     deltas.publish(
         db,
         requirement.project_id,
-        deltas.Change(requirements={requirement.id}, sentences=sentences),
+        deltas.Change(requirements={requirement.id}, sentences=sentences, kind="owner"),
         actor=ctx.user,
     )
 

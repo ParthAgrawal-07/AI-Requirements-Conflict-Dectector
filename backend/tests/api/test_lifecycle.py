@@ -102,7 +102,7 @@ def test_get_audits_only_protected_requirement_reads(
         assert record.actor_id == analyst.id
         assert record.workspace_id == workspace.id
         assert record.finding_id is None
-        assert record.details is None
+        assert record.details == {"view": "detail"}
     else:
         assert records == []
 
