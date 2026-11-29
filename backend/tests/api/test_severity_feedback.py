@@ -9,7 +9,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.classification import feedback_loop
 from app.classification.llm_client import FakeTransport, LLMClient, get_llm_client
 from app.core.permissions import DefaultRole
 from app.graph import deltas
@@ -116,8 +115,9 @@ def test_findings_sort_by_severity_and_hide_dismissed_ones_unless_asked(
 
 # ── US-15 AI feedback ───────────────────────────────────────────────────────────────────────
 def test_the_feedback_report_groups_dismissals_and_surfaces_a_pattern_at_the_threshold(
-    db_session: Session, project: Project, user: User, make_requirement: Callable[..., Requirement]
-) -> None:
+    client: TestClient, db_session: Session, project: Project, user: User,
+    make_requirement: Callable[..., Requirement], make_user: Callable[..., User],
+) -> None:  # fmt: skip
     a = make_requirement("a")
     for index in range(3):
         b = make_requirement(f"b{index}")
@@ -144,19 +144,28 @@ def test_the_feedback_report_groups_dismissals_and_surfaces_a_pattern_at_the_thr
     db_session.add(SuggestionFeedback(suggestion_id=suggestion.id, user_id=user.id,
                                       action="rejected_meaning", option_index=0))  # fmt: skip
     db_session.commit()
-    before = feedback_loop.report(db_session, project)
-    assert before.threshold == 5 and before.surfaced == [] and before.self_training is False
-    conflicting = next(
-        category for category in before.categories if category.category == "Conflicting"
-    )
-    (pattern,) = conflicting.patterns
-    assert (pattern.pattern, pattern.dismissed, pattern.false_positive_rate) == ("R-NUM-01", 3, 1.0)
-    assert pattern.reasons == [("Different units, same limit", 3)]
-    assert before.suggestion_totals["rejected_meaning"] == 1
+    manager = make_user(role=DefaultRole.PROJECT_MANAGER)
 
-    feedback_loop.set_threshold(db_session, project, user, 3)
-    after = feedback_loop.report(db_session, project)
-    assert [(category, pattern.pattern) for category, pattern in after.surfaced] == [
+    before = client.get(
+        url("projects", project.id, "ai-feedback"), headers=headers_for(user)
+    ).json()
+    assert (
+        before["threshold"] == 5 and before["surfaced"] == [] and before["self_training"] is False
+    )
+    conflicting = next(c for c in before["categories"] if c["category"] == "Conflicting")
+    (pattern,) = conflicting["patterns"]
+    assert (pattern["pattern"], pattern["dismissed"], pattern["false_positive_rate"]) == (
+        "R-NUM-01", 3, 1.0
+    )  # fmt: skip
+    assert pattern["reasons"] == [{"reason": "Different units, same limit", "count": 3}]
+    assert before["suggestion_totals"]["rejected_meaning"] == 1
+
+    denied = client.put(url("projects", project.id, "ai-feedback", "threshold"),
+                        json={"threshold": 3}, headers=headers_for(user))  # fmt: skip
+    assert denied.status_code == 403
+    after = client.put(url("projects", project.id, "ai-feedback", "threshold"),
+                       json={"threshold": 3}, headers=headers_for(manager)).json()  # fmt: skip
+    assert [(s["category"], s["pattern"]["pattern"]) for s in after["surfaced"]] == [
         ("Conflicting", "R-NUM-01")
     ]
 

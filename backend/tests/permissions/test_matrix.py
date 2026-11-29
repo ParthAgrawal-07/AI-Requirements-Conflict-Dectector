@@ -54,6 +54,8 @@ from app.models import (
     RequirementLink,
     Role,
     RolePermission,
+    SrsDocument,
+    SrsSection,
     Suggestion,
     User,
     Workspace,
@@ -110,6 +112,7 @@ class World:
     graph_snapshot: GraphState
     other_requirement: Requirement  # a second requirement of `document` (links)
     link: RequirementLink  # the finding's requirement depends on `other_requirement`
+    srs: tuple[SrsDocument, SrsDocument]
     db: Session
 
 
@@ -459,6 +462,24 @@ CASES = [
     ),
     Case("GET", "/api/v1/projects/{project_id}/compliance/queue", needs="req.protect"),
     Case("GET", "/api/v1/projects/{project_id}/compliance/audit"),
+    Case("GET", "/api/v1/projects/{project_id}/ai-feedback"),
+    Case("PUT", "/api/v1/projects/{project_id}/ai-feedback/threshold", lambda _: {"threshold": 3}),
+    # Sprint 6 — updated SRS, exports, open items (Bansil)
+    Case("GET", "/api/v1/projects/{project_id}/srs/readiness"),
+    Case("POST", "/api/v1/projects/{project_id}/srs", lambda _: {}),
+    Case("GET", "/api/v1/projects/{project_id}/srs"),
+    Case("GET", "/api/v1/srs/{srs_id}"),
+    Case("PATCH", "/api/v1/srs/{srs_id}/sections/{key}", lambda _: {"action": "accept"}),
+    Case("POST", "/api/v1/srs/{srs_id}/fidelity"),
+    Case("POST", "/api/v1/srs/{srs_id}/publish"),
+    Case("POST", "/api/v1/srs/{srs_id}/discard"),
+    Case("GET", "/api/v1/srs/{srs_id}/compare/{other_srs_id}"),
+    Case("GET", "/api/v1/srs/{srs_id}/export"),
+    Case("GET", "/api/v1/srs/{srs_id}/open-items"),
+    Case("GET", "/api/v1/baselines/{baseline_id}/export"),
+    Case("GET", "/api/v1/projects/{project_id}/export"),
+    Case("GET", "/api/v1/baselines/{baseline_id}/open-items"),
+    Case("GET", "/api/v1/projects/{project_id}/open-items"),
 ]
 
 
@@ -613,6 +634,18 @@ def world(
                            kind="depends_on")  # fmt: skip
     db_session.add(link)
     db_session.commit()
+    srs = tuple(
+        SrsDocument(project_id=project.id, baseline_revision=0, status="draft",
+                    requirements=[{"requirement_id": str(vague.id), "label": None,
+                                   "version": 1, "state": "Approved",
+                                   "body": "It shall be fast."}])
+        for _ in range(2)
+    )  # fmt: skip
+    db_session.add_all(srs)
+    db_session.flush()
+    db_session.add(SrsSection(srs_id=srs[0].id, key="1.1_purpose", order=1, title="1.1 Purpose",
+                              kind="narrative", body="Why.", source="llm", status="pending"))  # fmt: skip
+    db_session.commit()
     return World(
         workspace=workspace,
         project=project,
@@ -636,6 +669,7 @@ def world(
         graph_snapshot=graph_snapshot,
         other_requirement=other,
         link=link,
+        srs=(srs[0], srs[1]),
         db=db_session,
     )
 
@@ -702,6 +736,9 @@ def _call(api: TestClient, case: Case, world: World, user: User) -> int:
         other_baseline_id=world.baselines[1].id,
         graph_snapshot_id=world.graph_snapshot.id,
         link_id=world.link.id,
+        srs_id=world.srs[0].id,
+        other_srs_id=world.srs[1].id,
+        key="1.1_purpose",
     )
     headers = {"Authorization": f"Bearer {security.create_access_token(user.id)[0]}"}
     body = case.body(world)
