@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
 
 // Accessibility of the core flows (Affan — Sprint 6; NFR-29, interface design §13: WCAG 2.1 AA).
 //
@@ -12,8 +12,16 @@ import { expect, test, type Page } from "@playwright/test";
 
 const PASSWORD = "demo-password-123";
 const OWNER = "owner@demo.local"; // sees every screen, compliance included
+const API = `${process.env.E2E_API_URL ?? "http://localhost:8000"}/api/v1`;
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const ACCEPTED: { rule: string; why: string }[] = [];
+
+async function ownerHeaders(request: APIRequestContext) {
+  const session = await request.post(`${API}/auth/login`, { form: { username: OWNER, password: PASSWORD } });
+  expect(session.ok()).toBeTruthy();
+  const { access_token } = await session.json() as { access_token: string };
+  return { Authorization: `Bearer ${access_token}` };
+}
 
 async function signIn(page: Page, email = OWNER) {
   await page.goto("/login");
@@ -68,11 +76,29 @@ test.describe("signed out", () => {
 });
 
 test.describe("core screens", () => {
+  let context: BrowserContext;
+  let page: Page;
   let base = "";
 
-  test.beforeEach(async ({ page }) => {
-    await signIn(page);
-    base = await demoProject(page);
+  // Keep one owner session so scanning many screens does not trigger the login rate limit.
+  test.beforeAll(async ({ browser }) => {
+    context = await browser.newContext();
+    const setup = await context.newPage();
+    await signIn(setup);
+    base = await demoProject(setup);
+    await setup.close();
+  });
+
+  test.beforeEach(async () => {
+    page = await context.newPage();
+  });
+
+  test.afterEach(async () => {
+    await page?.close();
+  });
+
+  test.afterAll(async () => {
+    await context?.close();
   });
 
   const SCREENS: [string, string][] = [
@@ -93,13 +119,13 @@ test.describe("core screens", () => {
   ];
 
   for (const [path, screen] of SCREENS) {
-    test(`${screen} passes axe`, async ({ page }) => {
+    test(`${screen} passes axe`, async () => {
       await page.goto(`${base}${path}`);
       await expectAccessible(page, screen);
     });
   }
 
-  test("the inbox and members pages pass axe", async ({ page }) => {
+  test("the inbox and members pages pass axe", async () => {
     await page.goto("/inbox");
     await expectAccessible(page, "Inbox");
     const workspace = base.split("/p/")[0];
@@ -107,7 +133,22 @@ test.describe("core screens", () => {
     await expectAccessible(page, "Members & roles");
   });
 
-  test("the map's table view and requirement drawer work from the keyboard", async ({ page }) => {
+  test("the map's table view and requirement drawer work from the keyboard", async ({ request }) => {
+    const projectId = base.split("/p/")[1];
+    const posted = await request.post(`${API}/projects/${projectId}/requirements`, {
+      headers: await ownerHeaders(request),
+      data: {
+        fields: {
+          template: "free_text",
+          slots: { statement: "The application shall display a keyboard-accessible requirement." },
+          type: "functional",
+          priority: "must",
+        },
+      },
+    });
+    expect(posted.status()).toBe(201);
+    const { requirement } = await posted.json() as { requirement: { source_req_id: string } };
+
     await page.goto(`${base}/map`);
     const toggle = page.getByRole("button", { name: "Table view" });
     await toggle.focus();
@@ -115,26 +156,34 @@ test.describe("core screens", () => {
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expectAccessible(page, "Map, table view");
 
-    const first = page.getByRole("table").first().getByRole("button").first();
-    test.skip((await first.count()) === 0, "the demo project has no requirements on the map yet");
-    await first.focus();
-    await page.keyboard.press("Enter");
+    const requirementButton = page.getByRole("table", { name: /^Requirements/ })
+      .getByRole("button", { name: requirement.source_req_id, exact: true });
+    await requirementButton.press("Enter");
     const drawer = page.getByRole("dialog");
-    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole("heading", { name: requirement.source_req_id, exact: true })).toBeVisible();
     await expectAccessible(page, "Requirement drawer");
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
+    await expect(requirementButton).toBeFocused();
   });
 
-  test("the time slider moves with the arrow keys", async ({ page }) => {
+  test("the time slider moves with the arrow keys", async ({ request }) => {
+    const projectId = base.split("/p/")[1];
+    const snapshot = await request.post(`${API}/projects/${projectId}/baselines`, {
+      headers: await ownerHeaders(request),
+      data: { label: `Accessibility baseline ${Date.now()}` },
+    });
+    expect(snapshot.status()).toBe(201);
+
     await page.goto(`${base}/map`);
     const slider = page.getByRole("slider", { name: "Map at" });
-    test.skip((await slider.count()) === 0, "no merged revision or baseline yet: the slider is not shown");
+    await expect(slider).toBeVisible();
     const before = await slider.inputValue();
-    await slider.focus();
-    await page.keyboard.press("Home");
-    expect(await slider.inputValue()).toBe("0");
-    await page.keyboard.press("End");
-    expect(await slider.inputValue()).toBe(before);
+    await slider.press("Home");
+    await expect(slider).toHaveValue("0");
+    await slider.press("ArrowRight");
+    await expect(slider).toHaveValue("1");
+    await slider.press("End");
+    await expect(slider).toHaveValue(before);
   });
 });
