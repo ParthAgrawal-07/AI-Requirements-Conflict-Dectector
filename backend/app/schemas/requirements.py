@@ -121,3 +121,33 @@ class SignOffRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: int = Field(ge=1)
+
+
+# ── Ownership requests (Bansil — US-36, FR-59) ──────────────────────────────────────────────
+class OwnershipRequestCreate(BaseModel):
+    """``POST /requirements/{id}/ownership-requests``: ask to own a requirement."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class OwnershipDecision(BaseModel):
+    """``POST /ownership-requests/{id}/decision``: the owner or a manager accepts or declines."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    accept: bool
+
+
+class OwnershipRequestRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    requirement_id: uuid.UUID
+    requester_id: uuid.UUID
+    status: str
+    note: str | None
+    decided_by: uuid.UUID | None
+    decided_at: datetime | None
+    created_at: datetime

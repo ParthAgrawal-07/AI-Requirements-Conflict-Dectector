@@ -168,9 +168,12 @@ def test_viewing_a_protected_requirement_is_audited_once_a_minute(
     plain = make_requirement("y")
     headers = headers_for(user)
     for _ in range(2):
-        client.get(url("requirements", protected.id), headers=headers)
-    client.get(url("requirements", protected.id, "timeline"), headers=headers)
-    client.get(url("requirements", plain.id), headers=headers)
+        assert client.get(url("requirements", protected.id), headers=headers).status_code == 200
+    assert (
+        client.get(url("requirements", protected.id, "versions"), headers=headers).status_code
+        == 200
+    )
+    assert client.get(url("requirements", plain.id), headers=headers).status_code == 200
 
     (view,) = actions(db_session, "viewed_protected")
     assert (view.requirement_id, view.actor_id, view.details) == (

@@ -11,7 +11,11 @@
   ``app.services.lifecycle`` / ``app.intake.ownership`` check the one the change needs.
 * ``POST /requirements/{id}/signoff`` (``protected.signoff``) — sign off a protected requirement's
   current text (FR-21).
-* ``GET /requirements/{id}/versions`` (``view``) — every version, newest first, with who made it
+* ``POST /requirements/{id}/ownership-requests`` (``req.propose``), ``GET`` the same (``view``) and
+  ``POST /ownership-requests/{id}/decision`` — ask to own a requirement; its owner or a member with
+  ``baseline.manage`` decides (US-36, Bansil). Deciding admits ``baseline.manage`` or
+  ``req.propose`` and ``app.intake.ownership.decide`` checks the caller owns it or may reassign.
+* ``GET /requirements/{id}/versions`` (``view``) - every version, newest first, with who made it
   and the change request it was merged from (US-12).
 """
 
@@ -27,10 +31,23 @@ from sqlalchemy.orm import Session
 from app.api.deps import DbSession, requires, requires_any
 from app.core.errors import BadRequestError, NotFoundError
 from app.intake import ownership
-from app.models import ChangeRequest, Requirement, RequirementOrigin, RequirementState, User
+from app.models import (
+    ChangeRequest,
+    Requirement,
+    RequirementOrigin,
+    RequirementState,
+    User,
+)
 from app.schemas.common import ErrorResponse, Page
 from app.schemas.documents import RequirementRead
-from app.schemas.requirements import RequirementDetail, RequirementUpdate, SignOffRequest
+from app.schemas.requirements import (
+    OwnershipDecision,
+    OwnershipRequestCreate,
+    OwnershipRequestRead,
+    RequirementDetail,
+    RequirementUpdate,
+    SignOffRequest,
+)
 from app.services import change_requests, compliance, lifecycle
 from app.services import requirements as requirement_service
 from app.services.access import AccessContext
@@ -84,6 +101,7 @@ def _detail(db: Session, ctx: AccessContext, requirement_id: uuid.UUID) -> Requi
     if requirement is None:
         raise NotFoundError("Requirement not found")
     db.refresh(requirement)
+    compliance.record_view(db, ctx, requirement, "detail")
     return RequirementDetail.build(
         requirement,
         allowed=lifecycle.allowed_moves(db, ctx, requirement),
@@ -108,9 +126,6 @@ def get_requirement(
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
 ) -> RequirementDetail:
-    requirement = db.get(Requirement, requirement_id)
-    if requirement is not None:  # Parth (US-18, NFR-13): viewing a protected one is audited
-        compliance.record_view(db, ctx, requirement, "detail")
     return _detail(db, ctx, requirement_id)
 
 
@@ -136,10 +151,12 @@ def update_requirement(
 ) -> RequirementDetail:
     sent = body.model_fields_set
     reassigning = bool(sent & {"owner_id", "stakeholder_group"})
-    if (body.state is None or body.version is None) and not reassigning:
+    moving = body.state is not None and body.version is not None
+    if not moving and not reassigning:
         raise BadRequestError("Nothing to change", code="nothing_to_change")
+    staged: list[str] = []
     if reassigning:
-        ownership.reassign(
+        staged = ownership.reassign(
             db,
             ctx,
             requirement_id,
@@ -147,18 +164,24 @@ def update_requirement(
             set_owner="owner_id" in sent,
             group=body.stakeholder_group,
             set_group="stakeholder_group" in sent,
+            commit=not moving,
         )
     if body.state is None or body.version is None:
         return _detail(db, ctx, requirement_id)
-    lifecycle.transition(
-        db,
-        ctx,
-        requirement_id,
-        body.state,
-        version=body.version,
-        reason=body.reason,
-        accepted_risk=body.accepted_risk,
-    )
+    try:
+        lifecycle.transition(
+            db,
+            ctx,
+            requirement_id,
+            body.state,
+            version=body.version,
+            reason=body.reason,
+            accepted_risk=body.accepted_risk,
+        )
+    except Exception:
+        db.rollback()  # a refused move takes the staged reassignment with it
+        raise
+    ownership.announce(db, ctx, requirement_id, staged)  # the transition's commit carried it
     return _detail(db, ctx, requirement_id)
 
 
@@ -176,6 +199,63 @@ def sign_off(
 ) -> RequirementDetail:
     lifecycle.sign_off(db, ctx, requirement_id, version=body.version)
     return _detail(db, ctx, requirement_id)
+
+
+@router.post(
+    "/requirements/{requirement_id}/ownership-requests",
+    response_model=OwnershipRequestRead,
+    status_code=201,
+    summary="Ask to own a requirement (US-36)",
+    responses={
+        **_ONE,
+        403: {"model": ErrorResponse},
+        409: {"model": ErrorResponse, "description": "Already the owner, or already asked"},
+    },
+)
+def request_ownership(
+    requirement_id: uuid.UUID,
+    body: OwnershipRequestCreate,
+    ctx: Annotated[AccessContext, requires("req.propose")],
+    db: DbSession,
+) -> OwnershipRequestRead:
+    request = ownership.request_ownership(db, ctx, requirement_id, note=body.note)
+    return OwnershipRequestRead.model_validate(request)
+
+
+@router.get(
+    "/requirements/{requirement_id}/ownership-requests",
+    response_model=list[OwnershipRequestRead],
+    summary="A requirement's ownership requests, oldest first (US-36)",
+    responses=_ONE,
+)
+def list_ownership_requests(
+    requirement_id: uuid.UUID,
+    ctx: Annotated[AccessContext, requires("view")],
+    db: DbSession,
+) -> list[OwnershipRequestRead]:
+    return [
+        OwnershipRequestRead.model_validate(r) for r in ownership.list_requests(db, requirement_id)
+    ]
+
+
+@router.post(
+    "/ownership-requests/{ownership_request_id}/decision",
+    response_model=OwnershipRequestRead,
+    summary="Accept or decline an ownership request (US-36)",
+    responses={
+        404: {"model": ErrorResponse, "description": "Not a member, or no such request"},
+        403: {"model": ErrorResponse, "description": "Neither the owner nor a manager"},
+        409: {"model": ErrorResponse, "description": "Already decided"},
+    },
+)
+def decide_ownership(
+    ownership_request_id: uuid.UUID,
+    body: OwnershipDecision,
+    ctx: Annotated[AccessContext, requires_any("baseline.manage", "req.propose")],
+    db: DbSession,
+) -> OwnershipRequestRead:
+    request = ownership.decide(db, ctx, ownership_request_id, accept=body.accept)
+    return OwnershipRequestRead.model_validate(request)
 
 
 class VersionAuthor(BaseModel):
@@ -207,10 +287,10 @@ def list_versions(
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
 ) -> list[RequirementVersionRead]:
+    rows = change_requests.versions(db, requirement_id)
     requirement = db.get(Requirement, requirement_id)
     if requirement is not None:
         compliance.record_view(db, ctx, requirement, "versions")
-    rows = change_requests.versions(db, requirement_id)
     authors = {
         u.id: u
         for u in db.scalars(

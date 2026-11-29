@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
+import { Button } from "../components/Button";
 import { LoginPage } from "../features/auth/LoginPage";
 import { SignupWithCodePage } from "../features/auth/SignupWithCodePage";
 import { BaselineList } from "../features/baselines/BaselineList";
@@ -15,13 +16,13 @@ import { FindingsPage } from "../features/findings/FindingsPage";
 import { IssueList } from "../features/issues/IssueList";
 import { IssuePage } from "../features/issues/IssuePage";
 import { KitPage } from "../features/kit/KitPage";
-import { ProjectSettings } from "../features/members/ProjectSettings";
 import { JoinPage } from "../features/members/JoinPage";
 import { MembersPage } from "../features/members/MembersPage";
+import { ProjectSettings } from "../features/members/ProjectSettings";
 import { WorkspaceCreate } from "../features/members/WorkspaceCreate";
 import { MapPage } from "../features/map/MapPage";
 import { Inbox } from "../features/notifications/Inbox";
-import { lastProject, useWorkspaces } from "../features/projects/api";
+import { lastProject, useProjects, useWorkspaces } from "../features/projects/api";
 import { ProjectHomePage } from "../features/projects/ProjectHomePage";
 import { WorkspaceHomePage } from "../features/projects/WorkspaceHomePage";
 import { prototypeRoutes } from "../features/prototypes/routes";
@@ -35,8 +36,9 @@ import { useAuth } from "./auth";
 
 /** Routes behind sign-in; a signed-out visitor goes to /login and comes back afterwards. */
 export function RequireAuth({ children }: { children?: ReactNode }) {
-  const { token, loading } = useAuth();
+  const { token, loading, restoring } = useAuth();
   const location = useLocation();
+  if (restoring) return <p className="page">Loading…</p>;
   if (!token) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
@@ -44,19 +46,42 @@ export function RequireAuth({ children }: { children?: ReactNode }) {
   return <>{children ?? <Outlet />}</>;
 }
 
-/** "/" opens the last-used project (US-24), else the only workspace, else a hint. */
+/** "/" opens the last-used project (US-24), else the only workspace. With none, a platform
+ *  admin (who may create one) goes straight to creating it; anyone else sees how to join. */
 export function RootRedirect() {
+  const { user } = useAuth();
   const workspaces = useWorkspaces();
-  if (workspaces.isLoading) return <p className="page">Loading…</p>;
-  const list = workspaces.data ?? [];
   const last = lastProject();
+  const projects = useProjects(last?.workspaceId);
+
+  if (workspaces.isLoading || (Boolean(last?.projectId) && projects.isLoading)) {
+    return <p className="page">Loading…</p>;
+  }
+
+  if (workspaces.isError) {
+    return (
+      <div className="page" role="alert">
+        <h1>Could not load workspaces</h1>
+        <p className="field-error">
+          {workspaces.error instanceof Error ? workspaces.error.message : "Failed to load workspaces."}
+        </p>
+        <Button onClick={() => void workspaces.refetch()}>Try again</Button>
+      </div>
+    );
+  }
+
+  const list = workspaces.data ?? [];
   if (last && list.some((workspace) => workspace.id === last.workspaceId)) {
-    const target = last.projectId
+    const projectExists =
+      Boolean(last.projectId) &&
+      Boolean(projects.data?.items.some((p) => p.id === last.projectId));
+    const target = projectExists
       ? `/w/${last.workspaceId}/p/${last.projectId}`
       : `/w/${last.workspaceId}`;
     return <Navigate to={target} replace />;
   }
   if (list.length > 0) return <Navigate to={`/w/${list[0].id}`} replace />;
+  if (user?.platform_role === "platform_admin") return <Navigate to="/workspaces/new" replace />;
   return <NoWorkspace />;
 }
 

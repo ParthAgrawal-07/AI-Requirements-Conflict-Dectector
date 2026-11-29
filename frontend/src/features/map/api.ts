@@ -32,7 +32,7 @@ export interface GraphEdge {
   severity: "low" | "medium" | "high" | null;
   confidence: number | null;
   found_by?: "ai" | "rule" | "person";
-  link_kind?: "depends_on" | "refines" | "related_to" | null; // a human link (US-53)
+  link_kind?: "depends_on" | "refines" | "related_to" | null;
 }
 
 export interface GraphSnapshot {
