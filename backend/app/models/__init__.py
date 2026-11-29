@@ -37,7 +37,7 @@ from app.models.enums import (
     RequirementState,
     Severity,
 )
-from app.models.graph import NodePosition
+from app.models.graph import ChangeLogVisit, GraphEvent, GraphState, NodePosition
 from app.models.issue import Comment, Issue, IssueAssignee, IssueRequirement
 from app.models.join_code import JoinCode, JoinRequest
 from app.models.membership import Membership, ProjectMember
@@ -47,12 +47,16 @@ from app.models.project import Project
 from app.models.requirement import Requirement, RequirementVersion
 from app.models.review import FindingReview, RequirementTransition
 from app.models.role import Role, RolePermission
+from app.models.social import RequirementLink, Vote, Watch
 from app.models.srs import SrsDocument, SrsSection
 from app.models.suggestion import Suggestion, SuggestionFeedback
 from app.models.user import User
 from app.models.workspace import Workspace
 
 __all__ = [
+    "ChangeLogVisit",
+    "GraphEvent",
+    "GraphState",
     "EMBEDDING_DIM",
     "AnalysisRun",
     "AnalysisRunStatus",
@@ -66,6 +70,7 @@ __all__ = [
     "ChangeRequest",
     "ChangeRequestIssue",
     "ChangeRequestRevision",
+    "ChangeLogVisit",
     "ClassificationStatus",
     "Channel",
     "ChannelMember",
@@ -83,6 +88,8 @@ __all__ = [
     "FindingReview",
     "FindingCategory",
     "FindingStatus",
+    "GraphEvent",
+    "GraphState",
     "ImportMode",
     "Issue",
     "IssueAssignee",
@@ -105,6 +112,7 @@ __all__ = [
     "Requirement",
     "RequirementAttribute",
     "RequirementDraft",
+    "RequirementLink",
     "RequirementOrigin",
     "RequirementState",
     "RequirementTransition",
@@ -120,5 +128,7 @@ __all__ = [
     "Suggestion",
     "SuggestionFeedback",
     "User",
+    "Vote",
+    "Watch",
     "Workspace",
 ]

@@ -19,8 +19,10 @@ from app.api import (
     auth,
     baselines,
     change_requests,
+    change_summary,
     channels,
     clarifications,
+    compliance,
     concerns,
     consequences,
     context,
@@ -38,11 +40,15 @@ from app.api import (
     requirements,
     requirements_compose,
     roles,
+    severity,
+    social,
     suggestions,
+    timeline,
     workspaces,
 )
 from app.core.auth import get_current_user
 from app.graph import api as graph_api
+from app.graph import changes_api
 from app.lint import api as lint_api
 from app.notifications import api as notifications_api
 from app.schemas.common import ErrorResponse
@@ -86,6 +92,12 @@ for _router in (
     lint_api.router,
     baselines.router,
     analytics.router,
+    social.router,
+    changes_api.router,
+    change_summary.router,
+    compliance.router,
+    timeline.router,
+    severity.router,
 ):
     api_router.include_router(_router, dependencies=_authenticated, responses=_unauthorized)
 

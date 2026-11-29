@@ -164,6 +164,7 @@ def post_requirement(
         deltas.Change(
             new_requirements={requirement.id},
             sentences=[narrator.added(author.full_name, label)],
+            kind="added",
         ),
         actor=author,
     )

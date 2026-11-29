@@ -204,7 +204,13 @@ def review(
     deltas.publish(
         db,
         finding.project_id,
-        deltas.Change(findings={finding.id}, sentences=[sentence]),
+        deltas.Change(
+            findings={finding.id},
+            sentences=[sentence],
+            kind="conflict_resolved"
+            if before_category is FindingCategory.CONFLICTING and action in ("dismiss", "merge")
+            else "reviewed",
+        ),
         actor=ctx.user,
     )
     return record
