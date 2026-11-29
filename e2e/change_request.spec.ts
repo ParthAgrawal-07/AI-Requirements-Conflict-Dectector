@@ -29,19 +29,15 @@ async function demoProject(request: APIRequestContext, auth: string) {
   return { workspaceId: workspace.id as string, projectId: project.id as string };
 }
 
-/** The access token lives in memory only (US-19), so every full page load signs in again; the
- *  login page sends the browser back to where it was going. */
-async function visit(page: Page, email: string, path: string) {
+/** Start each actor in a separate browser session (US-19). Later visits in that session restore
+ *  the access token using the refresh cookie. */
+async function open(browser: Browser, email: string, path: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
   await page.goto(path);
   await page.getByLabel("Work email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).not.toHaveURL(/\/login/);
-}
-
-async function open(browser: Browser, email: string, path: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
-  await visit(page, email, path);
   return page;
 }
 
@@ -130,7 +126,7 @@ test("change request: no self-approval, merge permission, edits dismiss approval
   const competingId = (await competing.json()).id;
 
   // 6. FR-98: the proposer edits; the owner's approval is dismissed and merge is blocked again.
-  await visit(proposer, PROPOSER, crPath);
+  await proposer.reload();
   await proposer.getByRole("button", { name: "Edit proposal" }).click();
   const edit = proposer.getByRole("form", { name: "Edit the proposal" });
   const editText = edit.getByLabel("Proposed text");
@@ -138,7 +134,7 @@ test("change request: no self-approval, merge permission, edits dismiss approval
   await edit.getByRole("button", { name: "Save new revision" }).click();
   await expect(proposer.getByText(/is now revision 2/)).toBeVisible();
 
-  await visit(owner, OWNER, crPath);
+  await owner.reload();
   await expect(owner.getByText(/dismissed: the proposal or its base changed since/)).toBeVisible();
   const conditions = owner.getByRole("list", { name: "Agreement conditions" });
   await expect(conditions).toContainText(/0 of 1 required approval/);
@@ -147,14 +143,14 @@ test("change request: no self-approval, merge permission, edits dismiss approval
   // 7. The owner approves revision 2 once its checks are in, and merges.
   await waitForChecks(owner);
   await approve(owner);
-  await visit(owner, OWNER, crPath);
+  await owner.reload();
   const ownerMerge = owner.getByRole("button", { name: "Merge into baseline" });
   await expect(ownerMerge).toBeEnabled();
   await ownerMerge.click();
   await expect(owner.getByText(`Merged: ${label} is now v2.`)).toBeVisible();
 
   // 8. The competing request now needs an update and cannot merge on the old base.
-  await visit(owner, OWNER, `${base}/changes/${competingId}`);
+  await owner.goto(`${base}/changes/${competingId}`);
   await expect(owner.getByText(new RegExp(`${label} changed to v2 after this request was written against v1`))).toBeVisible();
   await owner.getByRole("tab", { name: "Files changed" }).click();
   await expect(owner.getByText("Changed underneath: v1 → v2")).toBeVisible();
