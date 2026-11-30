@@ -107,7 +107,7 @@ describe("ComplianceQueue", () => {
     expect(within(list).getByText("Not signed off")).toBeInTheDocument();
     expect(within(list).getByText("Signed off v2")).toBeInTheDocument();
     expect(within(list).getAllByText("Under Review · v2")).toHaveLength(2);
-    expect(within(list).getAllByText("Protected")).toHaveLength(2);
+    expect(within(list).getAllByTitle("Protected: changes need a compliance reviewer")).toHaveLength(2);
   });
 
   it("exports the trail as CSV or JSON and reports a failed export", async () => {
