@@ -299,7 +299,7 @@ These were the seven Week 0 roles. From Sprint 3 the 10 members own features end
 
 ## Project Status
 
-**Sprint 7 (release week)** — IT314 Autumn 2026–27. Checked against `main` on 28 Nov 2026; detail in
+**Sprint 7 (release week)** — IT314 Autumn 2026–27. Checked against `main` on 30 Nov 2026; detail in
 [`docs/engineering/project-status.md`](docs/engineering/project-status.md).
 
 - [x] Requirements (FR-01–FR-107, NFR-01–NFR-39, DR-01–DR-25), 61-story backlog, sprint plan (revision 5)
@@ -308,7 +308,7 @@ These were the seven Week 0 roles. From Sprint 3 the 10 members own features end
 - [x] Sprint 3 (Checkpoint 1): composer with EARS templates, live analysis, live requirements map, finding review
 - [x] Sprint 4: issues, raise a concern, PR-style change requests with consequence checks, review and merge, version history
 - [x] Sprint 5 (Checkpoint 2): AI suggestions with feedback, decision rules, rule-based cross-checks, notifications, dashboard, baselines
-- [ ] Sprint 6: discussion and votes merged; change log and map preview in part; updated SRS, export, compliance, severity, timeline and open-items report built but PRs still open
+- [x] Sprint 6: LLM-generated updated SRS with fidelity check, DOCX/PDF/Markdown export, open-items report, compliance protection, severity, timeline, change log, map preview and time slider, discussion and votes
 - [x] Deployment: Azure VM, deploy on push to `main`
 - [ ] Final demo (Week 14)
 

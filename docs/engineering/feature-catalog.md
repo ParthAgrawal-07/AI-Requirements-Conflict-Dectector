@@ -7,8 +7,8 @@
 | **Source** | [`IT314_RCD_Product_Backlog_v5.md`](../planning/v5/IT314_RCD_Product_Backlog_v5.md) (v3.4, 61 stories) and [`IT314_RCD_Epics_v5.md`](../planning/v5/IT314_RCD_Epics_v5.md) (15 epics) |
 | **Points** | **284 total · 224 scheduled** in Sprints 1–6 (37 · 38 · 37 · 37 · 38 · 37) · 60 deferred · US-23 is an outcome story with no points |
 | **Priorities (points)** | Must 168 · Should 74 · Could 42 |
-| **Status legend** | ✅ merged to `main` (merged PRs in brackets) · 🟡 part merged · ⏳ built in Sprint 6, PR still open · ⏸ deferred (post-MVP or cut in rev. 3–5). Status reflects `main` at `eea5be7` (24 Nov 2026), checked 28 Nov 2026 |
-| **Delivered on `main`** | 41 of the 48 scheduled stories have code on `main`: 39 fully, 2 in part (US-50, US-55). 7 Sprint 6 stories (US-08, US-15, US-18, US-41, US-42, US-59, US-61) are built but their PRs are still open |
+| **Status legend** | ✅ merged to `main` (merged PRs in brackets) · ⏸ deferred (post-MVP or cut in rev. 3–5). Status reflects `main` at `57d7906`, checked 30 Nov 2026 |
+| **Delivered on `main`** | All 48 scheduled stories are merged to `main` (224 points). The 13 deferred stories (60 points) were not built |
 
 ---
 
@@ -23,17 +23,17 @@
 | US-05 | Detect Requirement Issues (5-Category Classification) | Must | 13 | S2 | EP-03 | Keval (classification), Heet (embeddings, candidates), Abhyudit (accuracy) | FR-07–FR-12, FR-15, DR-07, DR-09, DR-10 | ✅ on `main` (#42, #46, #52, #58) |
 | US-06 | Tune Detection Thresholds per Project | Should | 5 | S5 | EP-03 | Heet (threshold preview, re-analysis), Keval, Affan (settings page) | FR-10, FR-16, FR-17, NFR-18 | ✅ on `main` (#101, #103) |
 | US-07 | Explain Findings with Confidence Score & Context | Must | 5 | S2 | EP-03 | Keval, Abhijeet (findings UI) | FR-13, FR-14, NFR-17 | ✅ on `main` (#42, #59) |
-| US-08 | Assign Severity to Flagged Issues | Should | 3 | S6 | EP-04 | Abhyudit (backend and UI) | FR-42 | ⏳ Built, not on `main`: open PR #106 |
+| US-08 | Assign Severity to Flagged Issues | Should | 3 | S6 | EP-04 | Abhyudit (backend and UI) | FR-42 | ✅ on `main` (#106) |
 | US-09 | Generate Clarification Questions | Must | 5 | S3 | EP-04 | Madhav | FR-22, FR-23 | ✅ on `main` (#60) |
 | US-10 | Suggest Resolutions & Human Review of Findings | Must | 5 | S3 | EP-04 | Affan (review state, protected guard, review UI), Parth (review and lifecycle tables) | FR-18–FR-21 | ✅ on `main` (#63, #69) |
 | US-11 | Change-Impact Analysis Engine | Must | 8 | S4 | EP-05 | Heet (impact analysis, relationship queries) | FR-24, FR-25 | ✅ on `main` (#80, #82) |
 | US-12 | Maintain Requirement Version History | Must | 3 | S4 | EP-05 | Affan (backend and UI) | FR-26, DR-08 | ✅ on `main` (#74) |
 | US-13 | View Requirements Quality Dashboard | Must | 5 | S5 | EP-06 | Abhyudit (aggregation and dashboard) | FR-27, FR-28, FR-42 | ✅ on `main` (#90) |
 | US-14 | Live Requirements Map | Must | 8 | S3 | EP-15 | Dhavni didi (graph revisions, deltas, narrator, positions), Abhijeet (map UI, changes feed, applying live deltas on the map) | FR-29, FR-84, NFR-32, NFR-33 | ✅ on `main` (#36, #61, #63, #71) |
-| US-15 | Dismiss / Resolve a Flag (Feedback Loop) | Should | 3 | S6 | EP-04 | Keval (feedback loop and view), Pranshu (AI feedback API) | FR-18, NFR-22 | ⏳ Built, not on `main`: AI feedback API in open PR #107; feedback loop and view PR #123 closed unmerged |
+| US-15 | Dismiss / Resolve a Flag (Feedback Loop) | Should | 3 | S6 | EP-04 | Keval (feedback loop and view), Pranshu (AI feedback API) | FR-18, NFR-22 | ✅ on `main` (#107, #128) |
 | US-16 | Export Issue, Impact and Consequence Reports | Should | 5 | — | EP-06 | — | FR-30 | ⏸ Deferred |
 | US-17 | Receive Executive / ROI Summary Report | Could | 5 | — | EP-09 | — | — | ⏸ Deferred |
-| US-18 | Protect Compliance-Critical Requirements | Should — conditional | 5 | S6 | EP-07 | Abhijeet (backend), Dhavni didi (compliance UI) | FR-21, FR-36, NFR-13, DR-05, DR-12 | ⏳ Built, not on `main`: backend in open PR #116, UI in open PR #118 |
+| US-18 | Protect Compliance-Critical Requirements | Should — conditional | 5 | S6 | EP-07 | Abhijeet (backend), Dhavni didi (compliance UI) | FR-21, FR-36, NFR-13, DR-05, DR-12 | ✅ on `main` (#116, #118) |
 | US-19 | Authenticate via JWT (Sign-Up Only with a Code, SSO Later) | Must | 5 | S1 | EP-01 | Parth (backend), Pranshu (login UI) | FR-37, FR-38, NFR-11, NFR-12 | ✅ on `main` (#26, #37, #45) |
 | US-20 | Documented REST API for Third-Party Integration | Could | 8 | — | EP-09 | — | — | ⏸ Deferred |
 | US-21 | Integrate with Jira / Confluence / GitHub | Could | 8 | — | EP-09 | — | — | ⏸ Deferred |
@@ -56,8 +56,8 @@
 | US-38 | Inbox and Notifications | Must | 5 | S5 | EP-13 | Abhijeet (notifications backend), Dhavni didi (bell and inbox UI) | FR-69, FR-70 | ✅ on `main` (#87, #100) |
 | US-39 | Notification Preferences and Email Digest | Could | 3 | — | EP-13 | — | FR-71 | ⏸ Deferred |
 | US-40 | Baseline Snapshots and Comparison | Should | 5 | S5 | EP-14 | Pranshu (backend and UI) | FR-73, DR-08 | ✅ on `main` (#89) |
-| US-41 | Export the Updated SRS (DOCX, PDF, Markdown) | Should | 5 | S6 | EP-14 | Bansil (DOCX, PDF, Markdown exporters), Pranshu (export API) | FR-74, FR-107, DR-02, DR-03 | ⏳ Built, not on `main`: exporters in open PR #108, export API in open PR #107 |
-| US-42 | Requirement Activity Timeline | Should | 3 | S6 | EP-13 | Abhyudit (backend and UI) | FR-72, DR-06, DR-08 | ⏳ Built, not on `main`: open PR #106 |
+| US-41 | Export the Updated SRS (DOCX, PDF, Markdown) | Should | 5 | S6 | EP-14 | Bansil (DOCX, PDF, Markdown exporters), Pranshu (export API) | FR-74, FR-107, DR-02, DR-03 | ✅ on `main` (#107, #108) |
+| US-42 | Requirement Activity Timeline | Should | 3 | S6 | EP-13 | Abhyudit (backend and UI) | FR-72, DR-06, DR-08 | ✅ on `main` (#106) |
 | US-43 | Ask the Baseline (Q&A with Citations) | Could | 5 | — | EP-14 | — | FR-75, NFR-17 | ⏸ Deferred |
 | US-44 | Requirements Health Analytics | Should | 5 | — | EP-06 | — | FR-76 | ⏸ Deferred |
 | US-45 | AI Resolution Suggestions with Human Feedback | Must | 5 | S5 | EP-12 | Madhav (suggestion service and feedback), Keval (prompts), Abhyudit (suggestion panel), Bansil (change request from a suggestion) | FR-68, FR-94, NFR-36, DR-04, DR-20 | ✅ on `main` (#90, #95, #96, #97) |
@@ -65,18 +65,18 @@
 | US-47 | Import Meeting Notes as Candidate Requirements | Could | 5 | — | EP-11 | — | — | ⏸ Deferred |
 | US-48 | Link Requirements to Work Items | Should | 3 | — | EP-12 | — | FR-67 | ⏸ Deferred |
 | US-49 | Custom Roles and Permission Sets | Should | 3 | S2 | EP-10 | Parth (backend), Abhijeet (UI) | FR-78, FR-79 | ✅ on `main` (#47, #59) |
-| US-50 | Map Preview Layer and Time Slider | Should | 5 | S6 | EP-15 | Dhavni didi (preview layer, revisions, history), Heet (time slider) | FR-85 | 🟡 Preview layer and graph history merged (#114); time slider and map page UI in open PR #111 |
+| US-50 | Map Preview Layer and Time Slider | Should | 5 | S6 | EP-15 | Dhavni didi (preview layer, revisions, history), Heet (time slider) | FR-85 | ✅ on `main` (#114, #111) |
 | US-51 | Live Lint, Similar Hints, Pre-Flight Check and AI Wording | Should | 5 | S5 | EP-11 | Keval (lint engine, pre-flight, AI wording), Pranshu (authoring-aids API, lint tests), Bansil (authoring panel, composer wiring) | FR-82, FR-83, FR-93, NFR-34, DR-07, DR-18 | ✅ on `main` (#89, #96, #97) |
 | US-52 | Requirement Issues and Auto Conflict Issues | Must | 5 | S4 | EP-12 | Dhavni didi (auto conflict issues, issues client), Abhijeet (issue API, list, page, comments) | FR-86, FR-87, SX-18 | ✅ on `main` (#71, #78, #86) |
 | US-53 | Discussion, Votes, Watch and Links | Should | 3 | S6 | EP-11 | Affan (backend and UI) | FR-80, FR-90, FR-91, DR-17, DR-19 | ✅ on `main` (#122) |
 | US-54 | Structural Change Requests and Counter-Proposals | Could | 5 | — | EP-12 | — | FR-92 | ⏸ Deferred |
-| US-55 | Written Change Log and Summaries for the Map | Should | 3 | S6 | EP-15 | Heet (change-log backend, Changes panel), Abhijeet (changes API, change-summary route, change kinds), Keval (summary paragraph) | FR-95, FR-96 | 🟡 Change-log tables and sentences merged (#110, #113); changes API in open PR #116, Changes panel UI in open PR #111; change-summary paragraph PR #123 closed unmerged |
+| US-55 | Written Change Log and Summaries for the Map | Should | 3 | S6 | EP-15 | Heet (change-log backend, Changes panel), Abhijeet (changes API, change-summary route, change kinds), Keval (summary paragraph) | FR-95, FR-96 | ✅ on `main` (#110, #113, #116, #111, #128) |
 | US-56 | Raise a Concern (Human-Raised Findings) | Must | 3 | S4 | EP-04 | Abhyudit (backend and UI) | FR-97, DR-21 | ✅ on `main` (#84) |
 | US-57 | Decision Rules and Decision Owners per Project | Must | 3 | S5 | EP-12 | Parth (rules engine), Affan (decision owners, rules tab, project settings) | FR-65, FR-100, DR-23 | ✅ on `main` (#91, #98) |
 | US-58 | Rule-Based Cross-Checks for Conflicts the Similarity Filter Misses | Must | 5 | S5 | EP-03 | Heet (attribute index, rule checks), Keval (attribute extraction), Abhyudit (recall measurement) | FR-101, NFR-37, DR-21 | ✅ on `main` (#97, #101, #103, #110) |
-| US-59 | Open-Items Report Beside the Approved Baseline | Should | 2 | S6 | EP-14 | Abhyudit | FR-74, FR-102, DR-22 | ⏳ Built, not on `main`: open PR #106 |
+| US-59 | Open-Items Report Beside the Approved Baseline | Should | 2 | S6 | EP-14 | Abhyudit | FR-74, FR-102, DR-22 | ✅ on `main` (#106) |
 | US-60 | Project Context Required Before Analysis | Must | 3 | S1 | EP-10 | Bansil (context service, SRS draft of the brief), Abhijeet (setup wizard UI), Keval (context pack in prompts) | FR-47, FR-103, FR-104, FR-105, NFR-39, DR-24 | ✅ on `main` (#27, #39) |
-| US-61 | Generate the Updated SRS with the LLM and Review It | Must | 5 | S6 | EP-14 | Bansil (generator, readiness, fidelity check, publishing), Pranshu (SRS API), Keval (section prompts, section review, SRS screen) | FR-106, FR-107, NFR-38, DR-25 | ⏳ Built, not on `main`: generator and fidelity check in open PR #108, SRS API in open PR #107; SRS screen and section prompts have no open PR (Sprint 6 zips Keval, Keval-2) |
+| US-61 | Generate the Updated SRS with the LLM and Review It | Must | 5 | S6 | EP-14 | Bansil (generator, readiness, fidelity check, publishing), Pranshu (SRS API), Keval (section prompts, section review, SRS screen) | FR-106, FR-107, NFR-38, DR-25 | ✅ on `main` (#107, #108, #128, #129) |
 
 ## 2. MVP Scope Note
 
