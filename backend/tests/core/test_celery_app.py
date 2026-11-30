@@ -1,6 +1,11 @@
 """Celery configuration guard rails (no broker needed)."""
 
+import pytest
+from celery.signals import setup_logging
+
+from app.core import celery_app as celery_module
 from app.core.celery_app import celery_app
+from app.core.config import Settings
 from app.core.tasks import ping
 
 
@@ -21,3 +26,13 @@ def test_tasks_are_acked_late_and_time_limited() -> None:
 def test_system_ping_is_registered_and_runs() -> None:
     assert "system.ping" in celery_app.tasks
     assert ping() == "pong"
+
+
+def test_a_worker_logs_with_the_app_logging_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Connecting to setup_logging stops Celery installing its own config (US-03)."""
+    configured: list[Settings] = []
+    monkeypatch.setattr(celery_module, "configure_logging", configured.append)
+
+    setup_logging.send(sender=None, loglevel="INFO", logfile=None, format="", colorize=False)
+
+    assert len(configured) == 1 and isinstance(configured[0], Settings)
