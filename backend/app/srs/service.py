@@ -33,7 +33,7 @@ from app.models.srs import SrsDocument, SrsSection
 from app.realtime import bus
 from app.realtime.events import SRS_PUBLISHED, srs_event
 from app.services.access import AccessContext
-from app.srs import fidelity, generator
+from app.srs import fidelity, generator, outline
 from app.srs import inputs as section_inputs
 
 MAX_BODY = 20_000
@@ -162,8 +162,9 @@ def regenerate(db: Session, srs_id: uuid.UUID, key: str, llm: Any) -> SrsSection
         return None
     data = section_inputs.build(db, project, document)
     pack = ContextPackBuilder(db).build(project, query_text=project.name).text
-    generator.write_one(db, project, document, section, llm, data, pack=pack)
-    return section
+    if generator.write_one(db, project, document, section, llm, data, pack=pack):
+        return section
+    return None
 
 
 def run_fidelity(db: Session, document: SrsDocument) -> fidelity.Report:
@@ -257,10 +258,26 @@ def publish(db: Session, ctx: AccessContext, document: SrsDocument) -> SrsDocume
     return document
 
 
+def visible_requirement_ids(document: SrsDocument, keys: set[str] | None = None) -> set[uuid.UUID]:
+    """Requirements printed by the selected sections, including a frozen open-items appendix."""
+    groups = {kind: key for key, _, kind in outline.REQUIREMENT_GROUPS}
+    ids = {
+        uuid.UUID(item["requirement_id"])
+        for item in document.requirements or []
+        if keys is None or groups.get(item.get("req_type"), groups[None]) in keys
+    }
+    if keys is None or "B_open_items" in keys:
+        ids.update(
+            uuid.UUID(item["id"]) for item in (document.open_items or {}).get("proposed", [])
+        )
+    return ids
+
+
 @dataclass
 class Comparison:
     base: SrsDocument
     target: SrsDocument
+    visible_ids: set[uuid.UUID] = field(default_factory=set)
     sections: list[dict[str, Any]] = field(
         default_factory=list
     )  # key, title, change, before, after
@@ -306,4 +323,14 @@ def compare(db: Session, base: SrsDocument, target: SrsDocument) -> Comparison:
             if k in old_items and old_items[k]["body"] != new_items[k]["body"]
         ],
     }
+    changed_keys = {s["key"] for s in result.sections if s["change"] != "unchanged"}
+    result.visible_ids = visible_requirement_ids(base, changed_keys) | visible_requirement_ids(
+        target, changed_keys
+    )
+    # A requirement diff can expose a replacement even if the rendered sections look identical.
+    result.visible_ids.update(
+        uuid.UUID(k)
+        for k in old_items.keys() | new_items.keys()
+        if k not in old_items or k not in new_items or old_items[k]["body"] != new_items[k]["body"]
+    )
     return result

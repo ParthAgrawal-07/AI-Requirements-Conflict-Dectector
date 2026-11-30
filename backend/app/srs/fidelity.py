@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.export.markdown import parse
 from app.models import Requirement, RequirementState
 from app.models.srs import SrsDocument, SrsSection
 
@@ -66,39 +67,58 @@ def normalise(text: str) -> str:
     return " ".join(text.split())
 
 
-def quotes(body: str) -> list[str]:
-    """The block quotes of a Markdown body, each normalised (the requirement statements)."""
-    found: list[str] = []
-    current: list[str] = []
-    for line in body.splitlines():
-        if line.startswith(">"):
-            current.append(line[2:] if line.startswith("> ") else line[1:])
-        elif current:
-            found.append(normalise("\n".join(current)))
-            current = []
-    if current:
-        found.append(normalise("\n".join(current)))
-    return found
-
-
 def check(db: Session, document: SrsDocument, sections: list[SrsSection]) -> Report:
     failures: list[Failure] = []
     items = document.requirements or []
-    in_requirements = Counter(
-        q for s in sections if s.kind == "requirements" for q in quotes(s.body)
+    # Older drafts can have several unnumbered requirements. Preserve the multiplicity
+    # of each printed (ID, statement) pair when checking those frozen documents.
+    expected = Counter(
+        (item.get("label") or "Unnumbered requirement", normalise(item["body"])) for item in items
     )
-    for item in items:
-        label = item.get("label") or f"requirement {str(item['requirement_id'])[:8]}"
-        text = normalise(str(item["body"]))
-        seen = in_requirements.get(text, 0)
-        if seen == 0:
-            failures.append(Failure("missing", f"{label} missing", label=label))
-        elif seen > 1:
-            failures.append(Failure("duplicated", f"{label} appears {seen} times", label=label))
+    seen: Counter[tuple[str, str]] = Counter()
+    approved_text = {body for _, body in expected}
+    whole: dict[str, str] = {}
+    for section in sections:
+        if section.kind != "requirements":
+            whole[section.key] = normalise(section.body)
+            continue
+        label = ""
+        unchecked = []
+        for block in parse(section.body):
+            if block.kind == "quote":
+                body = normalise(block.text)
+                seen[label, body] += 1
+                if (label, body) not in expected:
+                    unchecked.append(body)
+                label = ""
+            else:
+                heading = re.match(r"^\*\*(.*?)\*\* · ", block.text)
+                label = heading.group(1) if heading and block.kind == "paragraph" else ""
+                unchecked.append(block.text)
+                unchecked.extend(block.items)
+        whole[section.key] = normalise(" ".join(unchecked))
+
+    for label, _body in expected - seen:
+        failures.append(Failure("missing", f"{label} missing", label=label))
+    for label, body in seen - expected:
+        if (label, body) in expected or (not label and body in approved_text):
+            message = (
+                f"{label} appears {seen[label, body]} times"
+                if label
+                else "Extra unlabelled baseline quote"
+            )
+            failures.append(Failure("duplicated", message, label=label))
+        else:
+            failures.append(
+                Failure(
+                    "not_baseline",
+                    f"{label or 'Unlabelled quote'} has no matching baseline statement",
+                    label=label,
+                )
+            )
 
     baseline_ids = {i["label"] for i in items if i.get("label")}
     included = {uuid.UUID(i["requirement_id"]) for i in items}
-    whole = {s.key: normalise(s.body) for s in sections}
     for requirement in db.scalars(
         select(Requirement).where(
             Requirement.project_id == document.project_id,

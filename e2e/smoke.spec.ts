@@ -62,8 +62,9 @@ test("a wrong password is refused without saying which part was wrong", async ({
 
 test("production hides the API docs and schema", async ({ request }) => {
   test.skip(!process.env.E2E_PRODUCTION, "only production hides them (set E2E_PRODUCTION=1)");
-  expect((await request.get(`${API}/docs`)).status()).toBe(404);
-  expect((await request.get(`${API}/openapi.json`)).status()).toBe(404);
+  for (const path of ["/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"]) {
+    expect((await request.get(`${API}${path}`)).status(), path).toBe(404);
+  }
 });
 
 test("a member signs in and reaches their workspace", async ({ page }) => {

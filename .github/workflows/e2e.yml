@@ -3,8 +3,7 @@ name: E2E
 # Affan (Sprint 0–1): Playwright against the whole stack started with Docker Compose.
 # Smoke on every push to main and every PR; the Sprint 1 exit flow (code → join → upload) runs too.
 on:
-  push:
-    branches: [main]
+  workflow_call:
   pull_request:
 
 # Checkout and the report upload need nothing more; keep the token read-only on PR builds.
@@ -50,6 +49,18 @@ jobs:
           E2E_BASE_URL: http://localhost:5173
           E2E_API_URL: http://localhost:8000
         run: npx playwright test
+
+      - name: Check production routes through Caddy
+        working-directory: e2e
+        env:
+          E2E_PRODUCTION: "1"
+          E2E_API_URL: http://localhost:8081
+        run: |
+          docker run -d --name smoke-caddy -p 127.0.0.1:8081:80 -e SITE_ADDRESS=:80 \
+            -v "$GITHUB_WORKSPACE/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -v "$GITHUB_WORKSPACE/frontend/index.html:/srv/index.html:ro" caddy:2.8-alpine
+          curl --retry 10 --retry-all-errors --max-time 5 -fsS "$E2E_API_URL/login" > /dev/null
+          npx playwright test smoke.spec.ts --grep 'production hides' --reporter=list
 
       - name: Stack logs on failure
         if: failure()

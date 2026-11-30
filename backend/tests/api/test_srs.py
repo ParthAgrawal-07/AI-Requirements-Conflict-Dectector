@@ -31,7 +31,8 @@ from app.models import (
 from app.models.srs import SrsDocument, SrsSection
 from app.realtime import bus
 from app.realtime.events import SRS_DRAFT_READY, SRS_SECTION_READY
-from app.srs import generator
+from app.services.access import Scope, build_access_context
+from app.srs import generator, service
 from tests.api.conftest import headers_for
 
 APPROVED = RequirementState.APPROVED
@@ -320,3 +321,87 @@ def test_one_draft_at_a_time_and_another_workspace_sees_nothing(
         == "discarded"
     )
     assert db_session.get(SrsDocument, draft["id"]) is not None
+
+
+def test_discard_during_section_generation_wins(
+    client: TestClient, db_session: Session, project: Project, user: User,
+    baseline: list[Requirement], events: bus.InProcessEventBus, monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    draft_id = uuid.UUID(str(start(client, project, user)["id"]))
+    render = generator.outline.template_text
+
+    def discard_while_rendering(*args, **kwargs):
+        with Session(
+            bind=db_session.get_bind(), join_transaction_mode="create_savepoint"
+        ) as request:
+            ctx = build_access_context(request, user, Scope(project.workspace_id, project.id))
+            document = request.get(SrsDocument, draft_id)
+            assert document is not None
+            service.discard(request, ctx, document)
+        return render(*args, **kwargs)
+
+    monkeypatch.setattr(generator.outline, "template_text", discard_while_rendering)
+    assert generator.generate(db_session, draft_id, None) is None
+
+    db_session.expire_all()
+    document = db_session.get(SrsDocument, draft_id)
+    assert document is not None and document.status == "discarded"
+    section = db_session.scalars(select(SrsSection).where(
+        SrsSection.srs_id == draft_id, SrsSection.key == "1.1_purpose")).one()  # fmt: skip
+    assert section.status == "generating" and section.body == ""
+    assert not {SRS_SECTION_READY, SRS_DRAFT_READY}.intersection(e.type for e in events.published)
+
+
+def test_fidelity_checks_each_printed_id_with_its_approved_text(
+    client: TestClient, db_session: Session, project: Project, user: User,
+    make_requirement: Callable[..., Requirement],
+) -> None:  # fmt: skip
+    body = "The system shall retain the approved decision history."
+    for label in ("REQ-1", "REQ-2"):
+        make_requirement(body, source_req_id=label, state=APPROVED, req_type="functional")
+    make_requirement(body, source_req_id="REQ-3", state=RequirementState.PROPOSED)
+    draft_id = start(client, project, user)["id"]
+    written(db_session, draft_id, None)
+    endpoint = url("srs", draft_id, "fidelity")
+    assert client.post(endpoint, headers=headers_for(user)).json()["passed"]
+    section = db_session.scalars(select(SrsSection).where(
+        SrsSection.srs_id == draft_id, SrsSection.key == "3.1_functional")).one()  # fmt: skip
+    section.body = section.body.replace("**REQ-1**", "**REQ-2**")
+    db_session.commit()
+    failures = client.post(endpoint, headers=headers_for(user)).json()["failures"]
+    assert {(f["label"], f["code"]) for f in failures} == {
+        ("REQ-1", "missing"),
+        ("REQ-2", "duplicated"),
+    }
+
+
+def test_comparison_audits_only_protected_text_returned_to_the_reader(
+    client: TestClient,
+    db_session: Session,
+    project: Project,
+    user: User,
+    baseline: list[Requirement],
+    make_user: Callable[..., User],
+) -> None:
+    changed, unchanged = baseline[:2]
+    changed.is_protected = unchanged.is_protected = True
+    db_session.commit()
+    first = start(client, project, user)["id"]
+    assert client.post(url("srs", first, "discard"), headers=headers_for(user)).is_success
+    changed.body = "Sign-in shall also support a passkey."
+    db_session.commit()
+    second = start(client, project, user)["id"]
+
+    reader = make_user()
+    response = client.get(url("srs", first, "compare", second), headers=headers_for(reader))
+    assert (
+        response.is_success
+        and changed.body in response.text
+        and unchanged.body not in response.text
+    )
+    viewed = db_session.scalars(
+        select(AuditLog.requirement_id).where(
+            AuditLog.actor_id == reader.id, AuditLog.action == "viewed_protected"
+        )
+    ).all()
+    assert viewed == [changed.id]

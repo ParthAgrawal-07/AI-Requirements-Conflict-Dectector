@@ -1,5 +1,5 @@
 # Continuous deployment to the single Azure VM (docs/engineering/devops-guide.md, "Single-host
-# production"). Every push to main is pulled onto the VM and rebuilt with docker-compose.prod.yml;
+# production"). A tested main revision is pulled onto the VM and rebuilt with docker-compose.prod.yml;
 # migrations run through the `migrate` service as usual. .env and all data stay on the VM.
 #
 # Repository secrets:
@@ -13,22 +13,52 @@ name: Deploy (Azure VM)
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
   workflow_dispatch:
-
-# Never run two deploys at once; a newer push waits for the running one instead of cutting it off
-# mid-migration.
-concurrency:
-  group: deploy-azure
-  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  e2e:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/e2e.yml
+
+  release-scope:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.scope.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          deploy=true
+          if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- . ':(exclude)docs/**' ':(glob,exclude)**/*.md'; then
+              deploy=false
+            fi
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+
+  backend:
+    needs: release-scope
+    if: needs.release-scope.outputs.deploy == 'true'
+    uses: ./.github/workflows/backend-ci.yml
+
+  frontend:
+    needs: release-scope
+    if: needs.release-scope.outputs.deploy == 'true'
+    uses: ./.github/workflows/frontend-ci.yml
+
   deploy:
+    needs: [backend, frontend, e2e]
+    concurrency:
+      group: deploy-azure
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -52,6 +82,9 @@ jobs:
           set -euo pipefail
           cd ~/rcd
           git fetch --quiet origin main
+          if [ "$(git rev-parse HEAD)" != "$SHA" ] && git merge-base --is-ancestor "$SHA" HEAD; then
+            echo "A newer commit is already on the VM"; exit 0
+          fi
           git reset --hard "$SHA"
           docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --remove-orphans
           docker image prune -f >/dev/null
