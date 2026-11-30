@@ -146,20 +146,29 @@ calendar weeks; each title carries the story IDs. Work for Sprints 3–6 was spl
 | 2026-11-24 | #122 | feat(discussion): US-53 comments, votes, watch and human links | Affan689 |
 | 2026-11-28 | #124 | fix(ingestion): rebuild borderless PDF tables from line positions (US-02, FR-03) | Bansil08 |
 | 2026-11-28 | #125 | fix(auth): rate-limit login attempts per e-mail and per address | ParthAgrawal-07 |
+| 2026-11-28 | #126 | docs: sync status, design and test docs with main for submission | ParthAgrawal-07 |
+| 2026-11-29 | #105 | E-S6: final accuracy report and SRS fidelity tests | abhyudits |
+| 2026-11-29 | #106 | US-42, US-08, US-59: requirement timeline, finding severity and open-items report | abhyudits |
+| 2026-11-29 | #107 | feat(srs, exports, ai-feedback): SRS API, export API and AI feedback API (US-61, US-41, US-15) | pranshu-chovatiya |
+| 2026-11-29 | #108 | feat(srs, export): updated SRS generation, readiness, fidelity and exporters (US-61, US-41) | Bansil08 |
+| 2026-11-29 | #109 | test(security): injection in posts and rate limits (S6 testing) | PrimeNotFound |
+| 2026-11-29 | #111 | Us 55 us 50 changes UI | the-heet-shah |
+| 2026-11-29 | #116 | feat(compliance): compliance backend, protection, and changes API (US… | aprk05 |
+| 2026-11-29 | #118 | feat(compliance): add US-18 compliance UI | DC-01051 |
+| 2026-11-29 | #127 | test: add realtime, merge-rule and CP1 e2e tests, map freshness load test | Affan689 |
+| 2026-11-29 | #128 | feat(ai-feedback): feedback loop, change summary, SRS section prompts (US-15, US-55, US-61) | kevaldarji6126 |
+| 2026-11-29 | #129 | feat(srs): updated SRS screen, readiness card, section review, SRS page and tests (US-61) | kevaldarji6126 |
+| 2026-11-29 | #130 | test: add isolation, accessibility and production smoke tests | Affan689 |
 
-### Open at the time of writing (not on `main`)
+### Still open on 30 Nov 2026
 
-| PR | Change | Stories |
-|---|---|---|
-| #105 | Final accuracy report and SRS fidelity tests | S6 testing |
-| #106 | Requirement timeline, finding severity, open-items report | US-42, US-08, US-59 |
-| #107 | SRS API, export API, AI feedback API | US-61, US-41, US-15 |
-| #108 | Updated SRS generation, readiness, fidelity, exporters | US-61, US-41 |
-| #109 | Injection and rate-limit security tests | S6 testing |
-| #111, #112 | Changes panel, map time slider and map page | US-55, US-50 |
-| #116 | Compliance backend, protection, changes API | US-18, US-55 |
-| #118 | Compliance UI | US-18 |
-| #94, #104 | Docker runtime fixes | Infra |
+None of these carries a story; all scheduled work is merged.
+
+| PR | Change |
+|---|---|
+| #117 | chore: add SECURITY.md, CONTRIBUTING.md, fix config/LLM provider type, add pipeline timing logs |
+| #115 | docs: Comprehensive Code Review — Security, Architecture & Quality Audit |
+| #104 | Verify #94 Docker runtime fixes against current main |
 
 ## Open Items Status
 
@@ -171,5 +180,5 @@ calendar weeks; each title carries the story IDs. Work for Sprints 3–6 was spl
 
 ## Next Entry
 
-*Sprint 7 (release week): merge the open Sprint 6 PRs in the order of the Sprint 6 `MERGE_ORDER.md`, then
-the bug bash and the final demo. Submission deadline 3 Dec 2026; no commits after it.*
+*Sprint 7 (release week): bug bash, demo data, rehearsal and the final demo. Submission deadline
+3 Dec 2026; no commits after it.*
