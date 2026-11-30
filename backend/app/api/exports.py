@@ -16,7 +16,6 @@ what was excluded; the open-items report for the same baseline revision lists it
 JSON form of the report carries the excluded counts the Baselines screen shows before export.
 """
 
-import json
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
@@ -25,13 +24,14 @@ from fastapi import APIRouter, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import DbSession, requires
-from app.api.srs import MEDIA, file_response, render
+from app.api.srs import MEDIA, open_items_response, render
 from app.context import service as context_service
 from app.context.brief import BriefValues
 from app.core.errors import NotFoundError
 from app.export import open_items, template
 from app.models import Baseline, Project
 from app.schemas.common import ErrorResponse
+from app.services import compliance
 from app.services.access import AccessContext
 from app.srs.generator import freeze
 
@@ -62,24 +62,37 @@ def _project(db: Session, project_id: uuid.UUID) -> Project:
     return project
 
 
-def _template(db: Session, project: Project, baseline: Baseline | None, fmt: str) -> Response:
+def _template(
+    db: Session, ctx: AccessContext, project: Project, baseline: Baseline | None, fmt: str
+) -> Response:
     context = context_service.confirmed_context(db, project)
     brief = context_service.confirmed_values(context) if context else BriefValues()
     revision = baseline.baseline_revision if baseline else project.baseline_revision
+    items = freeze(db, project, baseline)
     markdown = template.template_markdown(
         project_name=project.name,
-        items=freeze(db, project, baseline),
+        items=items,
         brief=brief,
         baseline_revision=revision,
         baseline_label=baseline.label if baseline else None,
         generated_at=datetime.now(UTC),
         excluded=open_items.excluded_counts(db, project.id),
     )
-    return render(markdown, fmt, title=f"{project.name} — SRS (template)",
+    response = render(markdown, fmt, title=f"{project.name} — SRS (template)",
                   filename=f"srs-template-rev{revision}")  # fmt: skip
+    compliance.record_views(
+        db,
+        ctx,
+        (uuid.UUID(i["requirement_id"]) for i in items),
+        "baseline_export",
+        deduplicate=False,
+    )
+    return response
 
 
-def _open_items(db: Session, project: Project, baseline: Baseline | None, fmt: str) -> Response:
+def _open_items(
+    db: Session, ctx: AccessContext, project: Project, baseline: Baseline | None, fmt: str
+) -> Response:
     revision = baseline.baseline_revision if baseline else project.baseline_revision
     report = open_items.build(
         db,
@@ -88,10 +101,7 @@ def _open_items(db: Session, project: Project, baseline: Baseline | None, fmt: s
         baseline_label=baseline.label if baseline else None,
         generated_at=datetime.now(UTC),
     )
-    if fmt == "json":
-        return file_response(json.dumps(report.as_json(), default=str), "json", "open-items")
-    return render(open_items.to_markdown(report), fmt, title=f"{project.name} — open items",
-                  filename=f"open-items-rev{revision}")  # fmt: skip
+    return open_items_response(db, ctx, report, fmt)
 
 
 @router.get(
@@ -106,7 +116,7 @@ def export_baseline(
     format: Annotated[Literal["md", "docx", "pdf"], Query()] = "docx",
 ) -> Response:
     baseline, project = _baseline(db, baseline_id)
-    return _template(db, project, baseline, format)
+    return _template(db, ctx, project, baseline, format)
 
 
 @router.get(
@@ -120,7 +130,7 @@ def export_current(
     db: DbSession,
     format: Annotated[Literal["md", "docx", "pdf"], Query()] = "docx",
 ) -> Response:
-    return _template(db, _project(db, project_id), None, format)
+    return _template(db, ctx, _project(db, project_id), None, format)
 
 
 @router.get(
@@ -135,7 +145,7 @@ def baseline_open_items(
     format: Annotated[Literal["md", "pdf", "json"], Query()] = "pdf",
 ) -> Response:
     baseline, project = _baseline(db, baseline_id)
-    return _open_items(db, project, baseline, format)
+    return _open_items(db, ctx, project, baseline, format)
 
 
 @router.get(
@@ -149,4 +159,4 @@ def project_open_items(
     db: DbSession,
     format: Annotated[Literal["md", "pdf", "json"], Query()] = "pdf",
 ) -> Response:
-    return _open_items(db, _project(db, project_id), None, format)
+    return _open_items(db, ctx, _project(db, project_id), None, format)

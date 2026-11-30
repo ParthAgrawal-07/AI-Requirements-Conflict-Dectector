@@ -34,6 +34,7 @@ from app.export import open_items, srs_docx, srs_pdf, template
 from app.models import Baseline, Project, User
 from app.models.srs import SrsDocument, SrsSection
 from app.schemas.common import ErrorResponse
+from app.services import compliance
 from app.services.access import AccessContext, Scope, register_scope_resolver
 from app.srs import generator, service
 
@@ -221,8 +222,9 @@ def _read(db: Session, document: SrsDocument, sections: list[SrsSection] | None 
     )
 
 
-def _detail(db: Session, document: SrsDocument) -> SrsDetail:
+def _detail(db: Session, ctx: AccessContext, document: SrsDocument) -> SrsDetail:
     rows = service.sections_of(db, document.id)
+    compliance.record_views(db, ctx, service.visible_requirement_ids(document), "srs_detail")
     return SrsDetail(
         **_read(db, document, rows).model_dump(),
         readiness=list(document.readiness or []),
@@ -297,7 +299,7 @@ def create_srs(
         override_reason=body.override_reason,
     )
     generator.enqueue(generator.GENERATE, [str(document.id)])
-    return _detail(db, document)
+    return _detail(db, ctx, document)
 
 
 @router.get(
@@ -321,7 +323,7 @@ def list_srs(
 def get_srs(
     srs_id: uuid.UUID, ctx: Annotated[AccessContext, requires("view")], db: DbSession
 ) -> SrsDetail:
-    return _detail(db, _document(db, srs_id))
+    return _detail(db, ctx, _document(db, srs_id))
 
 
 @router.patch(
@@ -341,7 +343,7 @@ def review_section(
     service.review(
         db, ctx, document, key, body.action, body=body.body, instruction=body.instruction
     )
-    return _detail(db, document)
+    return _detail(db, ctx, document)
 
 
 @router.post(
@@ -366,7 +368,7 @@ def check_fidelity(
 def publish_srs(
     srs_id: uuid.UUID, ctx: Annotated[AccessContext, requires("srs.publish")], db: DbSession
 ) -> SrsDetail:
-    return _detail(db, service.publish(db, ctx, _document(db, srs_id)))
+    return _detail(db, ctx, service.publish(db, ctx, _document(db, srs_id)))
 
 
 @router.post(
@@ -394,6 +396,7 @@ def compare_srs(
     db: DbSession,
 ) -> SrsComparison:
     result = service.compare(db, _document(db, srs_id), _document(db, other_srs_id))
+    compliance.record_views(db, ctx, result.visible_ids, "srs_compare")
     return SrsComparison(
         base=_read(db, result.base),
         target=_read(db, result.target),
@@ -438,12 +441,16 @@ def export_srs(
         )
     project = _project(db, document.project_id)
     label = document.version_label or "draft"
-    return render(
+    response = render(
         _markdown(db, document),
         format,
         title=f"{project.name} — SRS {label}",
         filename=f"srs-{label}",
     )
+    compliance.record_views(
+        db, ctx, service.visible_requirement_ids(document), "srs_export", deduplicate=False
+    )
+    return response
 
 
 @router.get(
@@ -467,14 +474,29 @@ def srs_open_items(
         baseline_label=baseline.label if baseline else None,
         generated_at=datetime.now(UTC),
     )
-    if format == "json":
-        return file_response(json.dumps(report.as_json(), default=str), "json", "open-items")
-    return render(
-        open_items.to_markdown(report),
-        format,
-        title=f"{project.name} — open items",
-        filename=f"open-items-rev{document.baseline_revision}",
+    return open_items_response(db, ctx, report, format)
+
+
+def open_items_response(
+    db: Session, ctx: AccessContext, report: open_items.OpenItems, fmt: str
+) -> Response:
+    if fmt == "json":
+        response = file_response(json.dumps(report.as_json(), default=str), "json", "open-items")
+    else:
+        response = render(
+            open_items.to_markdown(report),
+            fmt,
+            title=f"{report.project_name} — open items",
+            filename=f"open-items-rev{report.baseline_revision}",
+        )
+    compliance.record_views(
+        db,
+        ctx,
+        (uuid.UUID(item["id"]) for item in report.proposed),
+        "open_items_export",
+        deduplicate=False,
     )
+    return response
 
 
 def _srs_scope(db: Session, srs_id: uuid.UUID) -> Scope | None:

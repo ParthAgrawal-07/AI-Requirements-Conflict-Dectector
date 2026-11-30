@@ -24,7 +24,7 @@ import csv
 import io
 import json
 import uuid
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -310,30 +310,46 @@ def queue(db: Session, project: Project) -> Queue:
 # ── the trail (NFR-13) ──────────────────────────────────────────────────────────────────────
 def record_view(db: Session, ctx: AccessContext, requirement: Requirement, what: str) -> None:
     """Audit that ``ctx.user`` looked at a protected requirement (``what``: detail, versions…)."""
-    if not requirement.is_protected:
+    if requirement.is_protected:
+        record_views(db, ctx, [requirement.id], what)
+
+
+def record_views(
+    db: Session,
+    ctx: AccessContext,
+    ids: Iterable[uuid.UUID],
+    what: str,
+    *,
+    deduplicate: bool = True,
+) -> None:
+    """Audit protected text in one response. Explicit downloads each get an audit event."""
+    ids = set(ids)
+    if not ids:
         return
-    recent = db.scalar(
-        select(AuditLog.id)
-        .where(
+    query = select(Requirement.id).where(
+        Requirement.id.in_(ids), Requirement.project_id == ctx.project_id, Requirement.is_protected
+    )
+    if deduplicate:
+        recent = select(AuditLog.id).where(
             AuditLog.actor_id == ctx.user.id,
-            AuditLog.requirement_id == requirement.id,
+            AuditLog.requirement_id == Requirement.id,
             AuditLog.action == AuditAction.VIEWED_PROTECTED,
             AuditLog.at > datetime.now(UTC) - VIEW_DEDUPE,
         )
-        .limit(1)
-    )
-    if recent is not None:
-        return
-    db.add(
+        query = query.where(~recent.exists())
+    rows = [
         AuditLog(
             workspace_id=ctx.workspace_id,
             actor_id=ctx.user.id,
-            requirement_id=requirement.id,
+            requirement_id=requirement_id,
             action=AuditAction.VIEWED_PROTECTED,
             details={"view": what},
         )
-    )
-    db.commit()
+        for requirement_id in db.scalars(query)
+    ]
+    if rows:
+        db.add_all(rows)
+        db.commit()
 
 
 @dataclass(frozen=True)

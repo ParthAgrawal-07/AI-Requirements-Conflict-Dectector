@@ -114,8 +114,10 @@ the refresh cookie stays `SameSite=lax`. All services share one disk, so the `up
 4. Create the first administrator:
    `docker compose -f docker-compose.yml -f docker-compose.prod.yml exec backend python -m app.cli create-admin --email … --name …`.
 
-**Continuous deployment.** `.github/workflows/deploy-azure.yml` deploys every push to `main` (and runs on demand via
-*Run workflow*). It connects to the VM over SSH, resets `~/rcd` (a clone of this repo) to the pushed commit, and runs the
+**Continuous deployment.** `.github/workflows/deploy-azure.yml` runs E2E on each push to `main`. Changes outside Markdown and `docs/`,
+and manual runs on `main`, also run backend and frontend CI. Deployment requires all three suites to pass on the
+same commit. The E2E job checks the public documentation routes through the production Caddy configuration.
+After CI passes, the deploy job connects to the VM over SSH, resets `~/rcd` (a clone of this repo) to the pushed commit, and runs the
 same `up -d --build`. It then waits for `/health/ready`. It needs the repository secrets `VM_HOST`, `VM_USER`,
 `VM_SSH_KEY` and `VM_KNOWN_HOSTS` (see the workflow header). `.env` and the Docker volumes live only on the VM.
 
@@ -128,9 +130,7 @@ same `up -d --build`. It then waits for `/health/ready`. It needs the repository
   format check), mypy, pytest against real Postgres+pgvector and Redis service containers
   (not mocks — see `tests/conftest.py`), a check that Alembic has exactly one migration head,
   a `pip-audit` dependency scan (report-only for now), and a Docker build check.
-- **Not yet implemented:** `frontend-ci.yml` currently runs against the Sprint 0 frontend
-  stub only; deploy-on-merge to Railway/Render (backend) and Vercel (frontend) is Sprint 5
-  (Dhavni didi / Parth, see `Sprint_Work_Assignment`).
+- `frontend-ci.yml` runs ESLint, TypeScript, frontend tests and a Docker build.
 - Alembic migrations run automatically as a deploy step (the `migrate` service / container
   entrypoint), never applied by hand against a shared environment.
 - Integration-checkpoint builds (Week 7, Week 11) are tagged releases so the team can point

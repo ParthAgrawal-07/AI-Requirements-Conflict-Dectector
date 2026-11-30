@@ -6,10 +6,13 @@ from collections.abc import Callable
 import pymupdf
 from docx import Document as DocxDocument
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.permissions import DefaultRole
 from app.models import (
+    AuditAction,
+    AuditLog,
     ChangeRequest,
     Finding,
     FindingCategory,
@@ -137,3 +140,38 @@ def test_exports_stay_inside_the_workspace(
     for path in (("baselines", baseline["id"], "export"), ("baselines", baseline["id"], "open-items"),
                  ("projects", project.id, "export"), ("projects", project.id, "open-items")):  # fmt: skip
         assert client.get(url(*path), headers=outsider).status_code == 404
+
+
+def test_exports_audit_only_the_protected_statements_in_each_response(
+    client: TestClient, db_session: Session, project: Project, user: User,
+    make_requirement: Callable[..., Requirement], make_user: Callable[..., User],
+) -> None:  # fmt: skip
+    included = make_requirement("Approved statement", state=RequirementState.APPROVED,
+                                is_protected=True)  # fmt: skip
+    proposed = make_requirement("Proposed statement", is_protected=True)
+    make_requirement("Public statement", state=RequirementState.APPROVED)
+    snapshot = client.post(url("projects", project.id, "baselines"), json={"label": "v1"},
+                           headers=headers_for(user)).json()["id"]  # fmt: skip
+    draft = client.post(url("projects", project.id, "srs"), json={},
+                        headers=headers_for(user)).json()["id"]  # fmt: skip
+    for path, expected in (
+        (url("projects", project.id, "export"), included),
+        (url("baselines", snapshot, "export"), included),
+        (url("srs", draft, "export"), included),
+        (url("srs", draft), included),
+        (url("projects", project.id, "open-items"), proposed),
+        (url("baselines", snapshot, "open-items"), proposed),
+        (url("srs", draft, "open-items"), proposed),
+    ):
+        reader = make_user()
+        response = client.get(path, params={"format": "md"}, headers=headers_for(reader))
+        assert response.status_code == 200 and expected.body in response.text
+        rows = list(
+            db_session.scalars(
+                select(AuditLog).where(
+                    AuditLog.actor_id == reader.id, AuditLog.action == AuditAction.VIEWED_PROTECTED
+                )
+            )
+        )
+        assert [row.requirement_id for row in rows] == [expected.id]
+        assert expected.body not in str(rows[0].details)
