@@ -361,10 +361,17 @@ def test_each_baseline_revision_is_frozen_once_and_listed_with_baselines(
 def test_marking_changes_seen_records_the_visit(
     client: TestClient, db_session: Session, project: Project, user: User
 ) -> None:
-    response = client.put(f"/api/v1/projects/{project.id}/changes/seen", headers=headers_for(user))
+    url = f"/api/v1/projects/{project.id}/changes/seen"
+    first = client.put(url, headers=headers_for(user))
 
-    assert response.status_code == 204
+    assert first.status_code == 200
+    assert first.json()["previous"] is None
     assert db_session.get(ChangeLogVisit, (user.id, project.id)) is not None
+
+    second = client.put(url, headers=headers_for(user))
+    assert second.status_code == 200
+    assert second.json()["previous"] is not None
+    assert second.json()["previous"] <= second.json()["seen_at"]
 
 
 def test_marking_changes_seen_is_404_for_unknown_projects_and_non_members(
