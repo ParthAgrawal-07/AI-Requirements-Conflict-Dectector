@@ -23,7 +23,7 @@ export function ProjectSwitcher({ workspaceId, projectId }: ProjectSwitcherProps
   };
 
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+    <div className="switcher">
       <label className="visually-hidden" htmlFor="switch-workspace">
         Workspace
       </label>
@@ -42,7 +42,7 @@ export function ProjectSwitcher({ workspaceId, projectId }: ProjectSwitcherProps
       </select>
       {workspaceId && (
         <>
-          <span aria-hidden="true" className="muted">
+          <span aria-hidden="true" className="switcher-sep">
             /
           </span>
           <label className="visually-hidden" htmlFor="switch-project">
