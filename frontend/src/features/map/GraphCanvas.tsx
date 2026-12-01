@@ -174,19 +174,63 @@ function ghosts(
   return result;
 }
 
-const STYLE: StylesheetStyle[] = [
+// Cytoscape cannot read CSS variables, so the stylesheet is built from the design tokens when the
+// graph mounts (light values are the fallback, e.g. in jsdom). The map then follows the theme.
+const TOKEN_FALLBACK = {
+  sheet: "#ffffff",
+  sunken: "#f4f6f8",
+  ink: "#17202b",
+  inkSoft: "#4f5c6b",
+  inkFaint: "#5f6b78",
+  line: "#c3ccd5",
+  accent: "#2b59c3",
+  approved: "#1d7a4e",
+  approvedSoft: "#e6f4ec",
+  proposed: "#94610a",
+  conflict: "#d23f1e",
+  duplicate: "#0d7680",
+};
+type GraphTokens = typeof TOKEN_FALLBACK;
+
+const TOKEN_VARS: Record<keyof GraphTokens, string> = {
+  sheet: "--paper-raised",
+  sunken: "--paper-sunken",
+  ink: "--ink",
+  inkSoft: "--ink-soft",
+  inkFaint: "--ink-faint",
+  line: "--line-strong",
+  accent: "--accent",
+  approved: "--approved",
+  approvedSoft: "--approved-soft",
+  proposed: "--proposed",
+  conflict: "--conflict",
+  duplicate: "--duplicate",
+};
+
+function readTokens(): GraphTokens {
+  const computed = getComputedStyle(document.documentElement);
+  const tokens = { ...TOKEN_FALLBACK };
+  for (const key of Object.keys(TOKEN_VARS) as (keyof GraphTokens)[]) {
+    const value = computed.getPropertyValue(TOKEN_VARS[key]).trim();
+    if (value) tokens[key] = value;
+  }
+  return tokens;
+}
+
+const graphStyle = (t: GraphTokens): StylesheetStyle[] => [
   {
     selector: "node",
     style: {
       label: "data(label)",
-      "font-family": "IBM Plex Mono, monospace",
+      "font-family": "JetBrains Mono, monospace",
+      color: t.ink,
       "font-size": 11,
       "text-valign": "center",
       width: 72,
       height: 32,
-      "background-color": "#faf8f3",
+      "background-color": t.sheet,
       "border-width": 2,
-      "border-color": "#1b1b1d",
+      "border-color": t.ink,
       shape: "round-rectangle",
     },
   },
@@ -195,30 +239,30 @@ const STYLE: StylesheetStyle[] = [
     style: { shape: shape as cytoscape.Css.NodeShape },
   })),
   { selector: "node.state-approved, node.state-implemented", style: { "border-style": "solid" } },
-  { selector: "node.state-proposed, node.state-under_review", style: { "border-style": "dashed", "border-color": "#9a6a00" } },
+  { selector: "node.state-proposed, node.state-under_review", style: { "border-style": "dashed", "border-color": t.proposed } },
   { selector: "node.state-rejected, node.state-deprecated", style: { "border-style": "dotted", opacity: 0.5 } },
   { selector: "node.protected", style: { "border-width": 4 } },
-  { selector: "node:selected", style: { "border-color": "#1f5bd8", "border-width": 4 } },
-  { selector: "edge", style: { width: 2, "curve-style": "bezier", "line-color": "#7a7a80", opacity: 0.8 } },
+  { selector: "node:selected", style: { "border-color": t.accent, "border-width": 4 } },
+  { selector: "edge", style: { width: 2, "curve-style": "bezier", "line-color": t.inkFaint, opacity: 0.8 } },
   // Kind by colour AND line style (never colour alone, NFR-29); the legend says it in words.
-  { selector: "edge.kind-conflict", style: { "line-color": "#c2410c", "line-style": "solid", width: 3 } },
-  { selector: "edge.kind-duplicate", style: { "line-color": "#6d28d9", "line-style": "dashed" } },
+  { selector: "edge.kind-conflict", style: { "line-color": t.conflict, "line-style": "solid", width: 3 } },
+  { selector: "edge.kind-duplicate", style: { "line-color": t.duplicate, "line-style": "dashed" } },
   {
     selector: "edge.kind-depends_on",
-    style: { "line-color": "#4a4a4f", "target-arrow-shape": "triangle", "target-arrow-color": "#4a4a4f" },
+    style: { "line-color": t.inkSoft, "target-arrow-shape": "triangle", "target-arrow-color": t.inkSoft },
   },
-  { selector: "edge.kind-link", style: { "line-color": "#b9b3a6", "line-style": "dotted" } },
+  { selector: "edge.kind-link", style: { "line-color": t.line, "line-style": "dotted" } },
   { selector: "edge.high", style: { width: 5 } },
   { selector: "edge.status-confirmed", style: { opacity: 1 } },
   { selector: ".faded", style: { opacity: 0.12 } },
-  { selector: ".pulse", style: { "overlay-color": "#1f5bd8", "overlay-opacity": 0.25, "overlay-padding": 8 } },
-  { selector: "node.cluster", style: { label: "data(label)", shape: "round-rectangle", "background-color": "#e8e4dc", "background-opacity": 0.35, "border-color": "#aaa397", "border-width": 1, "border-style": "dashed", "font-size": 12, "text-valign": "top", "text-halign": "center", padding: "16px" } },
-  { selector: "node.preview-affected", style: { "border-color": "#1f5bd8", "border-width": 4 } },
-  { selector: "node.preview-removed", style: { "background-color": "#f5d6d6", "border-color": "#b42318", opacity: 0.45 } },
-  { selector: "node.preview-ghost", style: { "background-color": "#dbeafe", "border-color": "#1f5bd8", "border-style": "dashed", "border-width": 2, opacity: 0.8 } },
+  { selector: ".pulse", style: { "overlay-color": t.accent, "overlay-opacity": 0.25, "overlay-padding": 8 } },
+  { selector: "node.cluster", style: { label: "data(label)", shape: "round-rectangle", "background-color": t.sunken, "background-opacity": 0.35, "border-color": t.line, "border-width": 1, "border-style": "dashed", "font-size": 12, "text-valign": "top", "text-halign": "center", padding: "16px" } },
+  { selector: "node.preview-affected", style: { "border-color": t.accent, "border-width": 4 } },
+  { selector: "node.preview-removed", style: { "background-color": t.sunken, "border-color": t.conflict, opacity: 0.45 } },
+  { selector: "node.preview-ghost", style: { "background-color": t.approvedSoft, "border-color": t.accent, "border-style": "dashed", "border-width": 2, opacity: 0.8 } },
   { selector: "edge.preview-fade", style: { opacity: 0.12 } },
-  { selector: "edge.human-link", style: { "line-style": "dashed", "line-color": "#0f766e" } },
-  { selector: "edge.preview-ghost", style: { "line-style": "dashed", "line-color": "#1f5bd8", opacity: 0.7, width: 2 } },
+  { selector: "edge.human-link", style: { "line-style": "dashed", "line-color": t.duplicate } },
+  { selector: "edge.preview-ghost", style: { "line-style": "dashed", "line-color": t.accent, opacity: 0.7, width: 2 } },
 ];
 
 
@@ -232,7 +276,7 @@ export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSele
     if (!container.current) return;
     const instance = cytoscape({
       container: container.current,
-      style: STYLE,
+      style: graphStyle(readTokens()),
       wheelSensitivity: 0.3,
       textureOnViewport: true,
       hideEdgesOnViewport: true,
