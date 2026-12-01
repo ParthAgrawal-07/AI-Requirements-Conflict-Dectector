@@ -6,6 +6,7 @@ import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { ReviewTag } from "../../components/ReviewTag";
 import { Tabs } from "../../components/Tabs";
 import { useToast } from "../../components/Toast";
 import { EditProposal } from "./ChangeEditor";
@@ -61,6 +62,9 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
   const active = ACTIVE.has(change.status);
   const canReview = can("rcr.review") && !isProposer && active && change.status !== "draft";
   const label = change.requirement.label ?? "The requirement";
+  const mustReview =
+    canReview &&
+    (reviews.data?.requests ?? []).some((r) => r.reviewer?.id === user?.id && !r.approved);
   const risk = checks.data?.report?.risk_level;
   const failing = checks.data?.report?.checks.filter((c) => c.status === "fail" || c.status === "warning").length ?? 0;
   // A stale report is kept for reference; its risk and counts are not the current ones (US-34).
@@ -79,6 +83,7 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
       </header>
       <p>
         <Badge tone={STATUS_TONE[change.status]}>{STATUS_TEXT[change.status]}</Badge>{" "}
+        <ReviewTag status={change.status} mine={mustReview} />{" "}
         {risk && (
           <Badge tone={risk === "high" ? "conflict" : "neutral"}>
             Risk {risk[0].toUpperCase() + risk.slice(1)}
@@ -103,6 +108,15 @@ function Detail({ change, workspaceId, projectId }: { change: ChangeRequest; wor
           </span>
         ))}
       </p>
+
+      {mustReview && (
+        <div className="banner banner-review" role="status">
+          <p>
+            <strong>Your review is required.</strong> {change.proposer?.full_name ?? "The proposer"} asked you to review{" "}
+            {label}. Approve it, request changes, or comment under Conversation.
+          </p>
+        </div>
+      )}
 
       {change.status === "needs_update" || (active && change.base_version !== change.requirement.current_version) ? (
         <div className="banner banner-warning" role="status">

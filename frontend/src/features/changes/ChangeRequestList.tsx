@@ -2,7 +2,10 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useProjectRealtime } from "../../app/socket";
 import { Badge } from "../../components/Badge";
+import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { ReviewTag } from "../../components/ReviewTag";
+import { useReviewRequestedIds } from "../notifications/api";
 import { STATUS_TEXT, STATUS_TONE, useChangeRequests, type ChangeStatus } from "./api";
 
 const PAGE = 25;
@@ -24,6 +27,8 @@ export function ChangeRequestList() {
   const [status, setStatus] = useState<ChangeStatus | "all">("open");
   const [offset, setOffset] = useState(0);
   const list = useChangeRequests(projectId, { status: status === "all" ? undefined : status, limit: PAGE, offset });
+  const { can } = usePermissions({ projectId });
+  const reviewMine = useReviewRequestedIds();
   const base = `/w/${workspaceId}/p/${projectId}`;
   const items = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
@@ -32,11 +37,12 @@ export function ChangeRequestList() {
     <div className="page">
       <header className="page-header">
         <h1>Change requests</h1>
+        {can("rcr.open") && (
+          <Link className="btn btn-cta" to={`${base}/changes/new`}>
+            + New change request
+          </Link>
+        )}
       </header>
-      <p className="muted small">
-        To propose one, open a requirement on the <Link to={`${base}/map`}>map</Link> or an{" "}
-        <Link to={`${base}/issues`}>issue</Link> and choose <strong>Propose change</strong>.
-      </p>
       <label>
         Status{" "}
         <select
@@ -58,13 +64,14 @@ export function ChangeRequestList() {
       {list.isSuccess && items.length === 0 && <p className="muted">No change requests here.</p>}
       <ul className="issue-list">
         {items.map((change) => (
-          <li key={change.id} className="card issue-row">
+          <li key={change.id} className={`card issue-row${reviewMine.has(change.id) ? " needs-me" : ""}`}>
             <p className="issue-title">
               <Link to={`${base}/changes/${change.id}`}>
                 <span className="mono">{change.key}</span> {change.kind === "deprecate" ? "Deprecate" : "Change"}{" "}
                 {change.requirement.label ?? "a requirement"}
               </Link>
-              <Badge tone={STATUS_TONE[change.status]}>{STATUS_TEXT[change.status]}</Badge>
+              <Badge tone={STATUS_TONE[change.status]}>{STATUS_TEXT[change.status]}</Badge>{" "}
+              <ReviewTag status={change.status} mine={reviewMine.has(change.id)} />
             </p>
             <p className="muted small">
               {change.reason.length > 120 ? `${change.reason.slice(0, 117)}…` : change.reason} · by{" "}
