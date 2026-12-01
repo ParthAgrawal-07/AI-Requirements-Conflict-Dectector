@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Badge } from "../../components/Badge";
+import { useWorkspaceDashboard, type WorkspaceRow } from "../dashboard/api";
 import { useProjects, useWorkspaces } from "./api";
 
 /** A workspace's projects. "New project" and the setup wizard come from features/setup. */
@@ -10,6 +11,9 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
   const projects = useProjects(workspaceId);
   const workspace = workspaces.data?.find((item) => item.id === workspaceId);
   const count = projects.data?.total;
+  // Headline numbers per project; the list still works (without them) if this fails.
+  const dashboard = useWorkspaceDashboard(workspaceId);
+  const stats = new Map((dashboard.data?.projects ?? []).map((row) => [row.project_id, row]));
 
   return (
     <div className="page">
@@ -42,6 +46,7 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
                 </Link>
                 {project.description && <p className="project-desc">{project.description}</p>}
               </div>
+              <ProjectStats row={stats.get(project.id)} />
               {project.status === "setup" ? (
                 <Badge tone="proposed">Setup</Badge>
               ) : (
@@ -52,5 +57,25 @@ export function WorkspaceHomePage({ actions }: { actions?: ReactNode }) {
         </ul>
       )}
     </div>
+  );
+}
+
+function ProjectStats({ row }: { row?: WorkspaceRow }) {
+  if (!row) return null;
+  return (
+    <dl className="project-stats">
+      <div>
+        <dt>Requirements</dt>
+        <dd>{row.requirements}</dd>
+      </div>
+      <div data-tone={row.open_findings > 0 ? "conflict" : undefined}>
+        <dt>Open findings</dt>
+        <dd>{row.open_findings}</dd>
+      </div>
+      <div>
+        <dt>Open issues</dt>
+        <dd>{row.open_issues}</dd>
+      </div>
+    </dl>
   );
 }
