@@ -248,6 +248,27 @@ describe("ReviewActions", () => {
     expect(await screen.findByText("Review failed")).toBeInTheDocument();
   });
 
+  it("reopens a decided finding", async () => {
+    const { user, calls } = renderActions(finding({ status: "dismissed" }), {
+      "POST /api/v1/findings/f1/review": finding(),
+    });
+    expect(within(review()).queryByRole("button", { name: "Dismiss…" })).not.toBeInTheDocument();
+    await user.click(await within(review()).findByRole("button", { name: "Reopen" }));
+    expect(await screen.findByText("Finding reopened")).toBeInTheDocument();
+    expect(JSON.parse(String(calls.find((c) => c.method === "POST")?.body))).toEqual({ action: "reopen" });
+  });
+
+  it("offers no merge target while the other findings cannot be read", async () => {
+    mockApi({
+      "GET /api/v1/me/permissions": myPermissions(["finding.review"]),
+      "GET /api/v1/projects/p1/findings": [500, { error: { code: "boom", message: "x" } }],
+    });
+    const { user } = renderWithProviders(<ReviewActions finding={finding()} projectId="p1" />);
+    await user.click(await within(review()).findByRole("button", { name: "Merge…" }));
+    const into = within(review()).getByRole("combobox", { name: "Merge into" });
+    expect(within(into).getAllByRole("option")).toHaveLength(1);
+  });
+
   it("reclassifies without a note", async () => {
     const { user, calls } = renderActions(finding(), {
       "POST /api/v1/findings/f1/review": finding({ status: "reclassified" }),

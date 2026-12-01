@@ -216,5 +216,8 @@ describe("ChangeEditor form", () => {
     const { user } = renderWithProviders(<ChangeEditor />, at("?requirement=r1&resolves=12"));
     await user.click(await screen.findByRole("checkbox", { name: /ISS-13/ }));
     expect(await screen.findByText(/Resolves 2 issues/)).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /ISS-12/ }));
+    expect(await screen.findByText(/Resolves 1 issue$/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /ISS-13/ })).toBeChecked();
   });
 });

@@ -308,6 +308,7 @@ describe("IssuePage", () => {
       "GET /api/v1/me/permissions": myPermissions(["issue.open", "rcr.open"]),
       "GET /api/v1/issues/i1/comments": [
         { id: "c1", author: null, body: "Which value applies?", created_at: "2026-11-01T10:00:00Z" },
+        { id: "c2", author: { id: "u1", full_name: "Riya" }, body: "The shorter one.", created_at: "2026-11-01T11:00:00Z" },
       ],
       "PATCH /api/v1/issues/i1": { ...closed, status: "open" },
     });
@@ -317,6 +318,7 @@ describe("IssuePage", () => {
     expect(screen.getByRole("link", { name: "Unnumbered" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Propose change" })).not.toBeInTheDocument();
     expect(await screen.findByText("RCD")).toBeInTheDocument();
+    expect(screen.getByText("The shorter one.")).toBeInTheDocument();
     expect(screen.getByText("nobody")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Reopen issue" }));
     expect(await screen.findByText("ISS-3 reopened")).toBeInTheDocument();
@@ -331,7 +333,18 @@ describe("IssuePage", () => {
       "POST /api/v1/issues/i1/comments": [403, { error: { code: "forbidden", message: "Comments are closed" } }],
     });
     const { user } = renderWithProviders(<IssuePage />, PAGE);
+    const answer = fetchMock.getMockImplementation() as NonNullable<ReturnType<typeof fetchMock.getMockImplementation>>;
+    let refused = false;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "PATCH" && !refused) {
+        refused = true;
+        return new Response(JSON.stringify({ error: { code: "stale", message: "Someone else closed it" } }), { status: 409 });
+      }
+      return answer(input, init);
+    });
     await user.click(await screen.findByRole("button", { name: "Close issue" }));
+    expect(await screen.findByText("Someone else closed it")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close issue" }));
     expect(await screen.findByText("ISS-3 closed")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Edit labels and assignees" }));

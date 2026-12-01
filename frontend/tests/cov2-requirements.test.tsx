@@ -226,6 +226,13 @@ describe("RequirementsPage", () => {
 });
 
 describe("VersionHistory", () => {
+  it("reads nothing without a requirement", () => {
+    const { calls } = mockApi({});
+    renderWithProviders(<VersionHistory requirementId="" />);
+    expect(screen.getByText("No versions recorded yet.")).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+  });
+
   it("shows loading and a failed read", async () => {
     mockApi({ "GET /api/v1/requirements/r1/versions": [500, { error: { code: "boom", message: "x" } }] });
     renderWithProviders(<VersionHistory requirementId="r1" />);
@@ -352,6 +359,14 @@ describe("Timeline", () => {
     expect(within(kind).getAllByRole("option")).toHaveLength(3);
     await user.selectOptions(kind, "merge");
     await waitFor(() => expect(calls.some((c) => c.path.includes("kind=merge"))).toBe(true));
+  });
+
+  it("says when there is nothing yet", async () => {
+    mockApi({
+      "GET /api/v1/requirements/r1/timeline": { requirement_id: "r1", label: null, kinds: [], entries: [] },
+    });
+    renderWithProviders(<Timeline requirementId="r1" />);
+    expect(await screen.findByText("Nothing yet.")).toBeInTheDocument();
   });
 
   it("offers every kind before the first answer, and reports a failed read", async () => {
