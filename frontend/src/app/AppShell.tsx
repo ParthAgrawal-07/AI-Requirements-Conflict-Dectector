@@ -2,21 +2,23 @@ import { useEffect } from "react";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { ChannelList } from "../features/channels/ChannelList";
 import { Bell } from "../features/notifications/Bell";
+import { lastProject, rememberLastProject, useWorkspaces } from "../features/projects/api";
 import { ProjectSwitcher } from "../features/projects/ProjectSwitcher";
-import { rememberLastProject } from "../features/projects/api";
+import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/Button";
+import { Icon, type IconName } from "../components/Icon";
 import { useAuth } from "./auth";
 import { usePermissions } from "./usePermissions";
 
-const PROJECT_NAV = [
-  { to: "", label: "Home", end: true },
-  { to: "map", label: "Map" },
-  { to: "requirements", label: "Requirements" },
-  { to: "findings", label: "Findings" },
-  { to: "issues", label: "Issues" },
-  { to: "changes", label: "Change requests" },
-  { to: "baselines", label: "Baselines" },
-  { to: "insights", label: "Insights" },
+const PROJECT_NAV: { to: string; label: string; icon: IconName; end?: boolean }[] = [
+  { to: "", label: "Home", icon: "home", end: true },
+  { to: "map", label: "Map", icon: "map" },
+  { to: "requirements", label: "Requirements", icon: "list" },
+  { to: "findings", label: "Findings", icon: "findings" },
+  { to: "issues", label: "Issues", icon: "issues" },
+  { to: "changes", label: "Change requests", icon: "changes" },
+  { to: "baselines", label: "Baselines", icon: "baselines" },
+  { to: "insights", label: "Insights", icon: "insights" },
 ];
 
 function initials(name: string | undefined): string {
@@ -31,34 +33,36 @@ function initials(name: string | undefined): string {
  *  with Project, Channels and Workspace groups, and the routed screen in the middle. */
 export function AppShell() {
   const { workspaceId, projectId } = useParams();
+  // Pages outside any workspace (the inbox) keep the sidebar of the last project the member used,
+  // so there is always a way back; only a workspace they still belong to counts.
+  const workspaces = useWorkspaces();
+  const remembered = workspaceId ? null : lastProject();
+  const fallback =
+    remembered && workspaces.data?.some((item) => item.id === remembered.workspaceId) ? remembered : null;
+  const navWorkspaceId = workspaceId ?? fallback?.workspaceId;
+  const navProjectId = workspaceId ? projectId : fallback?.projectId;
+
+  // "Last used" (US-24) means last opened, however the member got there — not only the switcher.
+  useEffect(() => {
+    if (workspaceId) rememberLastProject(workspaceId, projectId);
+  }, [workspaceId, projectId]);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const { can } = usePermissions(projectId ? { projectId } : null);
+  const { can } = usePermissions(navProjectId ? { projectId: navProjectId } : null);
   const projectBase =
-    workspaceId && projectId ? `/w/${workspaceId}/p/${projectId}` : null;
-
-  useEffect(() => {
-    if (workspaceId) {
-      rememberLastProject(workspaceId, projectId);
-    }
-  }, [workspaceId, projectId]);
+    navWorkspaceId && navProjectId ? `/w/${navWorkspaceId}/p/${navProjectId}` : null;
 
   return (
     <div className="shell">
       <header className="topbar">
-        <NavLink
-          to="/"
-          className="logo"
-          aria-label="Requirements Conflict Detector home"
-        >
-          RCD
+        <NavLink to="/" className="logo" aria-label="Requirements Conflict Detector home">
+          <BrandMark />
+          <span className="logo-text">Conflict Detector</span>
         </NavLink>
         <ProjectSwitcher workspaceId={workspaceId} projectId={projectId} />
         <div className="topbar-spacer" />
         <Bell />
-        <span className="muted" style={{ fontSize: 14 }}>
-          {user?.full_name}
-        </span>
+        <span className="topbar-user">{user?.full_name}</span>
         <button
           type="button"
           className="avatar"
@@ -75,11 +79,9 @@ export function AppShell() {
 
       <nav className="sidebar" aria-label="Main">
         {projectBase && can("req.propose") && (
-          <Button
-            variant="accent"
-            onClick={() => navigate(`${projectBase}/requirements/new`)}
-          >
-            + New requirement
+          <Button variant="accent" onClick={() => navigate(`${projectBase}/requirements/new`)}>
+            <Icon name="plus" />
+            New requirement
           </Button>
         )}
 
@@ -94,34 +96,30 @@ export function AppShell() {
                 end={item.end}
                 className="nav-link"
               >
+                <Icon name={item.icon} />
                 {item.label}
               </NavLink>
             ))}
-
-            {(can("protected.signoff") ||
-              can("req.protect") ||
-              can("audit.export")) && (
-              <NavLink
-                to={`${projectBase}/compliance`}
-                className="nav-link"
-              >
+            {(can("protected.signoff") || can("req.protect") || can("audit.export")) && (
+              <NavLink to={`${projectBase}/compliance`} className="nav-link">
+                <Icon name="shield" />
                 Compliance
               </NavLink>
             )}
           </div>
         )}
-
-        {workspaceId && projectId && (
-          <ChannelList workspaceId={workspaceId} projectId={projectId} />
+        {navWorkspaceId && navProjectId && (
+          <ChannelList workspaceId={navWorkspaceId} projectId={navProjectId} />
         )}
-
-        {workspaceId && (
+        {navWorkspaceId && (
           <div className="nav-group">
             <div className="eyebrow">Workspace</div>
-            <NavLink to={`/w/${workspaceId}`} end className="nav-link">
+            <NavLink to={`/w/${navWorkspaceId}`} end className="nav-link">
+              <Icon name="projects" />
               Projects
             </NavLink>
-            <NavLink to={`/w/${workspaceId}/members`} className="nav-link">
+            <NavLink to={`/w/${navWorkspaceId}/members`} className="nav-link">
+              <Icon name="members" />
               Members &amp; roles
             </NavLink>
           </div>
