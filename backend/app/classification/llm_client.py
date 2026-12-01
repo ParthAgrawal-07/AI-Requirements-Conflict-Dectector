@@ -31,7 +31,7 @@ from typing import Any, Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from app.classification.budget import BudgetGuard, UnlimitedBudget
+from app.classification.budget import BudgetExceededError, BudgetGuard, UnlimitedBudget
 from app.core.config import Effort, get_settings
 
 logger = logging.getLogger(__name__)
@@ -277,10 +277,24 @@ class FakeTransport:
         return self.replies.pop(0)
 
 
+UsageSink = Callable[[uuid.UUID | None, str, str, int, int], None]
+
+
+def estimate(text: str) -> int:
+    """About four characters per token; the transports return text only."""
+    return max(1, len(text) // 4) if text else 0
+
+
 class LLMClient:
-    def __init__(self, transport: LLMTransport, budget: BudgetGuard | None = None) -> None:
+    def __init__(
+        self,
+        transport: LLMTransport,
+        budget: BudgetGuard | None = None,
+        usage: UsageSink | None = None,
+    ) -> None:
         self._transport = transport
         self._budget = budget or UnlimitedBudget()
+        self._usage = usage
         self.calls = 0  # requests sent, for analysis-run accounting (llm_calls)
 
     @property
@@ -291,9 +305,25 @@ class LLMClient:
 
     def complete_text(self, system: str, user: str, *, project_id: uuid.UUID | None = None) -> str:
         """A plain-text reply (the brief drafter validates its own JSON)."""
-        self._budget.reserve(project_id)
+        try:
+            self._budget.reserve(project_id)
+        except BudgetExceededError:
+            self._note(project_id, "blocked", 0, 0)
+            raise
         self.calls += 1
-        return self._transport.send(system, user)
+        try:
+            reply = self._transport.send(system, user)
+        except Exception:
+            self._note(project_id, "failed", estimate(system + user), 0)
+            raise
+        self._note(project_id, "ok", estimate(system + user), estimate(reply))
+        return reply
+
+    def _note(
+        self, project_id: uuid.UUID | None, status: str, tokens_in: int, tokens_out: int
+    ) -> None:
+        if self._usage is not None:
+            self._usage(project_id, self.model, status, tokens_in, tokens_out)
 
     def complete_json(
         self,
@@ -405,5 +435,6 @@ def get_llm_client() -> LLMClient | None:
 
     transport: LLMTransport = FallbackTransport(primary, backup) if backup is not None else primary
     from app.classification.budget import get_budget_guard
+    from app.services.llm_usage import record
 
-    return LLMClient(transport, get_budget_guard())
+    return LLMClient(transport, get_budget_guard(), record)
