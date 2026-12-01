@@ -32,6 +32,7 @@ labelled pairs; conflicts no signal reaches are what US-58's rule checks complem
 """
 
 import logging
+import math
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -41,6 +42,8 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.embeddings.handoff import handoffs
+from app.embeddings.lexical import lexical_neighbours
 from app.embeddings.store import configure_hnsw_scan, nearest_requirements
 from app.models import (
     CandidatePair,
@@ -123,6 +126,44 @@ def _nearest_pairs(
     return best
 
 
+def _add_lexical_pairs(
+    db: Session,
+    project_id: uuid.UUID,
+    sources: Sequence[Row[uuid.UUID, list[float]]],
+    signals: Signals,
+    best: dict[Pair, float],
+) -> None:
+    """Signals **lexical** and **hand-off**, against every live requirement of the project that
+    has an embedding (the cosine is still stored for the pair, FR-09)."""
+    rows = db.execute(
+        select(Requirement.id, Requirement.body, Embedding.vector)
+        .join(Embedding, Embedding.requirement_id == Requirement.id)
+        .where(Requirement.project_id == project_id, Requirement.state.not_in(EXCLUDED_STATES))
+        .order_by(Requirement.order_index, Requirement.id)
+    ).all()
+    texts = {row.id: row.body for row in rows}
+    vectors = {row.id: list(row.vector) for row in rows}
+    found = lexical_neighbours(
+        texts,
+        [row.id for row in sources],
+        top=signals.lexical_top,
+        min_shared=signals.lexical_min_shared,
+        opposed=signals.opposed_concepts,
+    )
+    pairs = [(source, other) for source, other, _ in found]
+    if signals.handoff:
+        pairs += [(h.consumer, h.producer) for h in handoffs(texts, {row.id for row in sources})]
+    for source, other in pairs:
+        key = CandidatePair.ordered(source, other)
+        if key not in best:
+            best[key] = _cosine(vectors[source], vectors[other])
+
+
+def _cosine(u: list[float], v: list[float]) -> float:
+    norm = math.sqrt(sum(x * x for x in u)) * math.sqrt(sum(y * y for y in v))
+    return sum(x * y for x, y in zip(u, v, strict=True)) / norm if norm else 0.0
+
+
 def generate_candidates(
     db: Session,
     project_id: uuid.UUID,
@@ -173,6 +214,8 @@ def generate_candidates(
     best = _nearest_pairs(
         db, project_id, sources, k=k, min_similarity=min_similarity, signals=signals
     )
+    if signals.lexical_top or signals.opposed_concepts or signals.handoff:
+        _add_lexical_pairs(db, project_id, sources, signals, best)
 
     result = CandidateResult()
     source_ids = [row.id for row in sources]
