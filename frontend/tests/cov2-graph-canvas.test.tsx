@@ -215,8 +215,8 @@ describe("GraphCanvas", () => {
     expect(cy().getElementById("a").data("parent")).toBe("cluster:Ops");
 
     rerender(<GraphCanvas {...props({ nodes: [{ ...a, group: "Sales" }, b, c], groupOf, onMoved })} />);
-    expect(cy().getElementById("a").parent().id()).toBe("cluster:Sales");
-    expect(cy().getElementById("c").parent().id()).toBe("cluster:Ops");
+    expect(cy().getElementById("a").parent().first().id()).toBe("cluster:Sales");
+    expect(cy().getElementById("c").parent().first().id()).toBe("cluster:Ops");
 
     rerender(
       <GraphCanvas
