@@ -9,6 +9,8 @@ import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { Drawer } from "../../components/Drawer";
 import { useMembers } from "../channels/api";
+import { scopeFromParams, type DrillScope } from "../dashboard/drilldown";
+import { ScopeNote } from "../dashboard/ScopeNote";
 import { useRequirements, type RequirementFilters } from "./api";
 import { OwnerChip } from "./OwnerChip";
 import { OwnershipRequestDialog } from "./OwnershipRequestDialog";
@@ -65,6 +67,9 @@ export function RequirementsTable({
   const [filter, setFilter] = useState<Filter>(
     fromUrl === "Approved" || fromUrl === "Proposed" ? fromUrl : "all",
   );
+  // The card's whole population, any state included, until a filter here is chosen (B16).
+  const [ownFilter, setOwnFilter] = useState(false);
+  const drill: DrillScope = ownFilter ? {} : scopeFromParams(params);
   const [origin, setOrigin] = useState<RequirementFilters["origin"]>(undefined);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
@@ -80,6 +85,7 @@ export function RequirementsTable({
 
   const onFilterChange = (nextFilter: Filter) => {
     setFilter(nextFilter);
+    setOwnFilter(true);
     setOffset(0);
   };
 
@@ -89,9 +95,10 @@ export function RequirementsTable({
   };
 
   const filters: RequirementFilters = {
+    ...drill,
     q: q || undefined,
-    state: filter === "Approved" || filter === "Proposed" ? filter : undefined,
-    owner: filter === "mine" ? user?.id : undefined,
+    state: filter === "Approved" || filter === "Proposed" ? filter : drill.state,
+    owner: filter === "mine" ? user?.id : drill.owner,
     origin,
     limit: PAGE_SIZE,
     offset,
@@ -114,6 +121,11 @@ export function RequirementsTable({
 
   return (
     <section aria-label="Requirements">
+      <ScopeNote
+        scope={drill}
+        ownerIsMe={drill.owner === user?.id}
+        clearTo={`/w/${workspaceId ?? ""}/p/${projectId}/requirements`}
+      />
       <div className="toolbar">
         <div className="pill-group" role="group" aria-label="Filter by state">
           {FILTERS.map((item) => (
