@@ -27,7 +27,7 @@
 
 **Status:** Accepted
 
-**Context:** Seven independent team drafts of the requirements were merged. Three drafts used a 4-category taxonomy (Conflicting, Duplicate, Ambiguous, Dependent); one draft plus the official project brief text explicitly included a 5th category, Incomplete.
+**Context:** Ten independent team drafts of the requirements were merged. Three drafts used a 4-category taxonomy (Conflicting, Duplicate, Ambiguous, Dependent); one draft plus the official project brief text explicitly included a 5th category, Incomplete.
 
 **Decision:** 5 categories were adopted as authoritative: Conflicting, Duplicate, Ambiguous, Incomplete, Dependent.
 
