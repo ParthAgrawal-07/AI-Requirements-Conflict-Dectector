@@ -229,6 +229,15 @@ def test_a_clean_draft_is_published_as_v1_0_immutable_then_v1_1_compares_with_it
     baseline: list[Requirement],
 ) -> None:  # fmt: skip
     draft = start(client, project, user)
+    # The whole test runs in one transaction, where now() never moves, so v1.0 and v1.1 would share a
+    # created_at and "newest first" would be a coin toss. Outside tests they are separate requests.
+    db_session.execute(
+        text(
+            "UPDATE srs_documents SET created_at = created_at - interval '1 minute' WHERE id = :id"
+        ),
+        {"id": draft["id"]},
+    )
+    db_session.commit()
     written(db_session, draft["id"], LLMClient(FakeTransport(replies())))
     accept_all(client, draft["id"], user)
     assert client.post(url("srs", draft["id"], "fidelity"), headers=headers_for(user)).json()[
