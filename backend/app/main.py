@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api import auth, health
 from app.api.router import api_router
@@ -57,6 +58,10 @@ def create_app() -> FastAPI:
     # Middleware order: the last one added is outermost. The body-size guard is added first so
     # it sits *inside* CORS — its 413 responses still carry CORS headers and stay readable by
     # the browser — and request-id/logging (added last) wraps everything.
+    # JSON compresses ~10x: the 500-node map snapshot goes from ~640 KiB to ~50 KiB on the wire.
+    # Small answers (tokens, errors) stay uncompressed; a route that already compressed its body
+    # (the cached map snapshot) is passed through untouched.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
     app.add_middleware(
         MaxBodySizeMiddleware,
         limits={

@@ -425,6 +425,88 @@
   border-radius: var(--radius);
   background: var(--paper-raised);
 }
+
+
+.graph-frame {
+  position: relative;
+}
+
+.graph-controls {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.graph-control {
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  width: 34px;
+  height: 32px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background-color var(--dur-1) ease, color var(--dur-1) ease;
+}
+
+.graph-control:last-child {
+  border-bottom: none;
+}
+
+.graph-control:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.graph-control:focus-visible {
+  outline-offset: -2px;
+}
+
+.graph-control-fit {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.legend-swatch {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.legend-node {
+  width: 22px;
+  height: 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--ink-faint) 0 4px, var(--paper-raised) 4px);
+}
+
+.legend-node.approved {
+  background: linear-gradient(to right, var(--approved) 0 4px, var(--paper-raised) 4px);
+}
+
+.legend-node.proposed {
+  border-style: dashed;
+  border-color: var(--proposed);
+  background: linear-gradient(to right, var(--proposed) 0 4px, var(--paper-raised) 4px);
+}
+
+.legend-node.glow {
+  box-shadow: 0 0 0 4px var(--conflict-soft);
+}
+
+.legend-link {
+  border-top: 2px dotted var(--ink-soft);
+}
+
 .map-legend summary { cursor: pointer; font-size: 14px; }
 .map-legend dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; font-size: 13px; }
 .map-legend dt { font-weight: 600; }

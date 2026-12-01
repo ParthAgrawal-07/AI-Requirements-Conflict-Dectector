@@ -196,19 +196,75 @@ class TestRejected:
     @pytest.mark.parametrize(
         ("data", "name", "code"),
         [
-            (b"hello", "notes.txt", "unsupported_file_type"),
-            (make_pdf(), "malware.exe", "unsupported_file_type"),
-            (make_pdf(), "no_extension", "unsupported_file_type"),
-            (b"", "empty.pdf", "empty_file"),
-            (b"just some text pretending" * 10, "fake.pdf", "corrupted_file"),
-            (make_pdf()[:300], "truncated.pdf", "corrupted_file"),
-            (make_docx("x"), "wrong.pdf", "file_content_mismatch"),
-            (make_pdf(), "wrong.docx", "file_content_mismatch"),
-            (OLE_HEADER, "old.doc", "unsupported_file_type"),
-            (OLE_HEADER, "locked.docx", "file_content_mismatch"),
-            (b"PK\x03\x04garbage", "broken.docx", "corrupted_file"),
+            pytest.param(
+                b"hello",
+                "notes.txt",
+                "unsupported_file_type",
+                id="unsupported-text-file",
+            ),
+            pytest.param(
+                make_pdf(),
+                "malware.exe",
+                "unsupported_file_type",
+                id="unsupported-exe-extension",
+            ),
+            pytest.param(
+                make_pdf(),
+                "no_extension",
+                "unsupported_file_type",
+                id="missing-extension",
+            ),
+            pytest.param(
+                b"",
+                "empty.pdf",
+                "empty_file",
+                id="empty-pdf",
+            ),
+            pytest.param(
+                b"just some text pretending" * 10,
+                "fake.pdf",
+                "corrupted_file",
+                id="invalid-pdf-content",
+            ),
+            pytest.param(
+                make_pdf()[:300],
+                "truncated.pdf",
+                "corrupted_file",
+                id="truncated-pdf",
+            ),
+            pytest.param(
+                make_docx("x"),
+                "wrong.pdf",
+                "file_content_mismatch",
+                id="docx-with-pdf-extension",
+            ),
+            pytest.param(
+                make_pdf(),
+                "wrong.docx",
+                "file_content_mismatch",
+                id="pdf-with-docx-extension",
+            ),
+            pytest.param(
+                OLE_HEADER,
+                "old.doc",
+                "unsupported_file_type",
+                id="legacy-doc-format",
+            ),
+            pytest.param(
+                OLE_HEADER,
+                "locked.docx",
+                "file_content_mismatch",
+                id="ole-header-with-docx-extension",
+            ),
+            pytest.param(
+                b"PK\x03\x04garbage",
+                "broken.docx",
+                "corrupted_file",
+                id="corrupted-docx",
+            ),
         ],
     )
+
     def test_returns_400_with_a_specific_code_and_stores_nothing(
         self,
         api: TestClient,
