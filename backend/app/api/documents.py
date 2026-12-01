@@ -137,3 +137,33 @@ def get_document(
         raise NotFoundError("Document not found")
     document, requirement_count = found
     return DocumentRead.from_model(document, requirement_count=requirement_count)
+
+
+@router.delete(
+    "/documents/{document_id}",
+    status_code=204,
+    summary="Remove an uploaded SRS from the project (its requirements and baselines stay)",
+    responses={
+        403: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+        409: {"model": ErrorResponse, "description": "Still being processed"},
+    },
+)
+def archive_document(
+    document_id: uuid.UUID,
+    ctx: Annotated[AccessContext, requires("baseline.manage")],
+    db: DbSession,
+    storage: Annotated[LocalFileStorage, Depends(get_storage)],
+) -> Response:
+    found = (
+        None
+        if ctx.project_id is None
+        else document_service.get_document(db, ctx.project_id, document_id)
+    )
+    project = None if ctx.project_id is None else project_service.get_project(db, ctx.project_id)
+    if found is None or project is None:
+        raise NotFoundError("Document not found")
+    document_service.archive_document(
+        db, user=ctx.user, project=project, document=found[0], storage=storage
+    )
+    return Response(status_code=204)

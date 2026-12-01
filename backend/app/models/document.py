@@ -79,6 +79,12 @@ class Document(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     uploaded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # Set when a person removes the SRS from the project's list. The file is deleted; the
+    # requirements, findings and baselines it produced stay (ADR-06: nothing is erased silently).
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    archived_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT")
+    )
 
     workspace: Mapped[Workspace] = relationship(back_populates="documents")
     uploader: Mapped[User] = relationship()

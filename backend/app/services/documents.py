@@ -18,12 +18,13 @@ Upload ordering, chosen so a failure at any step leaves nothing behind:
 
 import logging
 import uuid
+from datetime import UTC, datetime
 from typing import Any, BinaryIO
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import PayloadTooLargeError, ServiceUnavailableError
+from app.core.errors import ConflictError, PayloadTooLargeError, ServiceUnavailableError
 from app.models import (
     AuditAction,
     AuditLog,
@@ -173,6 +174,7 @@ def find_duplicate(
             Document.project_id == project_id,
             Document.sha256 == sha256,
             Document.status != DocumentStatus.FAILED,
+            Document.archived_at.is_(None),
         )
         .order_by(Document.uploaded_at, Document.id)
         .limit(1)
@@ -193,7 +195,9 @@ def get_document(
 ) -> tuple[Document, int] | None:
     row = db.execute(
         select(Document, _requirement_count().scalar_subquery()).where(
-            Document.id == document_id, Document.project_id == project_id
+            Document.id == document_id,
+            Document.project_id == project_id,
+            Document.archived_at.is_(None),
         )
     ).first()
     return None if row is None else (row[0], int(row[1]))
@@ -207,7 +211,7 @@ def list_documents(
     limit: int,
     offset: int,
 ) -> tuple[list[tuple[Document, int]], int]:
-    conditions = [Document.project_id == project_id]
+    conditions = [Document.project_id == project_id, Document.archived_at.is_(None)]
     if status is not None:
         conditions.append(Document.status == status)
 
@@ -221,3 +225,28 @@ def list_documents(
         .offset(offset)
     ).all()
     return [(row[0], int(row[1])) for row in rows], total
+
+
+def archive_document(
+    db: Session, *, user: User, project: Project, document: Document, storage: LocalFileStorage
+) -> None:
+    """Remove an uploaded SRS from the project's list once a newer one replaced it.
+
+    The stored file goes; the requirements it produced, their findings and any baseline stay, so
+    nothing a person approved is lost (ADR-06, DR-04). A document still being processed cannot be
+    removed. Audited with identifiers only.
+    """
+    if document.status in (DocumentStatus.QUEUED, DocumentStatus.PROCESSING):
+        raise ConflictError("Wait until the SRS has finished processing", code="still_processing")
+    document.archived_at = datetime.now(UTC)
+    document.archived_by = user.id
+    db.add(
+        AuditLog(
+            workspace_id=project.workspace_id,
+            actor_id=user.id,
+            action=AuditAction.DOCUMENT_ARCHIVED,
+            details={"document_id": str(document.id), "project_id": str(project.id)},
+        )
+    )
+    db.commit()
+    storage.delete(document.storage_path)
