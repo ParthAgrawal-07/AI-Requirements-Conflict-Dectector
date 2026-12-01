@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BaselineList } from "../src/features/baselines/BaselineList";
 import { DashboardPage } from "../src/features/dashboard/DashboardPage";
+import { FindingsPage } from "../src/features/findings/FindingsPage";
 import { DecisionOwner } from "../src/features/members/DecisionOwner";
 import { DecisionRulesTab } from "../src/features/members/DecisionRulesTab";
-import { mockApi, renderWithProviders, screen, waitFor, within } from "./test-utils";
+import { cleanup, mockApi, renderWithProviders, screen, waitFor, within } from "./test-utils";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -40,16 +41,49 @@ describe("DashboardPage (US-13)", () => {
     const findings = await screen.findByRole("region", { name: "Findings (3)" });
     expect(within(findings).getByRole("link", { name: "2" })).toHaveAttribute(
       "href",
-      "/w/w1/p/p1/findings?category=Conflicting",
+      "/w/w1/p/p1/findings?category=Conflicting&include_dismissed=true",
     );
     const severity = screen.getByRole("region", { name: "Findings by severity" });
     expect(within(severity).getByText("Not assessed")).toBeInTheDocument();
-    expect(within(severity).getByRole("link", { name: "1" })).toHaveAttribute("href", "/w/w1/p/p1/findings?severity=high");
+    expect(within(severity).getByRole("link", { name: "1" })).toHaveAttribute(
+      "href",
+      "/w/w1/p/p1/findings?severity=high&include_dismissed=true",
+    );
     const source = screen.getByRole("region", { name: "Found by" });
-    expect(within(source).getByRole("link", { name: "1" })).toHaveAttribute("href", "/w/w1/p/p1/findings?source=rule");
+    expect(within(source).getByRole("link", { name: "1" })).toHaveAttribute(
+      "href",
+      "/w/w1/p/p1/findings?source=rule&include_dismissed=true",
+    );
     const issues = screen.getByRole("region", { name: "Issues" });
     expect(within(issues).getByRole("link", { name: "2" })).toHaveAttribute("href", "/w/w1/p/p1/issues?status=closed");
-    expect(screen.getByRole("region", { name: "Open change requests (1)" })).toHaveTextContent("High risk1");
+    const risks = screen.getByRole("region", { name: "Open change requests (1)" });
+    expect(risks).toHaveTextContent("High risk1");
+    expect(within(risks).getByRole("link", { name: "1" })).toHaveAttribute("href", "/w/w1/p/p1/changes?open=true&risk=high");
+  });
+
+  it("carries its filters into the list a number opens, which asks for the same rows (review B16)", async () => {
+    const { calls } = mockApi({
+      "GET /api/v1/projects/p1/analytics": BOARD,
+      "GET /api/v1/projects/p1/findings": { items: [], total: 0, limit: 20, offset: 0 },
+    });
+    const { user } = renderWithProviders(<DashboardPage />, route);
+    await screen.findByRole("region", { name: "Findings (3)" });
+    await user.selectOptions(screen.getByLabelText("Type"), "constraint");
+    await waitFor(() => expect(calls.some((c) => c.path.includes("req_type=constraint"))).toBe(true));
+    const link = within(screen.getByRole("region", { name: "Findings (3)" })).getByRole("link", { name: "2" });
+    const href = link.getAttribute("href") ?? "";
+    expect(href).toBe("/w/w1/p/p1/findings?req_type=constraint&category=Conflicting&include_dismissed=true");
+    cleanup();
+
+    renderWithProviders(<FindingsPage />, { route: href, path: "/w/:workspaceId/p/:projectId/findings" });
+
+    await waitFor(() => {
+      const asked = calls.find((c) => c.path.startsWith("/api/v1/projects/p1/findings"))?.path ?? "";
+      expect(asked).toContain("category=Conflicting");
+      expect(asked).toContain("include_dismissed=true");
+      expect(asked).toContain("req_type=constraint");
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("About requirements filtered on the dashboard (type: constraint).")
   });
 
   it("starts on the role's suggested view and filters on request", async () => {
