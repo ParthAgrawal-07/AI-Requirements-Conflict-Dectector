@@ -51,6 +51,7 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const roleId = form.roleId || grantable.find((role) => role.name === "Developer")?.id || "";
+  const projectId = form.projectId || projects.data?.items[0]?.id || "";
   const projectName = (id: string | null) =>
     id ? projects.data?.items.find((project) => project.id === id)?.name ?? "Project" : "Workspace";
 
@@ -66,7 +67,7 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
       setCreated(
         await create.mutateAsync({
           role_id: roleId,
-          project_id: form.projectId || null,
+          project_id: projectId,
           expires_in_days: form.days,
           max_uses: maxUses,
           requires_approval: form.approval,
@@ -101,20 +102,23 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
           {/* One column: the card is at most 360px wide, too narrow for two selects side by side. */}
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
             <div className="field">
-              <label htmlFor="code-access">Gives access to</label>
+              <label htmlFor="code-access">Project</label>
               <select
                 id="code-access"
                 className="select"
-                value={form.projectId}
+                value={projectId}
                 onChange={(event) => setForm({ ...form, projectId: event.target.value })}
               >
-                <option value="">Whole workspace</option>
                 {projects.data?.items.map((project) => (
                   <option key={project.id} value={project.id}>
-                    Project: {project.name}
+                    {project.name}
                   </option>
                 ))}
               </select>
+              <span className="field-hint">
+                A code opens this one project only. People already in another project must wait
+                for approval.
+              </span>
             </div>
             <div className="field">
               <label htmlFor="code-role">Role</label>
@@ -171,7 +175,7 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
             />
             Approve each person before they join
           </label>
-          <Button type="submit" variant="primary" loading={create.isPending} disabled={!roleId}>
+          <Button type="submit" variant="primary" loading={create.isPending} disabled={!roleId || !projectId}>
             Create code
           </Button>
         </form>

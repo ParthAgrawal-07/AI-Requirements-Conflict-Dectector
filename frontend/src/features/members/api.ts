@@ -35,7 +35,7 @@ export interface CreatedJoinCode extends JoinCode {
 
 export interface JoinCodeInput {
   role_id: UUID;
-  project_id: UUID | null;
+  project_id: UUID;
   expires_in_days: 1 | 7 | 30;
   max_uses: number | null;
   requires_approval: boolean;
