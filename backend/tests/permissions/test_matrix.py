@@ -156,7 +156,7 @@ CASES = [
     Case(
         "POST",
         "/api/v1/workspaces/{workspace_id}/join-codes",
-        lambda w: {"role_id": str(w.viewer_role_id)},
+        lambda w: {"role_id": str(w.viewer_role_id), "project_id": str(w.project.id)},
     ),
     Case("GET", "/api/v1/workspaces/{workspace_id}/join-codes"),
     Case("DELETE", "/api/v1/join-codes/{join_code_id}"),
