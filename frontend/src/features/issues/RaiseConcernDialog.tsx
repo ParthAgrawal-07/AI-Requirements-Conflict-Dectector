@@ -87,8 +87,9 @@ export function RaiseConcernDialog({ open, onClose, projectId, requirementId, on
         }}
       >
         <p className="muted small">
-          Your concern is recorded as a finding by a person, shown with a Person badge, and opens an issue for the
-          owners.
+          Use this when you see a problem the analysis did not report. It is recorded as a finding under your name
+          (Person badge) <strong>and</strong> opens an issue for the owners. To just discuss or track something, open a
+          plain issue instead.
         </p>
         <label>
           What is wrong?

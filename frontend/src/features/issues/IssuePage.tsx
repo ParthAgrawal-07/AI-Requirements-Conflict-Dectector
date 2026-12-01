@@ -82,7 +82,7 @@ function IssueDetail({ issue, workspaceId, projectId }: { issue: Issue; workspac
               {issue.status === "open" && can("rcr.open") && (
                 <>
                   {" "}
-                  <Link className="small" to={`${base}/changes/new?requirement=${r.id}&resolves=${issue.number}`}>
+                  <Link className="btn btn-cta btn-sm" to={`${base}/changes/new?requirement=${r.id}&resolves=${issue.number}`}>
                     Propose change
                   </Link>
                 </>

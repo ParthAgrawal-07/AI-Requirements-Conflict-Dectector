@@ -1,9 +1,15 @@
 /** What the map's shapes, borders and lines mean, in words (US-14, NFR-29: never colour alone). */
 export function Legend() {
   return (
-    <details className="map-legend">
+    <details className="map-legend" open>
       <summary>Legend</summary>
       <dl>
+        <dt>Colour</dt>
+        <dd>
+          <span className="swatch swatch-approved">Approved</span> <span className="swatch swatch-proposed">Proposed</span>{" "}
+          <span className="swatch swatch-review">Under review</span> <span className="swatch swatch-conflict">Open conflict</span>{" "}
+          <span className="swatch swatch-retired">Rejected / deprecated</span>
+        </dd>
         <dt>Shape</dt>
         <dd>Rounded box: functional · oval: non-functional · diamond: constraint</dd>
         <dt>Border</dt>

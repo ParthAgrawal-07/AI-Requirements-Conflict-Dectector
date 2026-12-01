@@ -31,6 +31,11 @@ const SHAPE: Record<string, string> = {
   non_functional: "ellipse",
   constraint: "diamond",
 };
+const EDGE_LABEL: Partial<Record<EdgeKind, string>> = {
+  conflict: "conflicts",
+  duplicate: "duplicates",
+  depends_on: "depends on",
+};
 const BADGE: Partial<Record<EdgeKind, string>> = { ambiguous: "?", incomplete: "…" };
 
 /** Nodes and the edges between two requirements. A single-requirement finding is a badge on its
@@ -65,6 +70,14 @@ export function toElements(
     }
   }
   const ids = new Set(nodes.map((n) => n.id));
+  // Nodes that sit on an open conflict are coloured as such, whatever their state.
+  const inConflict = new Set<string>();
+  for (const edge of edges) {
+    if (edge.kind === "conflict" && edge.status === "flagged") {
+      inConflict.add(edge.source);
+      inConflict.add(edge.target);
+    }
+  }
   return [
     ...parentElements,
     ...nodes.map(
@@ -79,6 +92,7 @@ export function toElements(
         classes: [
           `state-${node.state.toLowerCase()}`,
           node.is_protected ? "protected" : "",
+          inConflict.has(node.id) ? "has-conflict" : "",
           node.origin === "post" ? "posted" : "",
           preview?.affectedNodeIds.has(node.id) ? "preview-affected" : "",
           preview?.removedNodeIds.has(node.id) ? "preview-removed" : "",
@@ -93,7 +107,7 @@ export function toElements(
       .map(
         (edge): ElementDefinition => ({
           group: "edges",
-          data: { id: edge.id, source: edge.source, target: edge.target },
+          data: { id: edge.id, source: edge.source, target: edge.target, label: EDGE_LABEL[edge.kind] ?? "" },
           classes: [
             `kind-${edge.kind}`,
             `status-${edge.status}`,
@@ -174,40 +188,69 @@ function ghosts(
   return result;
 }
 
+// A Mermaid-like look: soft pastel boxes with a darker outline of the same hue, rounded corners,
+// labelled arrows. Colour says the state; the border style repeats it (solid / dashed / dotted)
+// so it never depends on colour alone (NFR-29).
 const STYLE: StylesheetStyle[] = [
   {
     selector: "node",
     style: {
       label: "data(label)",
-      "font-family": "IBM Plex Mono, monospace",
-      "font-size": 11,
+      "font-family": "IBM Plex Sans, system-ui, sans-serif",
+      "font-weight": 600,
+      "font-size": 12,
+      color: "#1b1b1d",
       "text-valign": "center",
-      width: 72,
-      height: 32,
-      "background-color": "#faf8f3",
+      "text-halign": "center",
+      width: "label",
+      height: 34,
+      padding: "12px",
+      "background-color": "#ececff",
       "border-width": 2,
-      "border-color": "#1b1b1d",
+      "border-color": "#9370db",
       shape: "round-rectangle",
+      "underlay-color": "#1b1b1d",
+      "underlay-opacity": 0.07,
+      "underlay-padding": 3,
+      "underlay-shape": "round-rectangle",
     },
   },
   ...Object.entries(SHAPE).map(([type, shape]) => ({
     selector: `node[req_type = "${type}"]`,
     style: { shape: shape as cytoscape.Css.NodeShape },
   })),
-  { selector: "node.state-approved, node.state-implemented", style: { "border-style": "solid" } },
-  { selector: "node.state-proposed, node.state-under_review", style: { "border-style": "dashed", "border-color": "#9a6a00" } },
-  { selector: "node.state-rejected, node.state-deprecated", style: { "border-style": "dotted", opacity: 0.5 } },
+  { selector: "node.state-approved, node.state-implemented", style: { "background-color": "#d9f0dc", "border-color": "#2f7a3d", "border-style": "solid" } },
+  { selector: "node.state-proposed", style: { "background-color": "#fdf0c8", "border-color": "#9a6a00", "border-style": "dashed" } },
+  { selector: "node.state-under_review", style: { "background-color": "#dbe7fd", "border-color": "#1f5bd8", "border-style": "dashed" } },
+  { selector: "node.state-rejected, node.state-deprecated", style: { "background-color": "#e7e5df", "border-color": "#8a8578", "border-style": "dotted", opacity: 0.6, color: "#4a4a4f" } },
+  { selector: "node.has-conflict", style: { "background-color": "#fcdcd2", "border-color": "#c2410c", "border-width": 3 } },
   { selector: "node.protected", style: { "border-width": 4 } },
   { selector: "node:selected", style: { "border-color": "#1f5bd8", "border-width": 4 } },
-  { selector: "edge", style: { width: 2, "curve-style": "bezier", "line-color": "#7a7a80", opacity: 0.8 } },
-  // Kind by colour AND line style (never colour alone, NFR-29); the legend says it in words.
-  { selector: "edge.kind-conflict", style: { "line-color": "#c2410c", "line-style": "solid", width: 3 } },
-  { selector: "edge.kind-duplicate", style: { "line-color": "#6d28d9", "line-style": "dashed" } },
   {
-    selector: "edge.kind-depends_on",
-    style: { "line-color": "#4a4a4f", "target-arrow-shape": "triangle", "target-arrow-color": "#4a4a4f" },
+    selector: "edge",
+    style: {
+      width: 2,
+      "curve-style": "bezier",
+      "line-color": "#8a8aa0",
+      "target-arrow-shape": "triangle",
+      "target-arrow-color": "#8a8aa0",
+      "arrow-scale": 1.1,
+      opacity: 0.85,
+      label: "data(label)",
+      "font-size": 10,
+      "font-family": "IBM Plex Sans, system-ui, sans-serif",
+      color: "#4a4a4f",
+      "text-background-color": "#faf8f3",
+      "text-background-opacity": 0.9,
+      "text-background-padding": "2px",
+      "text-rotation": "autorotate",
+    },
   },
-  { selector: "edge.kind-link", style: { "line-color": "#b9b3a6", "line-style": "dotted" } },
+  // Kind by colour AND line style (never colour alone, NFR-29); the legend says it in words.
+  { selector: "edge.kind-conflict", style: { "line-color": "#c2410c", "target-arrow-color": "#c2410c", "source-arrow-color": "#c2410c", "source-arrow-shape": "triangle", "line-style": "solid", width: 3, color: "#c2410c" } },
+  { selector: "edge.kind-duplicate", style: { "line-color": "#6d28d9", "target-arrow-shape": "none", "line-style": "dashed", color: "#6d28d9" } },
+  { selector: "edge.kind-depends_on", style: { "line-color": "#2563eb", "target-arrow-color": "#2563eb", color: "#2563eb" } },
+  { selector: "edge.kind-link", style: { "line-color": "#b9b3a6", "target-arrow-shape": "none", "line-style": "dotted" } },
   { selector: "edge.high", style: { width: 5 } },
   { selector: "edge.status-confirmed", style: { opacity: 1 } },
   { selector: ".faded", style: { opacity: 0.12 } },

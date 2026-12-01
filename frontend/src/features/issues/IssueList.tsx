@@ -54,13 +54,27 @@ export function IssueList() {
         <h1>Issues</h1>
         {can("issue.open") && (
           <div className="row-actions">
-            <Button onClick={() => setRaising(true)}>Raise a concern</Button>
-            <Button variant="primary" onClick={() => setCreating(true)}>
+            <Button onClick={() => setRaising(true)} title="Report a problem the analysis missed">Raise a concern</Button>
+            <Button variant="primary" onClick={() => setCreating(true)} title="Start a thread to discuss and track something">
               New issue
             </Button>
           </div>
         )}
       </header>
+
+      <details className="explainer">
+        <summary>Issue or concern: which one?</summary>
+        <div className="explainer-grid">
+          <p>
+            <strong>Issue</strong> — a thread to discuss and track one problem: who is on it, what is decided, when it
+            closes. Conflicts between owners open one by themselves; you can open one for anything else.
+          </p>
+          <p>
+            <strong>Concern</strong> — you spotted a problem between requirements that the analysis did not report.
+            Raising it records a finding under your name (a Person badge) <em>and</em> opens an issue for the owners.
+          </p>
+        </div>
+      </details>
 
       <div className="filters" role="group" aria-label="Filter issues">
         <div className="pill-group">
