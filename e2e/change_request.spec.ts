@@ -99,7 +99,7 @@ test("change request: no self-approval, merge permission, edits dismiss approval
   const proposerToken = await token(request, PROPOSER);
   const selfApproval = await request.post(`${API}/change-requests/${changeId}/reviews`, {
     headers: bearer(proposerToken),
-    data: { decision: "approve" },
+    data: { decision: "approve", proposal_revision: 1, base_version: 1 },
   });
   expect(selfApproval.status()).toBe(403);
   expect((await selfApproval.json()).error.code).toBe("self_approval");

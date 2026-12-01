@@ -6,7 +6,7 @@
 // refreshes all of it with one prefix (app/socket.ts).
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { apiFetch } from "../../api/client";
+import { ApiError, apiFetch } from "../../api/client";
 import type { Page, RequirementState, UUID } from "../../api/types";
 import type { BadgeTone } from "../../components/Badge";
 
@@ -291,6 +291,8 @@ export function useUpdateChangeRequest(id: string) {
 
 export interface ReviewInput {
   decision: ReviewDecision;
+  proposal_revision: number;
+  base_version: number;
   rationale?: string;
   comments: InlineComment[];
 }
@@ -300,6 +302,11 @@ export function useSubmitReview(id: string) {
   return useMutation({
     mutationFn: (input: ReviewInput) =>
       apiFetch<ChangeRequest>(`/change-requests/${id}/reviews`, { method: "POST", json: input }),
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "review_revision_changed") {
+        void queryClient.invalidateQueries({ queryKey: ["change-request", id] });
+      }
+    },
     onSuccess: (change) => settle(queryClient, change),
   });
 }

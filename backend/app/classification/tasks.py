@@ -91,24 +91,53 @@ def _fail(pair: CandidatePair, code: str) -> None:
     pair.last_error = code
 
 
+def _pair_still_current(
+    db: Session, a: Requirement, b: Requirement, versions: tuple[int, int]
+) -> bool:
+    # Lock in canonical order after the model call. A merge either precedes this write
+    # (we discard the old result), or follows it and can mark the new finding stale.
+    for requirement in (a, b):
+        db.refresh(
+            requirement,
+            attribute_names=["current_version", "state"],
+            with_for_update={"key_share": True},
+        )
+    if (a.current_version, b.current_version) == versions and not (
+        a.state in NOT_ANALYSED or b.state in NOT_ANALYSED
+    ):
+        return True
+    db.rollback()
+    return False
+
+
 def classify_candidate_pair(
     db: Session, pair_id: uuid.UUID, llm: LLMClient, *, run_id: uuid.UUID | None = None
 ) -> Finding | None:
     """Classify one pair; returns the new finding, or ``None`` (no issue, already classified,
     or failed — see ``pair.classification_status``)."""
-    pair = db.scalar(select(CandidatePair).where(CandidatePair.id == pair_id).with_for_update())
+    pair = db.scalar(
+        select(CandidatePair)
+        .where(CandidatePair.id == pair_id, CandidatePair.is_active)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if pair is None:
         return None
-    a = db.get(Requirement, pair.requirement_a_id)
-    b = db.get(Requirement, pair.requirement_b_id)
-    if a is None or b is None:
+    a = db.get(Requirement, pair.requirement_a_id, populate_existing=True)
+    b = db.get(Requirement, pair.requirement_b_id, populate_existing=True)
+    if a is None or b is None or a.state in NOT_ANALYSED or b.state in NOT_ANALYSED:
         return None
-    if _live_pair_finding(db, pair.id) is not None or (
-        pair.classification_status is ClassificationStatus.DONE
-        and (pair.a_version, pair.b_version) == (a.current_version, b.current_version)
+    versions = (a.current_version, b.current_version)
+    classified_versions = (pair.a_version, pair.b_version)
+    live = _live_pair_finding(db, pair.id)
+    legacy_match = live is not None and classified_versions == (None, None) and versions == (1, 1)
+    if (
+        classified_versions == versions
+        and (live is not None or pair.classification_status is ClassificationStatus.DONE)
+        or legacy_match
     ):
-        if pair.classification_status is not ClassificationStatus.DONE:
-            _finish(pair, a, b)  # classified before G1 existed (Sprint 1 findings)
+        if pair.classification_status is not ClassificationStatus.DONE or legacy_match:
+            _finish(pair, a, b)
         db.commit()
         return None
     project = db.get(Project, a.project_id)
@@ -125,19 +154,29 @@ def classify_candidate_pair(
             as_input(a), as_input(b), pack=pack, project_id=project.id
         )
     except LLMOutputError:
+        if not _pair_still_current(db, a, b, versions):
+            return None
         _fail(pair, "invalid_output")
         db.commit()
         logger.warning("Pair %s failed: invalid output after retries", pair.id)
         return None
     except LLMRefusedError:
+        if not _pair_still_current(db, a, b, versions):
+            return None
         _fail(pair, "refused")
         db.commit()
         return None
     except BudgetExceededError:
+        if not _pair_still_current(db, a, b, versions):
+            return None
         pair.last_error = "budget_exhausted"  # stays pending
         db.commit()
         raise
 
+    if not _pair_still_current(db, a, b, versions):
+        return None
+    if live is not None:
+        live.is_stale = True  # repair old findings written after their requirement was edited
     _finish(pair, a, b)
     finding: Finding | None = None
     if output.is_issue:

@@ -71,7 +71,11 @@ def run_everything(db: Session, recorder: Recorder, llm: LLMClient) -> None:
         except BudgetExceededError:
             db.rollback()
         orchestrator.record(
-            db, uuid.UUID(run_id), "pair", orchestrator.pair_outcome(db, uuid.UUID(pair_id))
+            db,
+            uuid.UUID(run_id),
+            "pair",
+            uuid.UUID(pair_id),
+            orchestrator.pair_outcome(db, uuid.UUID(pair_id)),
         )
     for run_id, requirement_id in recorder.of(orchestrator.CHECK_REQUIREMENT):
         budget = False
@@ -81,7 +85,7 @@ def run_everything(db: Session, recorder: Recorder, llm: LLMClient) -> None:
             db.rollback()
             budget = True
         outcome = "budget" if budget else orchestrator.check_outcome(db, uuid.UUID(requirement_id))
-        orchestrator.record(db, uuid.UUID(run_id), "check", outcome)
+        orchestrator.record(db, uuid.UUID(run_id), "check", uuid.UUID(requirement_id), outcome)
 
 
 def make_post(

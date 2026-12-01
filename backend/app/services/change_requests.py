@@ -69,6 +69,7 @@ from app.realtime.events import (
 from app.services import analysis_orchestrator, issues
 from app.services.access import AccessContext
 from app.services.agreement import AgreementGuard
+from app.services.baselines import advance_revision
 from app.services.reviews import ReviewPolicy
 
 BASELINE = (RequirementState.APPROVED, RequirementState.IMPLEMENTED)
@@ -153,6 +154,7 @@ def update_proposal(
     rebase: bool = False,
     open_draft: bool = False,
 ) -> ChangeRequest:
+    db.refresh(change_request, with_for_update=True)
     _proposer_only(ctx, change_request)
     if change_request.status not in ACTIVE:
         raise ConflictError("This change request is already decided", code="decided")
@@ -220,6 +222,7 @@ def update_proposal(
 def _decide(
     db: Session, ctx: AccessContext, change_request: ChangeRequest, status: str, reason: str | None
 ) -> ChangeRequest:
+    db.refresh(change_request, with_for_update=True)
     if change_request.status not in ACTIVE:
         raise ConflictError("This change request is already decided", code="decided")
     change_request.status = status
@@ -285,11 +288,23 @@ def merge(
     accepted_risk_reason: str | None = None,
 ) -> Merged:
     requirement = db.scalar(
-        select(Requirement).where(Requirement.id == change_request.requirement_id).with_for_update()
+        select(Requirement)
+        .where(Requirement.id == change_request.requirement_id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
     )
     db.refresh(change_request, with_for_update=True)
     if requirement is None:  # pragma: no cover
         raise ConflictError("The requirement is gone", code="decided")
+    # A direct approval, import or another merge can also change the baseline.
+    project = db.scalar(
+        select(Project)
+        .where(Project.id == requirement.project_id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+    if project is None:  # pragma: no cover
+        raise ConflictError("The project is gone", code="decided")
     accepted = bool(accepted_risk_reason and accepted_risk_reason.strip())
     unmet = AgreementGuard(db).unmet(change_request, accepted_risk=accepted)
     if unmet:
@@ -300,9 +315,6 @@ def merge(
             code="merge_blocked",
             details=[u.as_json() for u in unmet],
         )
-    project = db.get(Project, requirement.project_id)
-    if project is None:  # pragma: no cover
-        raise ConflictError("The project is gone", code="decided")
     now = datetime.now(UTC)
     stale = _findings_of(db, requirement.id)
     in_baseline = requirement.state in BASELINE
@@ -336,7 +348,7 @@ def merge(
     if stale:
         db.execute(update(Finding).where(Finding.id.in_(stale)).values(is_stale=True))
     if in_baseline:
-        project.baseline_revision += 1
+        advance_revision(db, project.id)
     change_request.status = MERGED
     change_request.merged_version = requirement.current_version
     change_request.merged_by, change_request.merged_at = ctx.user.id, now

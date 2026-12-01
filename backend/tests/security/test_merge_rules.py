@@ -100,7 +100,12 @@ class World:
     ) -> Response:
         return self.client.post(
             f"/api/v1/change-requests/{cr['id']}/reviews",
-            json={"decision": decision, **extra},
+            json={
+                "decision": decision,
+                "proposal_revision": cr["proposal_revision"],
+                "base_version": cr["base_version"],
+                **extra,
+            },
             headers=headers_for(user),
         )
 
@@ -449,7 +454,14 @@ def test_two_competing_merges_at_once_only_one_lands(scratch_engine: Engine) -> 
             )
             consequence_tasks.build_report(setup, cr.id, None, None)
             setup.refresh(cr)
-            reviews.review(setup, build_access_context(setup, owner, scope), cr, decision="approve")
+            reviews.review(
+                setup,
+                build_access_context(setup, owner, scope),
+                cr,
+                decision="approve",
+                proposal_revision=cr.proposal_revision,
+                base_version=cr.base_version,
+            )
             change_requests.after_review(setup, cr, owner, "approve")
             requests.append(cr.id)
         requirement_id, merger_ids = requirement.id, [m.id for m in mergers]

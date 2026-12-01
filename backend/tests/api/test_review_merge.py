@@ -78,7 +78,12 @@ class World:
     ) -> Any:
         return self.client.post(
             f"/api/v1/change-requests/{cr['id']}/reviews",
-            json={"decision": decision, **extra},
+            json={
+                "decision": decision,
+                "proposal_revision": cr["proposal_revision"],
+                "base_version": cr["base_version"],
+                **extra,
+            },
             headers=headers_for(user),
         )
 
@@ -227,6 +232,9 @@ def test_editing_the_proposal_dismisses_earlier_approvals(w: World) -> None:
     )
 
     assert edited.json()["proposal_revision"] == 2 and edited.json()["status"] == "open"
+    stale_review = w.review(cr, w.owner)
+    assert stale_review.status_code == 409
+    assert stale_review.json()["error"]["code"] == "review_revision_changed"
     assert by_other.status_code == 403
     reviews = w.client.get(
         f"/api/v1/change-requests/{cr['id']}/reviews", headers=headers_for(w.dev)
@@ -426,3 +434,24 @@ def test_version_history_is_for_members_only(w: World, make_user: Callable[..., 
     url = f"/api/v1/requirements/{w.req.id}/versions"
     assert w.client.get(url, headers=headers_for(w.dev)).status_code == 200
     assert w.client.get(url, headers=headers_for(outsider)).status_code == 404
+
+
+def test_direct_approval_makes_existing_consequence_checks_stale(
+    w: World,
+    make_requirement: Callable[..., Requirement],
+) -> None:
+    change = w.propose()
+    w.checks(change)
+    assert "checks_pending" not in w.agreement(change)
+    requirement = make_requirement(
+        "Reports shall include a timestamp.",
+        state=RequirementState.UNDER_REVIEW,
+        single_checked_version=1,
+    )
+    approved = w.client.patch(
+        f"/api/v1/requirements/{requirement.id}",
+        headers=headers_for(w.owner),
+        json={"state": "Approved", "version": 1},
+    )
+    assert approved.status_code == 200, approved.text
+    assert "checks_pending" in w.agreement(change)

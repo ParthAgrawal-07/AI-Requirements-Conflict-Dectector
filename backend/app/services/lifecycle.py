@@ -57,6 +57,7 @@ from app.models import (
     Severity,
 )
 from app.services.access import AccessContext
+from app.services.baselines import IN_BASELINE, advance_revision
 
 S = RequirementState
 MIN_REASON = 3
@@ -95,6 +96,7 @@ def readiness(db: Session, requirement: Requirement) -> Readiness:
     behind = db.scalar(
         select(CandidatePair.id)
         .where(
+            CandidatePair.is_active,
             or_(
                 (CandidatePair.requirement_a_id == requirement.id)
                 & (
@@ -106,7 +108,7 @@ def readiness(db: Session, requirement: Requirement) -> Readiness:
                     (CandidatePair.classification_status != ClassificationStatus.DONE)
                     | CandidatePair.b_version.is_distinct_from(version)
                 ),
-            )
+            ),
         )
         .limit(1)
     )
@@ -171,7 +173,10 @@ def transition(
 ) -> RequirementTransition:
     """Move a requirement to ``target``, or raise (403 not allowed, 409 not now, 400 bad input)."""
     requirement = db.scalar(
-        select(Requirement).where(Requirement.id == requirement_id).with_for_update()
+        select(Requirement)
+        .where(Requirement.id == requirement_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if requirement is None:  # the access layer resolved it a moment ago; defensive
         raise ConflictError("The requirement no longer exists", code="gone")
@@ -233,6 +238,8 @@ def transition(
         created_at=func.clock_timestamp(),
     )
     requirement.state = target
+    if source in IN_BASELINE or target in IN_BASELINE:
+        advance_revision(db, requirement.project_id)
     db.add(record)
     db.add(
         AuditLog(
@@ -270,7 +277,10 @@ def sign_off(
 ) -> Requirement:
     """A compliance reviewer signs off the current text of a protected requirement (FR-21)."""
     requirement = db.scalar(
-        select(Requirement).where(Requirement.id == requirement_id).with_for_update()
+        select(Requirement)
+        .where(Requirement.id == requirement_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if requirement is None:
         raise ConflictError("The requirement no longer exists", code="gone")
