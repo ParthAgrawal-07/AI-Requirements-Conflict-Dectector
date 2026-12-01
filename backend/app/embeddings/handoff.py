@@ -24,9 +24,13 @@ a Dependent verdict that the similarity gate would drop. Pure and deterministic;
 """
 
 import re
-from typing import NamedTuple
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass
+from typing import Generic, NamedTuple, TypeVar
 
 from app.embeddings.lexical import _normalised, _stem, content_terms
+
+K = TypeVar("K")
 
 HANDOFF_VERSION = "handoff-v1"
 SIGNAL_HANDOFF = "handoff"
@@ -76,6 +80,16 @@ _SENDS_EMAIL = re.compile(
     r"\b(?:shall|must|will|to)\s+(?:also\s+)?email\b|\bby email\b|\bsends?\b[^.]{0,40}?\bemails?\b"
 )
 _EMAIL_ADDRESS = frozenset({"email", "address"})
+
+
+@dataclass(frozen=True)
+class Handoff(Generic[K]):
+    """``consumer`` uses something ``producer`` establishes, so it depends on it; ``what`` is the
+    consumer's words that presuppose it ("when an account is locked")."""
+
+    consumer: K
+    producer: K
+    what: str
 
 
 def _fold(stem: str) -> str:
@@ -137,3 +151,28 @@ def presupposed(text: str) -> list[Need]:
     if _SENDS_EMAIL.search(folded):
         needs.append(Need(_EMAIL_ADDRESS, None, "an e-mail address to send to"))
     return [need for need in needs if need.stems]
+
+
+def _matches(need: frozenset[str], head: str | None, thing: frozenset[str]) -> bool:
+    if head is not None and head not in thing:
+        return False
+    shared = need & thing
+    return len(shared) >= min(2, len(need))
+
+
+def handoffs(texts: Mapping[K, str], sources: Collection[K] | None = None) -> list[Handoff[K]]:
+    """Every hand-off among ``texts``; with ``sources``, only those with a source on either side
+    (posted requirements against their baseline). One per (consumer, producer)."""
+    made = {key: produced(text) for key, text in texts.items()}
+    needed = {key: presupposed(text) for key, text in texts.items()}
+    found: dict[tuple[K, K], Handoff[K]] = {}
+    for consumer, needs in needed.items():
+        for need in needs:
+            for producer, things in made.items():
+                if producer == consumer or (consumer, producer) in found:
+                    continue
+                if sources is not None and consumer not in sources and producer not in sources:
+                    continue
+                if any(_matches(need.stems, need.head, thing) for thing in things):
+                    found[(consumer, producer)] = Handoff(consumer, producer, need.phrase.strip())
+    return list(found.values())
