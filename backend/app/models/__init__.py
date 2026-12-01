@@ -40,7 +40,7 @@ from app.models.enums import (
 from app.models.graph import ChangeLogVisit, GraphEvent, GraphState, NodePosition
 from app.models.issue import Comment, Issue, IssueAssignee, IssueRequirement
 from app.models.join_code import JoinCode, JoinRequest
-from app.models.membership import Membership, ProjectMember
+from app.models.membership import MemberPermissionOverride, Membership, ProjectMember
 from app.models.notification import Notification
 from app.models.ownership import OwnershipRequest
 from app.models.project import Project
@@ -98,6 +98,7 @@ __all__ = [
     "JoinCodeStatus",
     "JoinRequest",
     "JoinRequestStatus",
+    "MemberPermissionOverride",
     "Membership",
     "Message",
     "MessageKind",

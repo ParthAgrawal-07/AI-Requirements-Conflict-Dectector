@@ -26,8 +26,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.errors import ConflictError, ForbiddenError, NotFoundError
+from app.core.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.permissions import (
+    PERMISSIONS,
     WORKSPACE_LEVEL_ONLY_PERMISSIONS,
     DefaultRole,
     may_assign,
@@ -38,6 +39,7 @@ from app.models import (
     AuditLog,
     Channel,
     ChannelMember,
+    MemberPermissionOverride,
     Membership,
     Project,
     ProjectMember,
@@ -63,8 +65,11 @@ __all__ = [
     "list_members",
     "list_project_members",
     "needs_reassignment",
+    "override_counts",
     "remove_member",
+    "set_permission_overrides",
     "set_project_role",
+    "show_permission_overrides",
 ]
 
 
@@ -473,3 +478,117 @@ def set_project_role(
     db.commit()
     db.refresh(member)
     return member
+
+
+# ── per-person permissions (an Owner fine-tunes one member beyond their role) ───────────────
+@dataclass(frozen=True)
+class PermissionOverrides:
+    role_permissions: frozenset[str]
+    grants: frozenset[str]
+    revokes: frozenset[str]
+
+    @property
+    def effective(self) -> frozenset[str]:
+        return (self.role_permissions | self.grants) - self.revokes
+
+
+def override_counts(db: Session, workspace_id: uuid.UUID) -> dict[uuid.UUID, int]:
+    """How many overrides each active member of the workspace carries, by membership id."""
+    rows = db.execute(
+        select(MemberPermissionOverride.membership_id, MemberPermissionOverride.permission)
+        .join(Membership, Membership.id == MemberPermissionOverride.membership_id)
+        .where(Membership.workspace_id == workspace_id, Membership.ended_at.is_(None))
+    )
+    counts: dict[uuid.UUID, int] = {}
+    for membership_id, _permission in rows:
+        counts[membership_id] = counts.get(membership_id, 0) + 1
+    return counts
+
+
+def show_permission_overrides(
+    db: Session, *, ctx: AccessContext, user_id: uuid.UUID
+) -> PermissionOverrides:
+    membership = _target(db, ctx.workspace_id, user_id)
+    rows = db.scalars(
+        select(MemberPermissionOverride).where(
+            MemberPermissionOverride.membership_id == membership.id
+        )
+    ).all()
+    return PermissionOverrides(
+        role_permissions=frozenset(membership.role.permission_names),
+        grants=frozenset(r.permission for r in rows if r.granted),
+        revokes=frozenset(r.permission for r in rows if not r.granted),
+    )
+
+
+def set_permission_overrides(
+    db: Session,
+    *,
+    ctx: AccessContext,
+    user_id: uuid.UUID,
+    grants: set[str],
+    revokes: set[str],
+) -> PermissionOverrides:
+    """Replace a member's overrides: ``grants`` are permissions their role lacks, ``revokes``
+    are ones it has. Entries that change nothing are dropped. Rules, so this can never become a
+    back door to more power than the caller has:
+
+    * not on yourself; not on someone whose role you may not manage (``may_assign``);
+    * only catalogue permissions, never ``workspace.manage`` (Owner is a role, not a toggle);
+    * you can only grant what you hold yourself.
+    """
+    if user_id == ctx.user.id:
+        raise ConflictError("You cannot change your own permissions", code="own_permissions")
+    membership = _target(db, ctx.workspace_id, user_id)
+    _ensure_may_assign(ctx, membership.role)
+    unknown = (grants | revokes) - set(PERMISSIONS)
+    if unknown:
+        raise BadRequestError(f"Unknown permission: {sorted(unknown)[0]}")
+    if "workspace.manage" in grants | revokes:
+        raise ForbiddenError("Owner rights come with the Owner role, not a single permission")
+    if grants & revokes:
+        raise BadRequestError("A permission cannot be both given and taken away")
+    held = frozenset(membership.role.permission_names)
+    grants = {p for p in grants if p not in held}
+    revokes = {p for p in revokes if p in held}
+    missing = grants - ctx.permissions
+    if missing:
+        raise ForbiddenError(f"You cannot give out {sorted(missing)[0]!r}: you do not hold it")
+
+    db.execute(
+        delete(MemberPermissionOverride).where(
+            MemberPermissionOverride.membership_id == membership.id
+        )
+    )
+    for permission in sorted(grants):
+        db.add(
+            MemberPermissionOverride(
+                membership_id=membership.id,
+                permission=permission,
+                granted=True,
+                set_by=ctx.user.id,
+            )
+        )
+    for permission in sorted(revokes):
+        db.add(
+            MemberPermissionOverride(
+                membership_id=membership.id,
+                permission=permission,
+                granted=False,
+                set_by=ctx.user.id,
+            )
+        )
+    db.add(
+        AuditLog(
+            workspace_id=ctx.workspace_id,
+            actor_id=ctx.user.id,
+            action=AuditAction.MEMBER_PERMISSIONS_CHANGED,
+            details={
+                "user_id": str(user_id),
+                "granted": sorted(grants),
+                "revoked": sorted(revokes),
+            },
+        )
+    )
+    db.commit()
+    return PermissionOverrides(held, frozenset(grants), frozenset(revokes))

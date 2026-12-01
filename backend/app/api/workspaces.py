@@ -16,6 +16,8 @@ from app.models import Membership
 from app.schemas.auth import RoleRef
 from app.schemas.common import ErrorResponse
 from app.schemas.workspaces import (
+    MemberPermissionsRead,
+    MemberPermissionsUpdate,
     MemberRead,
     MemberRoleUpdate,
     MemberUser,
@@ -109,7 +111,7 @@ def update_workspace(
 
 
 # ── Members (US-26, FR-45, FR-49) ───────────────────────────────────────────────────────────
-def _member_read(membership: Membership) -> MemberRead:
+def _member_read(membership: Membership, overrides: int = 0) -> MemberRead:
     return MemberRead(
         user=MemberUser(
             id=membership.user.id,
@@ -121,6 +123,16 @@ def _member_read(membership: Membership) -> MemberRead:
         ),
         stakeholder_group=membership.stakeholder_group,
         joined_at=membership.joined_at,
+        permission_overrides=overrides,
+    )
+
+
+def _permissions_read(result: membership_service.PermissionOverrides) -> MemberPermissionsRead:
+    return MemberPermissionsRead(
+        role_permissions=sorted(result.role_permissions),
+        grants=sorted(result.grants),
+        revokes=sorted(result.revokes),
+        effective=sorted(result.effective),
     )
 
 
@@ -135,7 +147,52 @@ def list_members(
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
 ) -> list[MemberRead]:
-    return [_member_read(m) for m in membership_service.list_members(db, workspace_id)]
+    counts = membership_service.override_counts(db, workspace_id)
+    return [
+        _member_read(m, counts.get(m.id, 0))
+        for m in membership_service.list_members(db, workspace_id)
+    ]
+
+
+@router.get(
+    "/{workspace_id}/members/{user_id}/permissions",
+    response_model=MemberPermissionsRead,
+    summary="A member's role permissions and the grants and revokes on top of them",
+    responses={404: {"model": ErrorResponse}},
+)
+def get_member_permissions(
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    ctx: Annotated[AccessContext, requires("members.manage")],
+    db: DbSession,
+) -> MemberPermissionsRead:
+    return _permissions_read(
+        membership_service.show_permission_overrides(db, ctx=ctx, user_id=user_id)
+    )
+
+
+@router.put(
+    "/{workspace_id}/members/{user_id}/permissions",
+    response_model=MemberPermissionsRead,
+    summary="Give or take away specific permissions for one member (applies on their next request)",
+    responses={
+        403: {"model": ErrorResponse, "description": "Not yours to give out, or not this member"},
+        404: {"model": ErrorResponse},
+        409: {"model": ErrorResponse, "description": "Yourself"},
+    },
+)
+def set_member_permissions(
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    body: MemberPermissionsUpdate,
+    ctx: Annotated[AccessContext, requires("members.manage")],
+    db: DbSession,
+) -> MemberPermissionsRead:
+    return _permissions_read(
+        membership_service.set_permission_overrides(
+            db, ctx=ctx, user_id=user_id, grants=set(body.grants), revokes=set(body.revokes)
+        )
+    )
 
 
 @router.patch(

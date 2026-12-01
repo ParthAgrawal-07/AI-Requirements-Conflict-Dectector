@@ -32,6 +32,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.errors import NotFoundError
 from app.models import (
     Document,
+    MemberPermissionOverride,
     Membership,
     Project,
     ProjectMember,
@@ -219,12 +220,26 @@ def build_access_context(db: Session, user: User, scope: Scope) -> AccessContext
             role = override
 
     grants = role.permissions
+    permissions = {grant.permission for grant in grants}
+    protected_only = {grant.permission for grant in grants if grant.protected_only}
+    # Per-person grants and revokes on top of the role (an Owner's fine-tuning of one member).
+    for override in db.scalars(
+        select(MemberPermissionOverride).where(
+            MemberPermissionOverride.membership_id == membership.id
+        )
+    ):
+        if override.granted:
+            permissions.add(override.permission)
+            protected_only.discard(override.permission)
+        else:
+            permissions.discard(override.permission)
+            protected_only.discard(override.permission)
     return AccessContext(
         user=user,
         workspace_id=scope.workspace_id,
         project_id=scope.project_id,
         membership=membership,
         role=role,
-        permissions=frozenset(grant.permission for grant in grants),
-        protected_only=frozenset(grant.permission for grant in grants if grant.protected_only),
+        permissions=frozenset(permissions),
+        protected_only=frozenset(protected_only),
     )

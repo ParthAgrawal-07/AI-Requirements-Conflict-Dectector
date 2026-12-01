@@ -310,6 +310,95 @@ class TestLeave:
         assert response.json()["error"]["code"] == "last_owner"
 
 
+class TestPermissionOverrides:
+    """An Owner gives or takes specific permissions for one member, beyond their role."""
+
+    def _put(
+        self,
+        client: TestClient,
+        workspace: Workspace,
+        target: User,
+        actor: User,
+        body: dict[str, list[str]],
+    ):  # noqa: ANN202
+        return client.put(
+            members_url(workspace, target) + "/permissions", json=body, headers=headers_for(actor)
+        )
+
+    def _permissions(self, client: TestClient, workspace: Workspace, user: User) -> set[str]:
+        response = client.get(
+            "/api/v1/me/permissions",
+            params={"workspace": str(workspace.id)},
+            headers=headers_for(user),
+        )
+        return set(response.json()["permissions"])
+
+    def test_a_grant_and_a_revoke_apply_on_the_next_request_and_are_audited(
+        self,
+        client: TestClient,
+        db_session: Session,
+        workspace: Workspace,
+        owner: User,
+        make_user: Callable[..., User],
+    ) -> None:
+        viewer = make_user(role=DefaultRole.VIEWER)
+        assert "rcr.open" not in self._permissions(client, workspace, viewer)
+
+        response = self._put(
+            client, workspace, viewer, owner, {"grants": ["rcr.open"], "revokes": ["view"]}
+        )
+
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["grants"] == ["rcr.open"] and body["revokes"] == ["view"]
+        assert "rcr.open" in body["effective"] and "view" not in body["effective"]
+        assert "rcr.open" in self._permissions(client, workspace, viewer)
+        (row,) = db_session.scalars(
+            select(AuditLog).where(AuditLog.action == AuditAction.MEMBER_PERMISSIONS_CHANGED)
+        )
+        assert (row.details or {})["granted"] == ["rcr.open"]
+        listed = client.get(members_url(workspace), headers=headers_for(owner)).json()
+        assert {r["user"]["id"]: r["permission_overrides"] for r in listed}[str(viewer.id)] == 2
+
+        # Saving an empty set puts the member back on their role.
+        self._put(client, workspace, viewer, owner, {})
+        assert "rcr.open" not in self._permissions(client, workspace, viewer)
+
+    def test_you_cannot_change_your_own_permissions(
+        self, client: TestClient, workspace: Workspace, owner: User
+    ) -> None:
+        assert self._put(client, workspace, owner, owner, {"revokes": ["view"]}).status_code == 409
+
+    def test_owner_rights_are_not_a_single_toggle(
+        self, client: TestClient, workspace: Workspace, owner: User, make_user: Callable[..., User]
+    ) -> None:
+        viewer = make_user(role=DefaultRole.VIEWER)
+        response = self._put(client, workspace, viewer, owner, {"grants": ["workspace.manage"]})
+        assert response.status_code == 403
+
+    def test_a_project_manager_cannot_give_out_what_they_lack_or_touch_an_admin(
+        self, client: TestClient, workspace: Workspace, owner: User, make_user: Callable[..., User]
+    ) -> None:
+        manager = make_user(role=DefaultRole.PROJECT_MANAGER)
+        viewer = make_user(role=DefaultRole.VIEWER)
+        admin = make_user(role=DefaultRole.ADMIN)
+        assert (
+            self._put(client, workspace, viewer, manager, {"grants": ["audit.export"]}).status_code
+            == 403
+        )
+        assert (
+            self._put(client, workspace, admin, manager, {"revokes": ["view"]}).status_code == 403
+        )
+
+    def test_without_members_manage_it_is_403_and_an_unknown_permission_is_400(
+        self, client: TestClient, workspace: Workspace, owner: User, make_user: Callable[..., User]
+    ) -> None:
+        viewer = make_user(role=DefaultRole.VIEWER)
+        developer = make_user(role=DefaultRole.DEVELOPER)
+        assert self._put(client, workspace, developer, viewer, {}).status_code == 403
+        assert self._put(client, workspace, viewer, owner, {"grants": ["fly"]}).status_code == 400
+
+
 def test_requirements_of_former_members_need_reassignment(
     client: TestClient,
     workspace: Workspace,

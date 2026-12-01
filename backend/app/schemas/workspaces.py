@@ -62,6 +62,22 @@ class MemberRead(BaseModel):
     role: RoleRef
     stakeholder_group: str | None
     joined_at: datetime
+    # How many permissions were given or taken away for this person beyond their role.
+    permission_overrides: int = 0
+
+
+class MemberPermissionsUpdate(BaseModel):
+    """The full set of per-person changes: replaces whatever was there."""
+
+    grants: list[str] = Field(default_factory=list, max_length=64)
+    revokes: list[str] = Field(default_factory=list, max_length=64)
+
+
+class MemberPermissionsRead(BaseModel):
+    role_permissions: list[str]
+    grants: list[str]
+    revokes: list[str]
+    effective: list[str]
 
 
 class MemberRoleUpdate(BaseModel):
