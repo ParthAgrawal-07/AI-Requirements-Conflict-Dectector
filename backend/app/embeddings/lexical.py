@@ -19,7 +19,13 @@ Neither signal is evidence of an issue; they only widen what the classifier is a
 deterministic: the worker and ``eval/`` call the same functions on the same texts.
 """
 
+import math
 import re
+from collections import defaultdict
+from collections.abc import Hashable, Iterable, Mapping
+from typing import TypeVar
+
+K = TypeVar("K", bound=Hashable)
 
 LEXICAL_VERSION = "lexical-v1"
 SIGNAL_TERMS = "terms"
@@ -158,6 +164,30 @@ _STEM_SYNONYMS = {
 _SUFFIXES = ("ations", "ation", "ing", "ed", "es", "s", "ly")
 _KEEP_FINAL_S = ("ss", "us", "is")  # "process", "status", "analysis" are not plurals
 
+_CONCEPTS: dict[str, re.Pattern[str]] = {
+    "protected": re.compile(r"\bencrypt\w*|\bhash\w*|\bbcrypt\b|\baes(?:-\d+)?\b"),
+    "plaintext": re.compile(r"\bplaintext\b|\bunencrypted\b"),
+    "anonymous": re.compile(r"\banonymi[sz]\w*|\bpseudonymi[sz]\w*|\bde-?identified\b"),
+    "personal": re.compile(
+        r"\bfull names?\b|\bnames?\b|\bemail address\w*|\bphone numbers?\b|\bpersonal data\b"
+    ),
+    "retain": re.compile(r"\bretain\w*|\bretention\b|\bkept\b|\bkeep\w*|\barchiv\w*|\bpreserv\w*"),
+    "delete": re.compile(r"\bdelet\w*|\bpurg\w*|\berase\w*|\bremoved? permanently\b|\bdestroy\w*"),
+    "expire": re.compile(
+        r"\bexpir\w*|\btime(?:s|d)? out\b|\bend (?:the |a |an |their )?(?:\w+'s )?sessions?\b"
+    ),
+    "persist": re.compile(
+        r"\b(?:stay|remain)s? (?:active|login)\b|\buntil (?:\S+ ){0,3}logout\b"
+        r"|\bnever expires?\b|\bindefinitely\b"
+    ),
+}
+OPPOSED_CONCEPTS: tuple[tuple[str, str], ...] = (
+    ("protected", "plaintext"),
+    ("anonymous", "personal"),
+    ("retain", "delete"),
+    ("expire", "persist"),
+)
+
 
 def _normalised(text: str) -> str:
     folded = _PRINTED_ID.sub("", text).lower()
@@ -191,3 +221,68 @@ def content_terms(text: str) -> frozenset[str]:
         if stem not in _STOP and len(stem) >= 3:
             terms.add(stem)
     return frozenset(terms)
+
+
+def concepts(text: str) -> frozenset[str]:
+    """The opposable concepts the requirement states (see :data:`OPPOSED_CONCEPTS`)."""
+    folded = _normalised(text)
+    return frozenset(name for name, pattern in _CONCEPTS.items() if pattern.search(folded))
+
+
+def _opposed(a: frozenset[str], b: frozenset[str]) -> bool:
+    return any((x in a and y in b) or (y in a and x in b) for x, y in OPPOSED_CONCEPTS)
+
+
+def lexical_neighbours(
+    texts: Mapping[K, str],
+    sources: Iterable[K],
+    *,
+    top: int,
+    min_shared: int,
+    opposed: bool = True,
+) -> list[tuple[K, K, str]]:
+    """``(source, other, signal)`` for every source in ``sources`` (keys of ``texts``).
+
+    ``texts`` is every requirement that can be paired, sources included. Each source gets its
+    ``top`` neighbours by shared rare terms (signal :data:`SIGNAL_TERMS`), then every requirement
+    that states an opposed concept and shares a term (:data:`SIGNAL_OPPOSED`). A pair can appear
+    twice, once from each side, when both are sources; callers keep it once. Ties go to the
+    requirement that comes first in ``texts``."""
+    order = {key: position for position, key in enumerate(texts)}
+    terms = {key: content_terms(text) for key, text in texts.items()}
+    postings: dict[str, list[K]] = defaultdict(list)
+    for key, words in terms.items():
+        for word in words:
+            postings[word].append(key)
+    idf = {word: math.log(1 + len(texts) / len(keys)) for word, keys in postings.items()}
+    stated = {key: concepts(text) for key, text in texts.items()} if opposed else {}
+
+    found: list[tuple[K, K, str]] = []
+    for source in sources:
+        shared = _shared_terms(source, terms, postings)
+        if top > 0:
+            weight = {other: sum(idf[w] for w in words) for other, words in shared.items()}
+            ranked = sorted(
+                (other for other, words in shared.items() if len(words) >= min_shared),
+                key=lambda other: (-weight[other], order[other]),
+            )
+            found.extend((source, other, SIGNAL_TERMS) for other in ranked[:top])
+        if stated.get(source):
+            found.extend(
+                (source, other, SIGNAL_OPPOSED)
+                for other in sorted(shared, key=order.__getitem__)
+                if _opposed(stated[source], stated[other])
+            )
+    return found
+
+
+def _shared_terms(
+    source: K, terms: Mapping[K, frozenset[str]], postings: Mapping[str, list[K]]
+) -> dict[K, list[str]]:
+    """Every other requirement that shares a content term with ``source``, with those terms."""
+    shared: dict[K, list[str]] = defaultdict(list)
+    for word in terms.get(source, frozenset()):
+        for other in postings[word]:
+            if other != source:
+                shared[other].append(word)
+    return shared
