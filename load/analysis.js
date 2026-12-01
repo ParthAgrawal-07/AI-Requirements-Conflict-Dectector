@@ -12,6 +12,10 @@
 // NFR-25 excludes time spent waiting for the AI budget; a run parked for budget is counted in
 // analysis_waiting_budget, not in the lag. Without a model key the run has no AI work: the lag is
 // embedding, candidates and rule checks only (the report says which kind of stack it ran on).
+//
+// Accounting: posters stop posting DRAIN_MS before the socket closes; a post still unanswered at
+// the close is lost, not dropped (review B21). result_card_submitted = the lag's count +
+// analysis_waiting_budget + result_card_lost.
 
 import { check } from "k6";
 import { Counter, Trend } from "k6/metrics";
@@ -28,11 +32,13 @@ import {
 
 const POST_EVERY_MS = 10_000;
 const WAIT_MS = 120_000;
+const DRAIN_MS = Number(__ENV.DRAIN_MS || 60_000); // the p90 target below
 const SUBJECTS = ["billing", "search", "checkout", "ledger", "payroll", "booking", "export"];
 
 const lag = new Trend("result_card_lag", true);
 const parked = new Counter("analysis_waiting_budget");
 const lost = new Counter("result_card_lost");
+const submitted = new Counter("result_card_submitted");
 
 export const options = {
   vus: Number(__ENV.VUS || 20),
@@ -56,8 +62,10 @@ export default function (data) {
   const poster = __VU <= data.tokens.length;
   const pending = new Map(); // run id → sentAt
   let round = 0;
+  const window = durationMs(options.duration) - 1_000;
+  const stopPostingAt = Date.now() + window - DRAIN_MS;
 
-  const response = listen(token, { project_id: data.projectId }, durationMs(options.duration) - 1_000, {
+  const response = listen(token, { project_id: data.projectId }, window, {
     onReady(socket) {
       if (!poster) return;
       socket.setInterval(() => {
@@ -67,12 +75,18 @@ export default function (data) {
             pending.delete(runId);
           }
         }
+        if (Date.now() >= stopPostingAt) return; // draining: only wait for the cards now
         round += 1;
         const subject = SUBJECTS[(__VU + round) % SUBJECTS.length];
         const sentAt = Date.now();
         const posted = post(token, data.projectId, `The ${subject} service shall respond within ${10 + round} seconds.`);
         pending.set(posted.analysis_run_id, sentAt);
+        submitted.add(1);
       }, POST_EVERY_MS);
+    },
+    onClose() {
+      lost.add(pending.size); // unanswered when the run ended
+      pending.clear();
     },
     onEvent(event) {
       if (event.type !== "analysis.completed" || !pending.has(event.data.run_id)) return;

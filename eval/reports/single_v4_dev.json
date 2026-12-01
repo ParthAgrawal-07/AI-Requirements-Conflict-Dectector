@@ -1,0 +1,62 @@
+{
+  "prompt_version": "v4",
+  "split": "dev",
+  "items": 55,
+  "llm_calls": 55,
+  "failed_items": 0,
+  "scores": {
+    "Ambiguous": {
+      "tp": 10,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "Incomplete": {
+      "tp": 7,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.875,
+      "recall": 0.778,
+      "f1": 0.824
+    },
+    "macro_f1": 0.912,
+    "confusion": {
+      "None->None": 35,
+      "Incomplete->Incomplete": 7,
+      "Incomplete->None": 2,
+      "None->Incomplete": 1,
+      "Ambiguous->Ambiguous": 10
+    },
+    "mean_confidence": {
+      "correct_flags": 0.959,
+      "wrong_flags": 0.96
+    }
+  },
+  "errors": [
+    {
+      "id": "REQ-057",
+      "truth": "Incomplete",
+      "predicted": "None",
+      "confidence": 0.96,
+      "terms": []
+    },
+    {
+      "id": "REQ-043",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.96,
+      "terms": [
+        "the specific machine\u2011readable format(s) for data export"
+      ]
+    },
+    {
+      "id": "REQ-030",
+      "truth": "Incomplete",
+      "predicted": "None",
+      "confidence": 0.96,
+      "terms": []
+    }
+  ]
+}
