@@ -6,7 +6,7 @@
 |---|---|
 | **Base path** | `/api/v1` |
 | **Auth** | Bearer JWT (FR-37) on every endpoint except `/auth/login`, `/auth/signup`, `/auth/refresh` and `/auth/logout`. Every route also declares the **permission** it needs (`roles-and-access.md`) |
-| **Status** | 154 HTTP operations and the `/ws` WebSocket are implemented on `main` (`eea5be7`); the full list is generated in [Appendix A](#appendix-a--every-implemented-operation). Section 0 details the Sprint 0–1 endpoints; sections 1+ are the original design and may differ from the code, which wins. The live schema is at `/docs` on a running backend |
+| **Status** | 183 HTTP operations and the `/ws` WebSocket are implemented on `main` (`57d7906`); the full list is generated in [Appendix A](#appendix-a--every-implemented-operation). Section 0 details the Sprint 0–1 endpoints; sections 1+ are the original design and may differ from the code, which wins. The live schema is at `/docs` on a running backend |
 
 ---
 
@@ -353,14 +353,15 @@ US-20 calls for a documented, versioned, public REST API for third-party consume
 
 ## Appendix A — Every Implemented Operation
 
-Generated on 28 Nov 2026 from the FastAPI OpenAPI schema of `main` at `eea5be7` (`app.openapi()`), so it lists
+Generated on 30 Nov 2026 from the FastAPI OpenAPI schema of `main` at `57d7906` (`app.openapi()`), so it lists
 exactly what the code serves. Grouped by tag. Permissions per route are in each route module's docstring and
 in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket gateway is `/ws`
-(`app/realtime/gateway.py`, authenticates in its first frame); it is not in the OpenAPI schema. Updated-SRS,
-export, compliance, severity, timeline and AI-feedback routes are in open Sprint 6 PRs and are not listed.
+(`app/realtime/gateway.py`, authenticates in its first frame); it is not in the OpenAPI schema.
 
 | Tag | Method | Path | Summary |
 |---|---|---|---|
+| ai-feedback | `GET` | `/api/v1/projects/{project_id}/ai-feedback` | AI feedback: dismissals by category and pattern, and suggestion outcomes |
+| ai-feedback | `PUT` | `/api/v1/projects/{project_id}/ai-feedback/threshold` | How many dismissals of one pattern surface it for tuning |
 | analysis | `GET` | `/api/v1/analysis-runs/{analysis_run_id}` | One analysis run with its findings (the result card's data) |
 | analytics | `GET` | `/api/v1/projects/{project_id}/analytics` | The project's quality dashboard counts |
 | analytics | `GET` | `/api/v1/workspaces/{workspace_id}/analytics` | Every project's headline numbers |
@@ -387,6 +388,13 @@ export, compliance, severity, timeline and AI-feedback routes are in open Sprint
 | change requests | `GET` | `/api/v1/projects/{project_id}/change-requests` | The project's change requests, newest first |
 | change requests | `POST` | `/api/v1/requirements/{requirement_id}/change-requests` | Propose a change to a requirement (RCR-n) |
 | change requests | `GET` | `/api/v1/requirements/{requirement_id}/impact` | What a change to this requirement would touch (no LLM) |
+| changes | `GET` | `/api/v1/change-requests/{change_request_id}/graph-preview` | What merging this change request would do to the map (the Preview layer) |
+| changes | `GET` | `/api/v1/projects/{project_id}/changes` | The written change log beside the map, newest first |
+| changes | `PUT` | `/api/v1/projects/{project_id}/changes/seen` | Mark the change log read up to now (for 'since my last visit') |
+| changes | `GET` | `/api/v1/projects/{project_id}/changes/summary` | What changed since a date, a baseline or my last visit |
+| changes | `POST` | `/api/v1/projects/{project_id}/changes/summary` | Summarise changes since… with an optional AI paragraph (labelled AI) |
+| changes | `GET` | `/api/v1/projects/{project_id}/graph/revisions` | The time slider: baseline revisions and labelled baselines, oldest first |
+| changes | `GET` | `/api/v1/projects/{project_id}/graph/revisions/{graph_snapshot_id}` | The map as it was at one point of the time slider (read-only) |
 | channels | `GET` | `/api/v1/channels/{channel_id}` | Get a channel |
 | channels | `PATCH` | `/api/v1/channels/{channel_id}` | Rename a channel or change its topic |
 | channels | `POST` | `/api/v1/channels/{channel_id}/archive` | Archive a channel: read-only and hidden by default |
@@ -399,6 +407,10 @@ export, compliance, severity, timeline and AI-feedback routes are in open Sprint
 | clarifications | `POST` | `/api/v1/clarifications/{clarification_id}/answer` | Mark a clarification question answered with the resolution (FR-23) |
 | clarifications | `GET` | `/api/v1/findings/{finding_id}/clarification` | The finding's clarification question and its answer |
 | clarifications | `POST` | `/api/v1/findings/{finding_id}/clarification` | Generate the finding's clarification question now (queued) |
+| compliance | `GET` | `/api/v1/projects/{project_id}/compliance/audit` | The audit trail of protected requirements (JSON, or CSV with format=csv) |
+| compliance | `GET` | `/api/v1/projects/{project_id}/compliance/queue` | What waits for a compliance reviewer, and every protected requirement |
+| compliance | `POST` | `/api/v1/projects/{project_id}/protection` | Protect many requirements at once, e.g. right after an import |
+| compliance | `PUT` | `/api/v1/requirements/{requirement_id}/protection` | Mark a requirement protected (compliance-critical), or remove it with a reason |
 | composer | `POST` | `/api/v1/channels/{channel_id}/requirement-posts` | Post a requirement in a channel: a card plus a Proposed requirement |
 | composer | `GET` | `/api/v1/composer/templates` | The EARS sentence templates, their slots and examples |
 | composer | `GET` | `/api/v1/lint/catalogue` | The lint catalogue the composer runs in the browser |
@@ -443,9 +455,14 @@ export, compliance, severity, timeline and AI-feedback routes are in open Sprint
 | documents | `GET` | `/api/v1/documents/{document_id}` | Get a document's processing status and progress |
 | documents | `GET` | `/api/v1/projects/{project_id}/documents` | List the project's documents |
 | documents | `POST` | `/api/v1/projects/{project_id}/documents` | Upload an SRS document into a project and queue it for extraction |
+| exports | `GET` | `/api/v1/baselines/{baseline_id}/export` | Template SRS of a labelled baseline (DOCX, PDF or Markdown) |
+| exports | `GET` | `/api/v1/baselines/{baseline_id}/open-items` | Open-items report beside a labelled baseline (Markdown, PDF or JSON) |
+| exports | `GET` | `/api/v1/projects/{project_id}/export` | Template SRS of the current baseline (DOCX, PDF or Markdown) |
+| exports | `GET` | `/api/v1/projects/{project_id}/open-items` | Open-items report beside the current baseline (Markdown, PDF or JSON) |
 | findings | `GET` | `/api/v1/findings/{finding_id}` | One finding |
 | findings | `POST` | `/api/v1/findings/{finding_id}/review` | Confirm, dismiss, merge, reclassify, reopen or escalate a finding (US-10) |
 | findings | `GET` | `/api/v1/findings/{finding_id}/reviews` | Every human decision on a finding, oldest first |
+| findings | `PATCH` | `/api/v1/findings/{finding_id}/severity` | Override a finding's severity with a reason (the proposal is kept) |
 | findings | `POST` | `/api/v1/projects/{project_id}/concerns` | Raise a concern: a finding by a person, with an issue to discuss it |
 | findings | `GET` | `/api/v1/projects/{project_id}/findings` | The project's findings with confidence, explanation and the requirements involved |
 | health | `GET` | `/health` | Liveness |
@@ -463,7 +480,6 @@ export, compliance, severity, timeline and AI-feedback routes are in open Sprint
 | join codes | `GET` | `/api/v1/workspaces/{workspace_id}/join-requests` | Join requests waiting for a decision (or all, with ?status=) |
 | join codes | `GET` | `/api/v1/workspaces/{workspace_id}/join-requests/{join_request_id}/decision` | A join request and its decision so far |
 | join codes | `POST` | `/api/v1/workspaces/{workspace_id}/join-requests/{join_request_id}/decision` | Approve (choosing the role) or deny a join request |
-| map | `PUT` | `/api/v1/projects/{project_id}/changes/seen` | Mark the project's change log as seen |
 | map | `GET` | `/api/v1/projects/{project_id}/graph` | The requirements map: requirements as nodes, findings as edges |
 | map | `PUT` | `/api/v1/projects/{project_id}/graph/positions` | Save node positions (the shared layout) |
 | me | `GET` | `/api/v1/me/permissions` | The caller's effective permissions in a project or workspace |
@@ -501,11 +517,23 @@ export, compliance, severity, timeline and AI-feedback routes are in open Sprint
 | roles | `POST` | `/api/v1/workspaces/{workspace_id}/roles` | Create a custom role from catalogue permissions |
 | settings | `POST` | `/api/v1/projects/{project_id}/reanalyse` | Analyse the project again with its current thresholds (no re-upload) |
 | settings | `GET` | `/api/v1/projects/{project_id}/thresholds/preview` | What candidate thresholds would select, before saving them |
+| srs | `GET` | `/api/v1/projects/{project_id}/srs` | The project's SRS drafts and published versions, newest first |
+| srs | `POST` | `/api/v1/projects/{project_id}/srs` | Start an updated SRS draft (sections are written in the background) |
+| srs | `GET` | `/api/v1/projects/{project_id}/srs/readiness` | The readiness checklist before generating an updated SRS |
+| srs | `GET` | `/api/v1/srs/{srs_id}` | One updated SRS with its sections |
+| srs | `GET` | `/api/v1/srs/{srs_id}/compare/{other_srs_id}` | Compare two SRS versions section by section and requirement by requirement |
+| srs | `POST` | `/api/v1/srs/{srs_id}/discard` | Discard a draft |
+| srs | `GET` | `/api/v1/srs/{srs_id}/export` | Download the SRS as Markdown, DOCX or PDF |
+| srs | `POST` | `/api/v1/srs/{srs_id}/fidelity` | Check that every baseline requirement appears once, verbatim, and nothing else |
+| srs | `GET` | `/api/v1/srs/{srs_id}/open-items` | The open-items report beside this SRS (Markdown, PDF or JSON) |
+| srs | `POST` | `/api/v1/srs/{srs_id}/publish` | Publish the draft as the next immutable SRS version |
+| srs | `PATCH` | `/api/v1/srs/{srs_id}/sections/{key}` | Accept, edit or regenerate one section (requirement sections are locked) |
 | suggestions | `GET` | `/api/v1/findings/{finding_id}/suggestions` | The AI's suggested resolutions for a finding |
 | suggestions | `POST` | `/api/v1/findings/{finding_id}/suggestions/regenerate` | Ask for new options that respect an instruction |
 | suggestions | `GET` | `/api/v1/projects/{project_id}/suggestions/stats` | How people responded to the AI's suggestions (NFR-36) |
 | suggestions | `POST` | `/api/v1/suggestions/{suggestion_id}/feedback` | Record a response to a suggestion (append-only) |
 | suggestions | `POST` | `/api/v1/suggestions/{suggestion_id}/rating` | Rate an option's correctness (analysts, the CP2 study) |
+| timeline | `GET` | `/api/v1/requirements/{requirement_id}/timeline` | Everything that happened to a requirement |
 | workspaces | `GET` | `/api/v1/workspaces` | The workspaces the caller belongs to, with their role in each |
 | workspaces | `POST` | `/api/v1/workspaces` | Create a workspace (you become its Owner) |
 | workspaces | `GET` | `/api/v1/workspaces/{workspace_id}` | Get a workspace |

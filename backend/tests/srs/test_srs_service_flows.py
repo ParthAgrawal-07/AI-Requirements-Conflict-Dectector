@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.classification.srs_sections import SectionUnavailable
@@ -278,3 +279,60 @@ def test_a_section_that_fails_is_logged_and_the_draft_still_finishes(
     db_session.refresh(section)
     assert section.status == "generating"
     assert "section 1.1_purpose failed" in caplog.text
+
+
+# ── a discard that lands while sections are written (FR-106, #132) ──────────────────────────
+def test_write_one_does_nothing_once_the_draft_is_no_longer_open(
+    db_session: Session, project: Project, make_doc: Callable[..., SrsDocument]
+) -> None:
+    document = make_doc(status="discarded")
+    section = _section(db_session, document, "1.1_purpose", status="generating", body="")
+
+    written = generator.write_one(
+        db_session,
+        project,
+        document,
+        section,
+        None,
+        None,
+        pack="",  # type: ignore[arg-type]
+    )
+
+    assert written is False
+    db_session.refresh(section)
+    assert (section.status, section.body) == ("generating", "")
+
+
+def test_regenerate_returns_nothing_when_the_draft_closes_before_the_write(
+    db_session: Session, make_doc: Callable[..., SrsDocument], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    draft = make_doc()
+    _section(db_session, draft, "1.1_purpose", status="generating", body="")
+    monkeypatch.setattr(generator, "write_one", lambda *_a, **_k: False)
+
+    assert service.regenerate(db_session, draft.id, "1.1_purpose", None) is None
+
+
+def test_generate_stops_without_finishing_when_discarded_during_the_last_section(
+    db_session: Session,
+    make_doc: Callable[..., SrsDocument],
+    monkeypatch: pytest.MonkeyPatch,
+    quiet_bus: bus.InProcessEventBus,
+) -> None:
+    document = make_doc(status="generating")
+    _section(db_session, document, "1.1_purpose", status="generating", body="")
+
+    def discarded_elsewhere(db: Session, _p: Any, doc: SrsDocument, *_a: Any, **_k: Any) -> bool:
+        # Another request discards the draft; this worker's copy still says "generating"
+        # until it re-reads the row under lock at the end.
+        db.execute(
+            text("UPDATE srs_documents SET status = 'discarded' WHERE id = :id"), {"id": doc.id}
+        )
+        return True
+
+    monkeypatch.setattr(generator, "write_one", discarded_elsewhere)
+
+    assert generator.generate(db_session, document.id, None) is None
+    db_session.refresh(document)
+    assert document.status == "discarded"
+    assert quiet_bus.published == []

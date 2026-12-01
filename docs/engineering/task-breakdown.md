@@ -6,7 +6,7 @@
 |---|---|
 | **Source** | [`IT314_RCD_Sprint_Plan_v5.md`](../planning/v5/IT314_RCD_Sprint_Plan_v5.md) §3–§4; story detail in [`IT314_RCD_Product_Backlog_v5.md`](../planning/v5/IT314_RCD_Product_Backlog_v5.md) |
 | **Replaces** | The earlier 60-task list (T01–T60) for the old 6-sprint, 94-point plan |
-| **Status legend** | ✅ on `main` (merged PRs) · 🟡 part merged · ⏳ built, PR open · ⬜ not started. Checked against `main` at `eea5be7` on 28 Nov 2026 |
+| **Status legend** | ✅ on `main` (merged PRs). Checked against `main` at `57d7906` on 30 Nov 2026 |
 
 ---
 
@@ -109,16 +109,16 @@ Owners are listed primary first. Enablers are 0-point tasks inside the sprint. D
 
 | Story | Pts | Owners | Status |
 |---|---|---|---|
-| US-18 Protect compliance-critical requirements (conditional) | 5 | Abhijeet (backend), Dhavni didi (compliance UI) | ⏳ open PR #116, #118 |
-| US-61 Generate the updated SRS with the LLM and review it | 5 | Bansil (generator, readiness, fidelity check, publishing), Pranshu (SRS API), Keval (section prompts, section review, SRS screen) | ⏳ open PR #108, #107 |
-| US-41 Export the updated SRS (DOCX, PDF, Markdown) | 5 | Bansil (DOCX, PDF, Markdown exporters), Pranshu (export API) | ⏳ open PR #108, #107 |
-| US-59 Open-items report beside the approved baseline | 2 | Abhyudit | ⏳ open PR #106 |
-| US-50 Map preview layer and time slider | 5 | Dhavni didi (preview layer, revisions, history), Heet (time slider) | 🟡 part merged; #114, #111 |
-| US-08 Assign severity | 3 | Abhyudit (backend and UI) | ⏳ open PR #106 |
+| US-18 Protect compliance-critical requirements (conditional) | 5 | Abhijeet (backend), Dhavni didi (compliance UI) | ✅ (#116, #118) |
+| US-61 Generate the updated SRS with the LLM and review it | 5 | Bansil (generator, readiness, fidelity check, publishing), Pranshu (SRS API), Keval (section prompts, section review, SRS screen) | ✅ (#107, #108, #128, #129) |
+| US-41 Export the updated SRS (DOCX, PDF, Markdown) | 5 | Bansil (DOCX, PDF, Markdown exporters), Pranshu (export API) | ✅ (#107, #108) |
+| US-59 Open-items report beside the approved baseline | 2 | Abhyudit | ✅ (#106) |
+| US-50 Map preview layer and time slider | 5 | Dhavni didi (preview layer, revisions, history), Heet (time slider) | ✅ (#114, #111) |
+| US-08 Assign severity | 3 | Abhyudit (backend and UI) | ✅ (#106) |
 | US-53 Discussion, votes, watch and links | 3 | Affan (backend and UI) | ✅ (#122) |
-| US-55 Written change log and summaries for the map | 3 | Heet (change-log backend, Changes panel), Abhijeet (changes API, change-summary route, change kinds), Keval (summary paragraph) | 🟡 part merged; #110, #113, #116, #111, #123 |
-| US-15 Feedback loop | 3 | Keval (feedback loop and view), Pranshu (AI feedback API) | ⏳ open PR #107 |
-| US-42 Requirement activity timeline | 3 | Abhyudit (backend and UI) | ⏳ open PR #106 |
+| US-55 Written change log and summaries for the map | 3 | Heet (change-log backend, Changes panel), Abhijeet (changes API, change-summary route, change kinds), Keval (summary paragraph) | ✅ (#110, #113, #116, #111, #128) |
+| US-15 Feedback loop | 3 | Keval (feedback loop and view), Pranshu (AI feedback API) | ✅ (#107, #128) |
+| US-42 Requirement activity timeline | 3 | Abhyudit (backend and UI) | ✅ (#106) |
 
 No stretch item. **Feature freeze at the end of Week 13**; anything unfinished returns to the backlog.
 

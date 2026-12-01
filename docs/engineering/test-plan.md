@@ -108,24 +108,26 @@ Accuracy is measured as precision, recall and F1 **per category** on a labelled 
 - WebSocket disconnect: the client re-syncs by REST from its `since` cursor or `graph_revision`.
 - Backups cover requirement data, messages and audit logs; the restore procedure is documented.
 
-## 8. Measured Results (28 Nov 2026, `main` at `eea5be7`)
+## 8. Measured Results (30 Nov 2026, `main` at `57d7906`)
 
 | Suite | Tool | Result | Coverage |
 |---|---|---|---|
-| Backend unit + integration | pytest against Postgres+pgvector and Redis | 3,246 passed, 0 failed, 32 skipped (clean test environment) | **92%** statements and branches combined (13,707 statements, 2,694 branches) |
-| Frontend unit + component | Vitest + React Testing Library | 185 passed in 25 files | **76.4%** statements, **78.5%** branches, 71.4% functions |
-| End-to-end | Playwright (`e2e/`: smoke, join → upload, CP2 full loop) | Green in the E2E workflow on `main` | — |
-| Load | k6 scripts in `load/` | CP2 report: [`load/reports/cp2.md`](../../load/reports/cp2.md) | — |
-| Accuracy | `eval/` harness on benchmark v2 | CP2 report: [`eval/reports/cp2.md`](../../eval/reports/cp2.md); rule checks catch 12 of 15 reworded conflicts, 0 false positives | — |
+| Backend unit + integration | pytest against Postgres+pgvector and Redis | **3,759 passed**, 0 failed, 36 skipped | **93%** statements and branches combined (16,208 statements, 3,302 branches) |
+| Frontend unit + component | Vitest + React Testing Library | **209 passed** in 28 files | **78.7%** statements, **77.9%** branches, 69.9% functions |
+| End-to-end and accessibility | Playwright (`e2e/`: smoke, join → upload, CP1 collaboration, change request, CP2 full loop, axe accessibility) | Green in the E2E workflow on `main` | — |
+| Security | pytest: `tests/security/` (tenant isolation, injection in posts, rate limits, join-code abuse, merge rules) and `tests/realtime/` (WebSocket security, isolation) | Part of the backend run above | — |
+| Load | k6 scripts in `load/` | [`load/reports/cp2.md`](../../load/reports/cp2.md) | — |
+| Accuracy | `eval/` harness on benchmark v2 | [`eval/reports/final.md`](../../eval/reports/final.md): extraction 60/60; rule checks 16/16 rule-labelled reworded conflicts, 0 false positives; live-model precision/recall not run | — |
 
-**Coverage work in progress.** Branch `test/parth-coverage` (not merged) brings `app/core/tasks.py`,
-`app/graph/preview.py`, the `app/embeddings` package and `app/classification/llm_client.py` to 100%
-statement and branch coverage, and removes the unreachable `AnthropicTransport` (ADR-31). Work on the
-remaining backend modules and the frontend is in progress toward 100%. Three developer-only frontend
-pages are excluded from frontend coverage: `MapSpike.tsx` (Sprint 0 spike), `Prototypes.tsx` (US-22
-low-fidelity prototypes) and `KitPage.tsx` (component kit preview).
+**Coverage is not 100%.** Work toward it is on branches that are not merged: `test/parth-coverage` brings
+`app/core/tasks.py`, `app/graph/preview.py`, the `app/embeddings` package and
+`app/classification/llm_client.py` to 100% statement and branch coverage (and removes the unreachable
+`AnthropicTransport`, ADR-31); per-area branches cover further services, API, graph, classification and
+frontend modules. Three developer-only frontend pages are meant to be excluded from frontend coverage:
+`MapSpike.tsx` (Sprint 0 spike), `Prototypes.tsx` (US-22 low-fidelity prototypes) and `KitPage.tsx`
+(component kit preview).
 
-**Mutation testing** (mutmut 2.5.1, five core backend modules), run 1 with the existing tests:
+**Mutation testing** (mutmut 2.5.1, five core backend modules, run 1 with the tests on `main`):
 
 | Module | Mutants | Score |
 |---|---|---|
@@ -136,6 +138,7 @@ low-fidelity prototypes) and `KitPage.tsx` (component kit preview).
 | `app/core/permissions.py` (catalogue tests only) | 215 | 2.8% |
 
 Surviving mutants in the lint engine and risk rules were boundary-value gaps (quality bands at 80 and 50,
-affected counts at 3 and 10); tests that kill them were added on `test/parth-coverage`. `permissions.py`
-is re-run against the permission matrix tests, which are the ones that check it. Remaining survivors are
-equivalent mutants (type aliases, `frozen=` on dataclasses, `@cache`).
+affected counts at 3 and 10); tests that kill them are written on `test/parth-coverage` (not merged).
+`permissions.py` is checked by the permission matrix tests, which run 1 did not use; a re-run with them was
+not completed. Remaining survivors are equivalent mutants (type aliases, `frozen=` on dataclasses, `@cache`).
+Frontend mutation testing (Stryker) was not run.

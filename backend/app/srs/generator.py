@@ -238,8 +238,16 @@ def write_one(
     data: section_inputs.SectionInputs,
     *,
     pack: str,
-) -> None:
+) -> bool:
     """Write (or rewrite) one narrative section; template text when the model cannot."""
+    db.refresh(document, attribute_names=["status"])
+    if document.status not in OPEN_STATUSES:
+        return False
+    requested_generation = section.regenerations
+    calls = 0
+    model = None
+    note = None
+    source = "template"
     spec = SPECS.get(section.key)
     if spec is not None and llm is not None:
         try:
@@ -255,29 +263,37 @@ def write_one(
                 instruction=section.instruction,
             )
         except SectionUnavailable as error:
-            section.llm_calls += error.llm_calls
-            document.llm_calls += error.llm_calls
-            section.body = outline.template_text(section.key, data.brief, data.values)
-            section.source, section.llm_model = "template", None
-            section.note = f"Template text: the AI could not write this section ({error.reason})."
+            calls = error.llm_calls
+            body = outline.template_text(section.key, data.brief, data.values)
+            note = f"Template text: the AI could not write this section ({error.reason})."
         else:
-            section.body, section.source, section.llm_model = draft.body, "llm", draft.model
-            section.llm_calls += draft.llm_calls
-            document.llm_calls += draft.llm_calls
-            section.note = None
+            body, source, model, calls = draft.body, "llm", draft.model, draft.llm_calls
     else:
-        section.body = outline.template_text(section.key, data.brief, data.values)
-        section.source = "template"
-        section.note = None if spec is None else "Template text: no AI model is configured."
+        body = outline.template_text(section.key, data.brief, data.values)
+        note = None if spec is None else "Template text: no AI model is configured."
+    # Serialize the write with discard only after the provider has finished.
+    db.refresh(document, attribute_names=["status", "llm_calls"], with_for_update=True)
+    db.refresh(section, with_for_update=True)
+    if (
+        document.status not in OPEN_STATUSES
+        or section.status != "generating"
+        or section.regenerations != requested_generation
+    ):
+        db.commit()  # release the locks without persisting this response
+        return False
+    section.body, section.source, section.llm_model, section.note = body, source, model, note
+    section.llm_calls += calls
+    document.llm_calls += calls
     section.status = "pending"
     db.commit()
     _publish_section(project, document, section)
+    return True
 
 
 def generate(db: Session, srs_id: uuid.UUID, llm: LLMClient | None) -> SrsDocument | None:
     """Write every narrative section still waiting (the ``srs.generate`` task)."""
     document = db.get(SrsDocument, srs_id)
-    if document is None or document.status not in OPEN_STATUSES:
+    if document is None or document.status != "generating":
         return None
     project = db.get(Project, document.project_id)
     if project is None:  # pragma: no cover
@@ -292,9 +308,15 @@ def generate(db: Session, srs_id: uuid.UUID, llm: LLMClient | None) -> SrsDocume
     for section in waiting:
         try:
             write_one(db, project, document, section, llm, data, pack=pack)
+            if document.status != "generating":
+                return None
         except Exception:
             db.rollback()
             logger.exception("SRS %s section %s failed", srs_id, section.key)
+    db.refresh(document, attribute_names=["status", "llm_calls"], with_for_update=True)
+    if document.status != "generating":
+        db.commit()
+        return None
     document.status = "draft"
     db.commit()
     bus.publish(

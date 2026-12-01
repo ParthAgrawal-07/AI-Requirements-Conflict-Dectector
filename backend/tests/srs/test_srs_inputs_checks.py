@@ -30,7 +30,7 @@ from app.models import (
 )
 from app.models.srs import SrsDocument, SrsSection
 from app.models.suggestion import ACCEPTED, ACCEPTED_EDITED, Suggestion
-from app.srs import fidelity, readiness
+from app.srs import fidelity, outline, readiness
 from app.srs import inputs as section_inputs
 
 
@@ -161,9 +161,9 @@ def test_fidelity_reports_duplicates_and_ignores_included_or_short_proposals(
     make_requirement("Log in.", source_req_id="REQ-2", state=RequirementState.PROPOSED)
     item = {"requirement_id": str(included.id), "label": "REQ-1", "body": included.body}
     document = SrsDocument(id=uuid.uuid4(), project_id=project.id, requirements=[item])
-    quote = f"**REQ-1**\n\n> {included.body}\n"
+    block = outline.requirement_block(item)
     sections = [
-        SrsSection(key="3.1_functional", kind="requirements", body=quote + "\n" + quote),
+        SrsSection(key="3.1_functional", kind="requirements", body=block + "\n\n" + block),
         SrsSection(key="1.1_purpose", kind="narrative", body="Users can Log in. See REQ-1."),
     ]
 
@@ -172,3 +172,37 @@ def test_fidelity_reports_duplicates_and_ignores_included_or_short_proposals(
     assert [(f.code, f.message) for f in report.failures] == [
         ("duplicated", "REQ-1 appears 2 times")
     ]
+
+
+def test_fidelity_matches_each_statement_to_its_printed_id(
+    db_session: Session, project: Project, make_requirement: Callable[..., Requirement]
+) -> None:
+    """DR-25: a statement counts only under its own label; anything else is named."""
+    first = make_requirement("Users shall sign in with SSO.", source_req_id="REQ-1")
+    second = make_requirement("Sessions shall end after 10 minutes.", source_req_id="REQ-2")
+    items = [
+        {"requirement_id": str(r.id), "label": r.source_req_id, "body": r.body}
+        for r in (first, second)
+    ]
+    document = SrsDocument(id=uuid.uuid4(), project_id=project.id, requirements=items)
+    swapped = {**items[0], "body": second.body}  # REQ-1 printed with REQ-2's statement
+    body = "\n\n".join(
+        [
+            outline.requirement_block(swapped),
+            outline.requirement_block(items[1]),
+            "> " + first.body,  # a baseline statement with no printed ID above it
+            "> Admins shall approve every refund.",  # not in the baseline at all
+        ]
+    )
+    sections = [SrsSection(key="3.1_functional", kind="requirements", body=body)]
+
+    report = fidelity.check(db_session, document, sections)
+
+    assert sorted((f.code, f.message) for f in report.failures) == sorted(
+        [
+            ("missing", "REQ-1 missing"),
+            ("not_baseline", "REQ-1 has no matching baseline statement"),
+            ("duplicated", "Extra unlabelled baseline quote"),
+            ("not_baseline", "Unlabelled quote has no matching baseline statement"),
+        ]
+    )

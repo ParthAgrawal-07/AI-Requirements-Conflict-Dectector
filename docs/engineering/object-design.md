@@ -7,7 +7,7 @@
 | **Scope** | The classes and modules inside the backend, from the domain model down to collaborations |
 | **Companion** | `system-design.md` (architecture, runtime, deployment, cross-cutting) |
 | **Supersedes** | The class diagram in `diagrams.md`, which predates the implementation (differences in §2.3) |
-| **Status legend** | ✅ implemented and tested · 🟡 part on `main` · ⏳ built, Sprint 6 PR open · ⬜ not built. Re-checked against `main` (`eea5be7`) on 28 Nov 2026 |
+| **Status legend** | ✅ implemented and tested · ⬜ not built. Re-checked against `main` (`57d7906`) on 30 Nov 2026 |
 | **Revision 5** | Written before the Step 7 scope extension. [`IT314_RCD_Design_Update_v5.md`](../planning/v5/IT314_RCD_Design_Update_v5.md) extends §2–§5 and replaces §10 (done below); anything it does not mention is unchanged |
 
 **Notation.** The backend is Python, and much of it is modules of functions rather than classes. A module that plays a class-like role in a diagram is drawn as `<<module>>`. `<<DTO>>` marks Pydantic data-transfer objects, `<<entity>>` marks SQLAlchemy ORM classes, `<<interface>>` marks a Protocol/ABC.
@@ -822,21 +822,21 @@ sequenceDiagram
 | Real-time gateway, event bus, queues, beat | `app/realtime/`, `app/core/celery_app.py` | Dhavni didi | ✅ |
 | Graph service, deltas and change narrator | `app/graph/` | Dhavni didi | ✅ |
 | Issues and auto conflict issues | `app/services/issues.py` | Dhavni didi | ✅ |
-| Ingestion, chat detection, SRS export | `app/ingestion/`, `app/intake/`, `app/export/` | Bansil | ✅ ingestion · ⏳ export (PR #108) · chat detection deferred (US-32) |
+| Ingestion, chat detection, SRS export | `app/ingestion/`, `app/intake/`, `app/export/` | Bansil | ✅ ingestion and export · chat detection deferred (US-32) |
 | Project context, brief drafting, context gate | `app/context/` | Bansil | ✅ |
 | Context pack | `app/classification/context_pack.py` | Keval | ✅ |
-| Updated SRS: readiness, generator, fidelity, exporter | `app/export/srs/` | Bansil (Keval: prompts) | ⏳ PRs #108, #107 |
+| Updated SRS: readiness, generator, fidelity, exporter | `app/srs/`, `app/export/` | Bansil (Keval: prompts) | ✅ `app/srs/`, `app/export/` |
 | Embeddings, candidates, incremental retrieval, similar hints, search | `app/embeddings/`, `app/search/` | Heet | ✅ (workspace search deferred, US-46) |
 | Classification, LLM clients, budget guard, lint catalogue, pre-flight, AI wording | `app/classification/`, `app/lint/` | Keval | ✅ |
 | Clarification, impact, consequence checks, risk scoring, notifications, AI suggestions and feedback | `app/clarification/`, `app/consequences/`, `app/suggestions/`, `app/notifications/` | Madhav (Keval: prompts) | ✅ |
 | Change requests, review policy, merge, review state, baselines, audit | `app/services/{change_requests,reviews,baselines}.py` | Parth | ✅ |
 | DTOs and `Page[T]` | `backend/app/schemas/` | Parth | ✅ |
 | Error model, middleware, security, config | `backend/app/core/` | Parth | ✅ |
-| Frontend shell, channels, composer, requirements, issues, dashboard, baselines, analytics, map preview | `frontend/src/features/{channels,composer,requirements,issues,dashboard,baselines,analytics}` | Pranshu | ✅ except the map time slider (PR #111) and analytics (deferred, US-44) |
-| Frontend members and roles, findings, review, map, change requests, inbox, compliance, project setup wizard | `frontend/src/features/{members,findings,review,map,changes,notifications,compliance,setup}` | Abhijeet | ✅ except compliance UI (PR #118), analytics (deferred, US-44) |
-| Frontend updated SRS screen | `frontend/src/features/srs` | Pranshu | ⏳ no open PR (Sprint 6 zip Keval-2) |
+| Frontend shell, channels, composer, requirements, issues, dashboard, baselines, analytics, map preview | `frontend/src/features/{channels,composer,requirements,issues,dashboard,baselines,analytics}` | Pranshu | ✅ (analytics deferred, US-44) |
+| Frontend members and roles, findings, review, map, change requests, inbox, compliance, project setup wizard | `frontend/src/features/{members,findings,review,map,changes,notifications,compliance,setup}` | Abhijeet | ✅ |
+| Frontend updated SRS screen | `frontend/src/features/srs` | Pranshu | ✅ |
 | Accuracy benchmark and API tests | `backend/tests/`, `eval/` | Abhyudit | ✅ |
-| E2E, load and security tests | `e2e/`, `load/` | Affan | ✅ (S6 security PR #109 open) |
+| E2E, load and security tests | `e2e/`, `load/` | Affan | ✅ |
 
 ## 11. Hand-offs and Open Design Items
 

@@ -7,8 +7,8 @@
 | **Course** | IT314 — Software Engineering, Autumn 2026–27 |
 | **Team size** | 10 members |
 | **Plan** | Revision 5 — [`IT314_RCD_Sprint_Plan_v5.md`](../planning/v5/IT314_RCD_Sprint_Plan_v5.md) |
-| **Current phase** | Sprint 7 (Week 14): release — merge the remaining Sprint 6 PRs, bug bash, demo data, rehearsal, final report. Submission deadline 3 Dec 2026 |
-| **Last updated** | 28 Nov 2026 (against `main` at `eea5be7`, 24 Nov 2026) |
+| **Current phase** | Sprint 7 (Week 14): release — bug bash, demo data, rehearsal, final report. All Sprint 1–6 stories are merged. Submission deadline 3 Dec 2026 |
+| **Last updated** | 30 Nov 2026 (against `main` at `57d7906`, 29 Nov 2026) |
 
 ---
 
@@ -16,9 +16,9 @@
 
 | Metric | Value | Note |
 |---|---|---|
-| Overall phase | Sprint 7 (release) | Sprints 0–5 merged; Sprint 6 partly merged (US-50 part, US-53, US-55 part); 7 Sprint 6 stories wait on open PRs (§3) |
-| Delivered on `main` | 41 of 48 scheduled stories | 39 fully, 2 in part; see [`feature-catalog.md`](feature-catalog.md) for each story's PRs |
-| CI on `main` | Green | Backend CI, Frontend CI, E2E and Deploy (Azure VM) all passed on the last push (#122, 24 Nov) |
+| Overall phase | Sprint 7 (release) | Sprints 0–6 merged; every scheduled story is on `main` |
+| Delivered on `main` | 48 of 48 scheduled stories (224 points) | See [`feature-catalog.md`](feature-catalog.md) for each story's PRs |
+| CI on `main` | Green | Backend CI, Frontend CI, E2E and Deploy (Azure VM) all passed on the last push (#130, 29 Nov) |
 | Deployment | Live on one Azure VM | Deployed by `.github/workflows/deploy-azure.yml` on every push to `main` ([`devops-guide.md`](devops-guide.md)) |
 | Sprints | S0 (1 week) + S1–S6 (2 weeks each) + S7 release week | 14 weeks |
 | Backlog stories | 61 (US-01–US-61) in 15 epics | US-23 is outcome-only, no development task |
@@ -40,40 +40,32 @@
 | S3 | 6–7 | Composer, live analysis, **live map**, review → **CP1** | 37 | ✅ All 7 stories merged (#60–#70, CP1 benchmark #93) |
 | S4 | 8–9 | Issues (AI and human-raised), PR-style change requests, findings delta, agreement rules, versions | 37 | ✅ All 7 stories merged (#71–#88) |
 | S5 | 10–11 | AI suggestions with feedback, decision rules, rule-based cross-checks, notifications, dashboard, baselines, lint and pre-flight → **CP2** | 38 | ✅ All 8 stories merged (#87–#103); CP2 report `eval/reports/cp2.md`, load test `load/reports/cp2.md` |
-| S6 | 12–13 | Written change log, map preview and time slider, **LLM-generated updated SRS**, export + open-items report, compliance, severity, votes | 37 | 🟡 US-53 merged; US-50, US-55 in part; US-08, US-15, US-18, US-41, US-42, US-59, US-61 built, PRs open (§3) |
+| S6 | 12–13 | Written change log, map preview and time slider, **LLM-generated updated SRS**, export + open-items report, compliance, severity, votes | 37 | ✅ All 10 stories merged (#106–#111, #113, #114, #116, #118, #122, #128, #129); final accuracy report `eval/reports/final.md` (#105) |
 | S7 | 14 | Release: bug bash, deployment freeze, demo data, rehearsal, final report | 0 | 🟡 In progress |
 
 ## 3. What Is Not Complete
 
-**Built in Sprint 6 but not merged to `main`** (code exists in the Sprint 6 zips and open PRs; merge order in the
-Sprint 6 `MERGE_ORDER.md`):
+Every story scheduled in Sprints 1–6 is merged to `main`. What was not built, or not measured:
 
-| Story | Pts | What is missing on `main` | Where it is |
-|---|---|---|---|
-| US-61 Generate the updated SRS with the LLM (Must, protected demo path) | 5 | Generator, readiness, fidelity check, publishing, SRS API, SRS screen, section prompts | PRs #108, #107 open; SRS screen and section prompts have no open PR (#123 closed) |
-| US-41 Export the updated SRS (DOCX, PDF, Markdown) | 5 | Exporters and export API | PRs #108, #107 open |
-| US-18 Protect compliance-critical requirements | 5 | Protection, compliance queue, audit export, protected badge | PRs #116 (backend), #118 (UI) open. The protected guard on review actions (US-10) is already on `main` |
-| US-08 Assign severity to flagged issues | 3 | Severity override and sort | PR #106 open. Severity proposed by the system is stored already |
-| US-42 Requirement activity timeline | 3 | Timeline API and UI | PR #106 open |
-| US-59 Open-items report beside the baseline | 2 | Report | PR #106 open |
-| US-15 Dismiss / resolve feedback loop | 3 | AI feedback report and view | API in PR #107 open; feedback view PR #123 closed |
-| US-50 Map preview and time slider (part) | — | Time slider and map page UI | PR #111 open |
-| US-55 Written change log (part) | — | Changes API, Changes panel, AI change-summary paragraph | PRs #116, #111 open; #123 closed |
+**Deferred by plan** (not built, 60 points): US-16 issue/impact report export, US-17 executive/ROI report,
+US-20 documented third-party API, US-21 Jira/Confluence/GitHub integration, US-23 end-customer feedback
+(outcome only), US-32 requirements suggested from chat, US-39 notification preferences and e-mail digest,
+US-43 Q&A over the baseline, US-44 health analytics, US-46 workspace search, US-47 meeting-notes import,
+US-48 links to work items, US-54 structural change requests. Reasons in
+[`feature-catalog.md` §3](feature-catalog.md#3-deferred--post-mvp-backlog).
 
-Sprint 6 test PRs also open: #105 (final accuracy report, SRS fidelity tests), #109 (injection and rate-limit
-tests). Infrastructure PRs open: #94 / #104 (Docker runtime fixes).
+**Not measured:**
 
-**Deferred by plan** (not built, 60 points): US-16, US-17, US-20, US-21, US-32, US-39, US-43, US-44, US-46, US-47,
-US-48, US-54, and outcome story US-23. Reasons in [`feature-catalog.md` §3](feature-catalog.md#3-deferred--post-mvp-backlog).
-
-**Measured gaps:**
-
-* Classification precision/recall per category with a live model is not in a report on `main`: the CP2 report
-  (`eval/reports/cp2.md`) leaves the AI layer and the 30-suggestion rating study empty until a live run, and the
-  final accuracy report is in open PR #105. What is measured on `main`: rule checks catch 12 of 15 reworded
-  conflicts (6 of the 9 below the similarity threshold) with 0 false positives on look-alikes (NFR-37).
+* Classification precision/recall/F1 per category and the 30-suggestion correctness study need a live
+  model run; the final accuracy report ([`eval/reports/final.md`](../../eval/reports/final.md)) leaves them
+  empty rather than estimated. What is measured: extraction 60/60; candidate pre-filter recall 50.0%
+  (document) and 48.6% (posts) at threshold 0.75; rule checks catch 16/16 rule-labelled reworded
+  conflicts with 0/5 false positives, 4/5 held-out, and 5 of 8 planted conflicts with 0 hits on 1,770
+  non-conflicting pairs (NFR-37); SRS fidelity and change-log checks pass.
 * Advanced ML depth (a fine-tuned embedding model, gap D6) was not done.
-* Notification email digests (US-39) need SMTP, which the MVP does not have.
+
+**Known limits:** upload is not rate-limited (login, sign-up, join codes, messages and authoring aids are);
+e-mail notifications need SMTP, which the MVP does not have; files are stored on the VM's local disk.
 
 ## 4. Team and Areas of Ownership
 

@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Scope** | The whole AI Requirements Conflict Detector. Status markers re-checked against `main` (`eea5be7`) on 28 Nov 2026; the updated-SRS export and compliance parts are in open Sprint 6 PRs |
+| **Scope** | The whole AI Requirements Conflict Detector. Status markers re-checked against `main` (`57d7906`) on 30 Nov 2026 |
 | **Companion** | `object-design.md` (classes, patterns, state machines, object-level interactions) |
 | **Builds on** | `architecture.md` (module ownership), `diagrams.md` (initial UML), `data-model.md`, `decision-log.md` |
 | **Status legend** | ✅ implemented and tested · 🟡 part done · ⬜ not built |

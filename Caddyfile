@@ -5,6 +5,11 @@
 {$SITE_ADDRESS:localhost} {
 	encode zstd gzip
 
+	@api_docs path /docs /docs/* /redoc /redoc/* /openapi.json
+	handle @api_docs {
+		respond 404
+	}
+
 	@backend path /api/* /ws /health /health/*
 	handle @backend {
 		reverse_proxy backend:8000

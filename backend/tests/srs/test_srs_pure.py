@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from app.context.brief import BriefValues, GlossaryEntry, ReferenceLink
-from app.srs import fidelity, outline, readiness, tasks
+from app.srs import outline, readiness, tasks
 
 pytestmark = pytest.mark.unit
 
@@ -69,12 +69,6 @@ def test_template_text_placeholders_and_an_unknown_key() -> None:
         "_No decisions were recorded on closed issues._"
     )
     assert outline.template_text("9_unknown", brief, {}) == "[To be written.]"
-
-
-def test_quotes_end_at_the_first_line_that_is_not_quoted() -> None:
-    body = "**REQ-1**\n\n> Users shall\n>   sign in.\nAfter\n>No space"
-
-    assert fidelity.quotes(body) == ["Users shall sign in.", "No space"]
 
 
 def test_readiness_without_requirements_has_nothing_to_block() -> None:
