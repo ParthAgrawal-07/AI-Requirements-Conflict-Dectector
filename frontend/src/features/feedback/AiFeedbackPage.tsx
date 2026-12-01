@@ -68,44 +68,46 @@ export function AiFeedbackPage() {
                   </span>
                 </summary>
                 {category.patterns.length > 0 && (
-                  <table className="table">
-                    <caption className="sr-only">{category.category} findings by pattern</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Found by</th>
-                        <th scope="col">Accepted</th>
-                        <th scope="col">Dismissed</th>
-                        <th scope="col">Dismissed share</th>
-                        <th scope="col">Reasons</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {category.patterns.map((pattern) => (
-                        <tr key={pattern.pattern}>
-                          <td>
-                            {pattern.source === "ai" ? <Badge tone="ai">AI</Badge> : <span className="mono">{pattern.pattern}</span>}
-                            {pattern.surfaced && <span className="small"> ⚠ look at this</span>}
-                          </td>
-                          <td>{pattern.confirmed}</td>
-                          <td>{pattern.dismissed}</td>
-                          <td>{rate(pattern)}</td>
-                          <td>
-                            {pattern.reasons.length === 0 ? (
-                              <span className="muted">—</span>
-                            ) : (
-                              <ul className="reason-list">
-                                {pattern.reasons.map((r) => (
-                                  <li key={r.reason}>
-                                    {r.reason} <span className="muted">×{r.count}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </td>
+                  <div className="table-wrap">
+                    <table className="table">
+                      <caption className="sr-only">{category.category} findings by pattern</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Found by</th>
+                          <th scope="col">Accepted</th>
+                          <th scope="col">Dismissed</th>
+                          <th scope="col">Dismissed share</th>
+                          <th scope="col">Reasons</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {category.patterns.map((pattern) => (
+                          <tr key={pattern.pattern}>
+                            <td>
+                              {pattern.source === "ai" ? <Badge tone="ai">AI</Badge> : <span className="mono">{pattern.pattern}</span>}
+                              {pattern.surfaced && <span className="small"> ⚠ look at this</span>}
+                            </td>
+                            <td>{pattern.confirmed}</td>
+                            <td>{pattern.dismissed}</td>
+                            <td>{rate(pattern)}</td>
+                            <td>
+                              {pattern.reasons.length === 0 ? (
+                                <span className="muted">—</span>
+                              ) : (
+                                <ul className="reason-list">
+                                  {pattern.reasons.map((r) => (
+                                    <li key={r.reason}>
+                                      {r.reason} <span className="muted">×{r.count}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
               </details>
             ))}
@@ -117,39 +119,41 @@ export function AiFeedbackPage() {
               <strong>{accepted === null ? "—" : `${accepted}%`}</strong>{" "}
               <span className="muted">(accepted, with or without edits, of those decided)</span>
             </p>
-            <table className="table">
-              <caption className="sr-only">Suggestion outcomes by category</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Category</th>
-                  {OUTCOME_TEXT.map(([key, text]) => (
-                    <th key={key} scope="col">
-                      {text}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.categories
-                  .filter((c) => Object.values(c.suggestions).some((n) => n > 0))
-                  .map((c) => (
-                    <tr key={c.category}>
-                      <th scope="row">{c.category}</th>
-                      {OUTCOME_TEXT.map(([key]) => (
-                        <td key={key}>{c.suggestions[key] ?? 0}</td>
-                      ))}
-                    </tr>
-                  ))}
-                <tr>
-                  <th scope="row">All</th>
-                  {OUTCOME_TEXT.map(([key]) => (
-                    <td key={key}>
-                      <strong>{data.suggestion_totals[key] ?? 0}</strong>
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
+            <div className="table-wrap">
+              <table className="table">
+                <caption className="sr-only">Suggestion outcomes by category</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Category</th>
+                    {OUTCOME_TEXT.map(([key, text]) => (
+                      <th key={key} scope="col">
+                        {text}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.categories
+                    .filter((c) => Object.values(c.suggestions).some((n) => n > 0))
+                    .map((c) => (
+                      <tr key={c.category}>
+                        <th scope="row">{c.category}</th>
+                        {OUTCOME_TEXT.map(([key]) => (
+                          <td key={key}>{c.suggestions[key] ?? 0}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  <tr>
+                    <th scope="row">All</th>
+                    {OUTCOME_TEXT.map(([key]) => (
+                      <td key={key}>
+                        <strong>{data.suggestion_totals[key] ?? 0}</strong>
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </section>
         </>
       )}
