@@ -30,7 +30,16 @@ export function ChannelList({ workspaceId, projectId }: ChannelListProps) {
           </button>
         )}
       </div>
-      {channels.isError && <p className="muted">Channels unavailable</p>}
+      {channels.isLoading && <p className="muted small">Loading…</p>}
+      {channels.isError && !channels.data && (
+        <p className="muted small" role="status">
+          Could not load channels.{" "}
+          <button type="button" className="link-button" onClick={() => void channels.refetch()}>
+            Try again
+          </button>
+        </p>
+      )}
+      {channels.data?.length === 0 && <p className="muted small">No channels yet.</p>}
       {channels.data?.map((channel) => (
         <NavLink key={channel.id} to={`${base}/${channel.id}`} className="nav-link channel-link">
           <span aria-hidden="true">{channel.is_private ? "🔒" : "#"}</span> {channel.name}

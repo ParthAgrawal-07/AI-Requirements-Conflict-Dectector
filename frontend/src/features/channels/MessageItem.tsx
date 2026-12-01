@@ -5,6 +5,7 @@ import { Button } from "../../components/Button";
 import { useDeleteMessage, useEditMessage, type Member, type Message } from "./api";
 import { Composer } from "./Composer";
 import { segments } from "./mentions";
+import { fullDateTime, messageTime } from "./dates";
 import { ResultCard } from "./ResultCard";
 
 export interface MessageItemProps {
@@ -14,9 +15,7 @@ export interface MessageItemProps {
   onOpenThread?: (message: Message) => void;
 }
 
-function time(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
+const time = messageTime;
 
 /** The body as text segments; mentions shown as "@Name". Never HTML. */
 export function MessageBody({ message, names }: { message: Message; names: Map<string, string> }) {
@@ -56,7 +55,7 @@ export function MessageItem({ message, members, canPost, onOpenThread }: Message
       <header className="message-header">
         <strong>{author ? author.full_name : "RCD"}</strong>
         {author && !author.is_member && <span className="muted"> (former member)</span>}{" "}
-        <time className="muted" dateTime={message.created_at}>
+        <time className="muted" dateTime={message.created_at} title={fullDateTime(message.created_at)}>
           {time(message.created_at)}
         </time>
         {message.edited_at && !message.deleted && <span className="muted"> · edited</span>}

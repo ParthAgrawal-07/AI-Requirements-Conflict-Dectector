@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
 import { Button } from "../components/Button";
+import { AccountPage } from "../features/auth/AccountPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { SignupWithCodePage } from "../features/auth/SignupWithCodePage";
 import { BaselineList } from "../features/baselines/BaselineList";
@@ -22,6 +23,7 @@ import { MembersPage } from "../features/members/MembersPage";
 import { ProjectSettings } from "../features/members/ProjectSettings";
 import { WorkspaceCreate } from "../features/members/WorkspaceCreate";
 import { MapPage } from "../features/map/MapPage";
+import { HelpPage } from "../features/help/HelpPage";
 import { Inbox } from "../features/notifications/Inbox";
 import { lastProject, useProjects, useWorkspaces } from "../features/projects/api";
 import { ProjectHomePage } from "../features/projects/ProjectHomePage";
@@ -118,6 +120,8 @@ export const routes: RouteObject[] = [
           { path: "/", element: <RootRedirect /> },
           { path: "/workspaces/new", element: <WorkspaceCreate /> },
           { path: "/inbox", element: <Inbox /> },
+          { path: "/account", element: <AccountPage /> },
+          { path: "/help", element: <HelpPage /> },
           { path: "/w/:workspaceId", element: <WorkspaceHomePage actions={<WorkspaceActions />} /> },
           { path: "/w/:workspaceId/members", element: <MembersPage /> },
           { path: "/w/:workspaceId/projects/new", element: <ProjectCreatePage /> },

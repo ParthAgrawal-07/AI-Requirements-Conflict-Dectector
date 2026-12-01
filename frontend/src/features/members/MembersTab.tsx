@@ -7,6 +7,7 @@ import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { useToast } from "../../components/Toast";
 import { useProjects } from "../projects/api";
+import { MemberPermissions } from "./MemberPermissions";
 import {
   useChangeRole,
   useLeaveWorkspace,
@@ -40,6 +41,7 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
   const toast = useToast();
   const navigate = useNavigate();
   const [projectRoles, setProjectRoles] = useState<Member | null>(null);
+  const [permissionsOf, setPermissionsOf] = useState<Member | null>(null);
 
   return (
     <div>
@@ -70,15 +72,18 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
                     <select
                       aria-label={`Role of ${member.user.full_name}`}
                       value={member.role.id}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        // Read the choice now: by the time the request finishes the controlled
+                        // select has gone back to the old role until the list reloads.
+                        const roleId = event.target.value;
                         changeRole.mutate(
-                          { userId: member.user.id, roleId: event.target.value },
+                          { userId: member.user.id, roleId },
                           {
-                            onSuccess: () => toast(`${member.user.full_name} is now ${roleName(roles.data, event.target.value)}.`, "success"),
+                            onSuccess: () => toast(`${member.user.full_name} is now ${roleName(roles.data, roleId)}.`, "success"),
                             onError: (error) => toast(failure(error, "The role could not be changed."), "error"),
                           },
-                        )
-                      }
+                        );
+                      }}
                     >
                       {roles.data?.map((role) => (
                         <option key={role.id} value={role.id}>
@@ -92,6 +97,12 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
                 </td>
                 <td>{new Date(member.joined_at).toLocaleDateString()}</td>
                 <td className="row-actions">
+                  {manage && !self && (
+                    <Button size="sm" variant="ghost" onClick={() => setPermissionsOf(member)}>
+                      Permissions
+                      {member.permission_overrides ? <span className="tag tag-custom">Custom · {member.permission_overrides}</span> : null}
+                    </Button>
+                  )}
                   {manage && (
                     <Button size="sm" variant="ghost" onClick={() => setProjectRoles(member)}>
                       Project roles
@@ -146,6 +157,10 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
             ))}
           </ul>
         </section>
+      )}
+
+      {permissionsOf && (
+        <MemberPermissions workspaceId={workspaceId} member={permissionsOf} onClose={() => setPermissionsOf(null)} />
       )}
 
       {projectRoles && (

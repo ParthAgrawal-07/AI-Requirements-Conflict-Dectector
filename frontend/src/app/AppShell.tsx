@@ -3,7 +3,7 @@ import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { ChannelList } from "../features/channels/ChannelList";
 import { Bell } from "../features/notifications/Bell";
 import { ProjectSwitcher } from "../features/projects/ProjectSwitcher";
-import { rememberLastProject } from "../features/projects/api";
+import { lastProject, rememberLastProject } from "../features/projects/api";
 import { Button } from "../components/Button";
 import { useAuth } from "./auth";
 import { usePermissions } from "./usePermissions";
@@ -30,18 +30,25 @@ function initials(name: string | undefined): string {
 /** The app shell of the Home board: top bar with the workspace/project switcher, the sidebar
  *  with Project, Channels and Workspace groups, and the routed screen in the middle. */
 export function AppShell() {
-  const { workspaceId, projectId } = useParams();
+  const params = useParams();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  // Pages outside a project (inbox, account) keep you in the project you were in: its menu and
+  // channels stay on the left instead of the whole app seeming to close.
+  const last = params.workspaceId ? null : lastProject();
+  // Only a workspace this person still belongs to (the browser may remember someone else's).
+  const remembered = last && user?.memberships.some((m) => m.workspace_id === last.workspaceId) ? last : null;
+  const workspaceId = params.workspaceId ?? remembered?.workspaceId;
+  const projectId = params.projectId ?? remembered?.projectId;
   const { can } = usePermissions(projectId ? { projectId } : null);
   const projectBase =
     workspaceId && projectId ? `/w/${workspaceId}/p/${projectId}` : null;
 
   useEffect(() => {
-    if (workspaceId) {
-      rememberLastProject(workspaceId, projectId);
+    if (params.workspaceId) {
+      rememberLastProject(params.workspaceId, params.projectId);
     }
-  }, [workspaceId, projectId]);
+  }, [params.workspaceId, params.projectId]);
 
   return (
     <div className="shell">
@@ -55,21 +62,30 @@ export function AppShell() {
         </NavLink>
         <ProjectSwitcher workspaceId={workspaceId} projectId={projectId} />
         <div className="topbar-spacer" />
+        <NavLink to="/help" className="nav-link topbar-help" title="Help and documentation">
+          ? Help
+        </NavLink>
         <Bell />
         <span className="muted" style={{ fontSize: 14 }}>
           {user?.full_name}
         </span>
+        <NavLink
+          to="/account"
+          className="avatar"
+          title="Your account"
+          aria-label={`Your account, ${user?.full_name ?? ""}`}
+        >
+          {initials(user?.full_name)}
+        </NavLink>
         <button
           type="button"
-          className="avatar"
-          title="Sign out"
-          aria-label={`Sign out ${user?.full_name ?? ""}`}
+          className="btn btn-ghost btn-sm"
           onClick={() => {
             logout();
             navigate("/login");
           }}
         >
-          {initials(user?.full_name)}
+          Sign out
         </button>
       </header>
 
