@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.analytics import RequirementFilters
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
 from app.intake import change_intake
@@ -230,13 +231,29 @@ def list_change_requests(
     project_id: uuid.UUID,
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
+    about: RequirementFilters,
     status_: Annotated[Status | None, Query(alias="status")] = None,
     requirement: Annotated[uuid.UUID | None, Query()] = None,
+    open_only: Annotated[
+        bool, Query(alias="open", description="Open, needs update or approved")
+    ] = False,
+    risk: Annotated[
+        Literal["low", "medium", "high", "unknown"] | None,
+        Query(description="Open ones by the risk of their latest consequence report"),
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Page[ChangeRequestRead]:
     views, total = change_intake.list_change_requests(
-        db, project_id, status=status_, requirement_id=requirement, limit=limit, offset=offset
+        db,
+        project_id,
+        status=status_,
+        requirement_id=requirement,
+        open_only=open_only,
+        risk=risk,
+        about=about,
+        limit=limit,
+        offset=offset,
     )
     _audit_protected(db, ctx, (v.requirement for v in views))
     return Page[ChangeRequestRead](
