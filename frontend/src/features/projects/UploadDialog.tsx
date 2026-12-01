@@ -134,17 +134,34 @@ const STATUS_LABEL: Record<DocumentRead["status"], string> = {
 };
 
 /** Live progress of the project's uploads (US-03): status, percentage, and the failed stage. */
-export function DocumentProgressList({ documents }: { documents: DocumentRead[] }) {
+export function DocumentProgressList({
+  documents,
+  onRemove,
+}: {
+  documents: DocumentRead[];
+  /** Given to people who may remove an SRS; offered once it has finished processing. */
+  onRemove?: (document: DocumentRead) => void;
+}) {
   if (documents.length === 0) return null;
   return (
     <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 12 }}>
       {documents.map((doc) => (
         <li key={doc.document_id} className="card" style={{ padding: 12 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-            <strong>{doc.filename}</strong>
+            <strong>
+              {doc.filename} <span className="muted small">{new Date(doc.uploaded_at).toLocaleDateString()}</span>
+            </strong>
             <span className="mono muted">
               {STATUS_LABEL[doc.status]}
               {doc.status === "done" ? ` · ${doc.requirement_count} requirements` : ""}
+              {onRemove && (doc.status === "done" || doc.status === "failed") && (
+                <>
+                  {" "}
+                  <Button size="sm" variant="danger" onClick={() => onRemove(doc)}>
+                    Remove
+                  </Button>
+                </>
+              )}
             </span>
           </div>
           {(doc.status === "queued" || doc.status === "processing") && (

@@ -6,7 +6,8 @@ import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
-import { useDocuments, useProject } from "./api";
+import { useToast } from "../../components/Toast";
+import { useArchiveDocument, useDocuments, useProject } from "./api";
 import { DocumentProgressList, UploadDialog } from "./UploadDialog";
 
 /** Project home for Sprint 1: the project, its status, and its documents with live progress.
@@ -19,6 +20,8 @@ export function ProjectHomePage() {
   const documents = useDocuments(projectId);
   const { can } = usePermissions({ projectId });
   const [uploading, setUploading] = useState(false);
+  const archive = useArchiveDocument(projectId);
+  const toast = useToast();
 
   if (project.isLoading) return <p className="page">Loading project…</p>;
   if (project.isError) {
@@ -71,7 +74,20 @@ export function ProjectHomePage() {
         {documents.data && documents.data.items.length === 0 ? (
           <p className="muted">No documents yet.</p>
         ) : (
-          <DocumentProgressList documents={documents.data?.items ?? []} />
+          <DocumentProgressList
+            documents={documents.data?.items ?? []}
+            onRemove={
+              can("baseline.manage")
+                ? (doc) => {
+                    if (!window.confirm(`Remove ${doc.filename}? Its requirements and baselines stay; only the file goes.`)) return;
+                    archive.mutate(doc.document_id, {
+                      onSuccess: () => toast(`${doc.filename} removed.`, "success"),
+                      onError: (error) => toast(error instanceof ApiError ? error.message : "It could not be removed.", "error"),
+                    });
+                  }
+                : undefined
+            }
+          />
         )}
       </section>
       <UploadDialog projectId={projectId} open={uploading} onClose={() => setUploading(false)} />
