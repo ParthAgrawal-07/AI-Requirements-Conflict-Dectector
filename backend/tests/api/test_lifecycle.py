@@ -393,3 +393,13 @@ def test_a_patch_without_a_state_changes_nothing(
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "nothing_to_change"
+
+
+def test_a_state_change_needs_the_version_that_was_reviewed() -> None:
+    from pydantic import ValidationError
+
+    from app.schemas.requirements import RequirementUpdate
+
+    with pytest.raises(ValidationError, match="Give the version you reviewed"):
+        RequirementUpdate.model_validate({"state": "Approved"})
+    assert RequirementUpdate.model_validate({"state": "Approved", "version": 2}).version == 2

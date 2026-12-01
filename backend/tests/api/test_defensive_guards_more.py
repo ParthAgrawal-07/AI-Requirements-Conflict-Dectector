@@ -157,3 +157,15 @@ def test_versions_of_a_vanished_requirement_record_no_view(
     monkeypatch.setattr(requirements.compliance, "record_view", no_view)
 
     assert requirements.list_versions(ID, CTX, DB) == []  # type: ignore[arg-type]
+
+
+def test_checks_are_not_rerun_for_a_decided_change_request() -> None:
+    from app.core.errors import ConflictError
+
+    merged = SimpleNamespace(id=uuid.uuid4(), status="merged", project_id=uuid.uuid4())
+    db = _Session({ChangeRequest: merged})
+
+    with pytest.raises(ConflictError) as refused:
+        consequences.rerun_checks(merged.id, CTX, db)  # type: ignore[arg-type]
+
+    assert refused.value.code == "decided"
