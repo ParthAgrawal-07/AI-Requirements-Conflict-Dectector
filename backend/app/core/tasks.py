@@ -121,6 +121,20 @@ def resume_waiting_task() -> list[str]:
         return [str(run_id) for run_id in resumed]
 
 
+@celery_app.task(name="analysis.recover")
+def recover_analysis_task() -> None:
+    """Retry analysis deliveries and reclaim expired extraction attempts (US-03)."""
+    from app.classification.llm_client import get_llm_client
+    from app.services.analysis_orchestrator import recover_analysis, send
+    from app.services.processing import expired_documents
+
+    with session_scope() as db:
+        recover_analysis(db, llm_configured=get_llm_client() is not None)
+        document_ids = expired_documents(db)
+    for document_id in document_ids:
+        send("documents.process", [str(document_id)])
+
+
 def _backoff(retries: int) -> int:
     return int(min(300, 10 * 2**retries))
 
@@ -134,17 +148,22 @@ def classify_pair_in_run_task(self: Task, run_id: str, pair_id: str) -> str:
     from app.models import CandidatePair, ClassificationStatus
     from app.services import analysis_orchestrator as orchestrator
 
+    run_uuid, pair_uuid = uuid.UUID(run_id), uuid.UUID(pair_id)
     llm = get_llm_client()
     with session_scope() as db:
+        if not orchestrator.work_pending(db, run_uuid, "pair", pair_uuid):
+            return "skipped"
         try:
             if llm is not None:
-                classify_candidate_pair(db, uuid.UUID(pair_id), llm, run_id=uuid.UUID(run_id))
+                classify_candidate_pair(db, pair_uuid, llm, run_id=run_uuid)
         except LLMUnavailableError as exc:
             if self.request.retries < (self.max_retries or 0):
                 raise self.retry(exc=exc, countdown=_backoff(self.request.retries)) from exc
             db.rollback()
-            pair = db.get(CandidatePair, uuid.UUID(pair_id))
-            if pair is not None:  # gave up: recorded, never dropped (G1)
+            pair = db.get(CandidatePair, pair_uuid, with_for_update=True)
+            if (
+                pair is not None and pair.classification_status is ClassificationStatus.PENDING
+            ):  # gave up: recorded, never dropped (G1)
                 pair.classification_status = ClassificationStatus.FAILED
                 pair.last_error = "provider_unavailable"
                 db.commit()
@@ -152,8 +171,8 @@ def classify_pair_in_run_task(self: Task, run_id: str, pair_id: str) -> str:
             db.rollback()
         except AppError:  # e.g. the project went back to Setup
             db.rollback()
-        outcome = orchestrator.pair_outcome(db, uuid.UUID(pair_id))
-        orchestrator.record(db, uuid.UUID(run_id), "pair", outcome)
+        outcome = orchestrator.pair_outcome(db, pair_uuid)
+        orchestrator.record(db, run_uuid, "pair", pair_uuid, outcome)
         return outcome
 
 
@@ -165,12 +184,15 @@ def check_requirement_in_run_task(self: Task, run_id: str, requirement_id: str) 
     from app.classification.tasks import classify_requirement
     from app.services import analysis_orchestrator as orchestrator
 
+    run_uuid, requirement_uuid = uuid.UUID(run_id), uuid.UUID(requirement_id)
     llm = get_llm_client()
     budget = False
     with session_scope() as db:
+        if not orchestrator.work_pending(db, run_uuid, "check", requirement_uuid):
+            return "skipped"
         try:
             if llm is not None:
-                classify_requirement(db, uuid.UUID(requirement_id), llm, run_id=uuid.UUID(run_id))
+                classify_requirement(db, requirement_uuid, llm, run_id=run_uuid)
         except LLMUnavailableError as exc:
             if self.request.retries < (self.max_retries or 0):
                 raise self.retry(exc=exc, countdown=_backoff(self.request.retries)) from exc
@@ -180,6 +202,6 @@ def check_requirement_in_run_task(self: Task, run_id: str, requirement_id: str) 
             budget = True
         except AppError:
             db.rollback()
-        outcome = "budget" if budget else orchestrator.check_outcome(db, uuid.UUID(requirement_id))
-        orchestrator.record(db, uuid.UUID(run_id), "check", outcome)
+        outcome = "budget" if budget else orchestrator.check_outcome(db, requirement_uuid)
+        orchestrator.record(db, run_uuid, "check", requirement_uuid, outcome)
         return outcome

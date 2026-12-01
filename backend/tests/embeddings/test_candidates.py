@@ -280,3 +280,28 @@ def test_two_runs_at_once_share_one_pair(
     assert (earlier.created, later.created) == (1, 0)
     assert earlier.pending == [pair.id]
     assert later.pending == []
+
+
+def test_edited_pair_below_threshold_no_longer_blocks_approval(
+    db_session: Session,
+    project: Project,
+    add_document: Callable[..., list[Requirement]],
+) -> None:
+    from app.services.lifecycle import readiness
+
+    a, _ = add_document(project, TIMEOUT_A, TIMEOUT_B)
+    generate_candidates(db_session, project.id, threshold=0.3)
+    (pair,) = pairs(db_session)
+    pair.classification_status = ClassificationStatus.DONE
+    pair.a_version = pair.b_version = 1
+    a.current_version = a.single_checked_version = 2
+    db_session.commit()
+    assert not readiness(db_session, a).analysis_current
+
+    result = generate_candidates(db_session, project.id, requirement_ids=[a.id], threshold=1.0)
+
+    assert not result.pending
+    assert not pair.is_active and db_session.get(CandidatePair, pair.id) is not None
+    assert readiness(db_session, a).analysis_current
+    assert generate_candidates(db_session, project.id, threshold=0.3).pending == [pair.id]
+    assert pair.is_active

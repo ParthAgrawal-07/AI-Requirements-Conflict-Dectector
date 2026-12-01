@@ -148,6 +148,7 @@ No context is backfilled: projects that `0004` created as `active` keep `context
 | filename | varchar | Original uploaded filename |
 | format | varchar | pdf / docx / txt / reqif — FR-01 |
 | status | varchar | queued / processing / done / failed — FR-02, US-03 |
+| processing_token, processing_lease_until | UUID, timestamp with time zone, nullable | Identifies the worker claim allowed to commit extraction progress and output (0013) |
 | workspace_id | UUID (FK) | Access scoping — FR-38 |
 | uploaded_by | UUID (FK -> users) | Provenance — FR-05 |
 | uploaded_at | timestamp | |
@@ -193,6 +194,15 @@ No context is backfilled: projects that `0004` created as `active` keep `context
 | requirement_b_id | UUID (FK) | |
 | similarity_score | float | Above configurable threshold — FR-09, FR-10 |
 | generated_at | timestamp | |
+| is_active | boolean | Whether the pair is still part of analysis. Retired pairs keep their finding references (0013). |
+
+### analysis_work_items
+
+| Column | Type | Notes |
+|---|---|---|
+| run_id, kind, subject_id | UUID, varchar, UUID (composite PK) | One item per pair or single check in an analysis run (0013) |
+| outcome | varchar, nullable | done or failed. NULL while pending, including when the run is waiting for budget. |
+| next_dispatch_at | timestamp with time zone, nullable | Expiration of a delivery lease. NULL means the item is ready to dispatch. |
 
 ### findings
 

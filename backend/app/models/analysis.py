@@ -56,6 +56,7 @@ class CandidatePair(UUIDPrimaryKeyMixin, Base):
     requirement_b_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("requirements.id", ondelete="CASCADE")
     )
+    is_active: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     similarity_score: Mapped[float] = mapped_column(Float)  # cosine similarity (FR-09, FR-10)
     generated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -280,3 +281,26 @@ class AnalysisRun(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     error_message: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AnalysisWorkItem(Base):
+    """A durable pair classification or single check in an analysis run (US-03, US-31)."""
+
+    __tablename__ = "analysis_work_items"
+    __table_args__ = (
+        CheckConstraint("kind IN ('pair', 'check')", name="kind_values"),
+        CheckConstraint("outcome IN ('done', 'failed')", name="outcome_values"),
+        Index(
+            "ix_analysis_work_items_pending",
+            "next_dispatch_at",
+            postgresql_where=text("outcome IS NULL"),
+        ),
+    )
+
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("analysis_runs.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String(5), primary_key=True)
+    subject_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    outcome: Mapped[str | None] = mapped_column(String(6))
+    next_dispatch_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -23,7 +23,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -111,18 +111,22 @@ def generate_candidates(
             best[key] = max(best.get(key, -1.0), neighbour.similarity)
 
     result = CandidateResult()
-    if not best:
-        return result
-
-    existing = {
-        (pair.requirement_a_id, pair.requirement_b_id): pair
-        for pair in db.scalars(
-            select(CandidatePair).where(
-                CandidatePair.requirement_a_id.in_({a for a, _ in best}),
+    source_ids = [row.id for row in sources]
+    existing = {}
+    for stored in db.scalars(
+        select(CandidatePair).where(
+            or_(
+                CandidatePair.requirement_a_id.in_(source_ids),
+                CandidatePair.requirement_b_id.in_(source_ids),
             )
         )
-        if (pair.requirement_a_id, pair.requirement_b_id) in best
-    }
+    ):
+        key = (stored.requirement_a_id, stored.requirement_b_id)
+        if key in best:
+            existing[key] = stored
+        elif (stored.a_version, stored.b_version) != (versions.get(key[0]), versions.get(key[1])):
+            # Retire obsolete work without deleting the pair or its audit/finding history.
+            stored.is_active = False
 
     new_rows: list[tuple[uuid.UUID, uuid.UUID, float]] = []
     pending_keys: list[tuple[uuid.UUID, uuid.UUID]] = []
@@ -134,6 +138,7 @@ def generate_candidates(
             new_rows.append((a, b, similarity))
             pending_keys.append((a, b))
             continue
+        pair.is_active = True
         pair.similarity_score = similarity
         classified = (pair.a_version, pair.b_version)
         current = (versions.get(a), versions.get(b))

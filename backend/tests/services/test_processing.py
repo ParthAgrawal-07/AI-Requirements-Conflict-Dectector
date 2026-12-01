@@ -504,3 +504,27 @@ class TestSectionsAndProjectContext:
         assert process_document(db_session, document.id, storage=storage) is ProcessingOutcome.DONE
         assert refreshed(db_session, document).status is DocumentStatus.DONE
         assert len(requirements_of(db_session, document)) == 2  # the actor line is narrative
+
+
+def test_duplicate_delivery_cannot_replace_an_active_extraction(
+    db_session: Session,
+    storage: LocalFileStorage,
+    make_stored_document: MakeDoc,
+) -> None:
+    from app.ingestion import ingest_document
+
+    document = make_stored_document(make_docx("REQ-1: The system shall display reports."))
+    calls = []
+
+    def extract(path: str) -> SegmentationResult:
+        duplicate = process_document(db_session, document.id, storage=storage)
+        calls.append(duplicate)
+        return ingest_document(path)
+
+    assert (
+        process_document(db_session, document.id, storage=storage, extract=extract)
+        is ProcessingOutcome.DONE
+    )
+    assert calls == [ProcessingOutcome.SKIPPED]
+    assert len(requirements_of(db_session, document)) == 1
+    assert document.processing_token is None and document.processing_lease_until is None

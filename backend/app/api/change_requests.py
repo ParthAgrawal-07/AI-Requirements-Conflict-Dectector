@@ -319,6 +319,8 @@ class ReviewCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     decision: ReviewDecision
+    proposal_revision: int = Field(ge=1)
+    base_version: int = Field(ge=1)
     rationale: str | None = Field(default=None, max_length=4000)
     comments: list[InlineComment] = Field(default_factory=list, max_length=20)
 
@@ -488,6 +490,8 @@ def create_review(
         ctx,
         change_request,
         decision=body.decision,
+        proposal_revision=body.proposal_revision,
+        base_version=body.base_version,
         rationale=body.rationale,
         inline=[c.model_dump() for c in body.comments],
     )

@@ -5,7 +5,7 @@ import json
 from collections.abc import Callable
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app.classification.classifier import Classifier, as_input
@@ -21,7 +21,10 @@ from app.models import (
     ProjectContext,
     ProjectStatus,
     Requirement,
+    RequirementOrigin,
+    Workspace,
 )
+from tests.conftest import _run_migrations
 
 
 def _reply(category: str) -> str:
@@ -135,3 +138,54 @@ def test_single_requirement_classification_validates_the_details() -> None:
     )
 
     assert output.vague_terms == ["quickly"]
+
+
+def test_pair_response_is_discarded_when_requirement_changes_during_model_call(
+    scratch_engine: Engine,
+) -> None:
+    _run_migrations(scratch_engine)
+    with Session(scratch_engine, expire_on_commit=False) as setup:
+        workspace = Workspace(name="Classifier timing")
+        setup.add(workspace)
+        setup.flush()
+        project = Project(
+            workspace_id=workspace.id, name="Classifier timing", status=ProjectStatus.ACTIVE
+        )
+        setup.add(project)
+        setup.flush()
+        first = Requirement(
+            project_id=project.id, origin=RequirementOrigin.POST, body="Reports run Mondays."
+        )
+        second = Requirement(
+            project_id=project.id, origin=RequirementOrigin.POST, body="Reports run Tuesdays."
+        )
+        setup.add_all([first, second])
+        setup.flush()
+        a, b = CandidatePair.ordered(first.id, second.id)
+        candidate = CandidatePair(requirement_a_id=a, requirement_b_id=b, similarity_score=0.9)
+        setup.add(candidate)
+        setup.commit()
+        pair_id, first_id = candidate.id, first.id
+
+    class InterleavedResponse(FakeTransport):
+        def send(self, system: str, user: str) -> str:
+            assert "Mondays" in user
+            with Session(scratch_engine) as editor:
+                requirement = editor.get(Requirement, first_id)
+                assert requirement is not None
+                requirement.body = "Reports run Tuesdays."
+                requirement.current_version = 2
+                editor.commit()
+            return super().send(system, user)
+
+    with Session(scratch_engine) as worker:
+        assert (
+            classify_candidate_pair(
+                worker, pair_id, LLMClient(InterleavedResponse([_reply("Conflicting")]))
+            )
+            is None
+        )
+        assert worker.scalars(select(Finding)).all() == []
+        fresh = FakeTransport([_reply("None")])
+        assert classify_candidate_pair(worker, pair_id, LLMClient(fresh)) is None
+        assert len(fresh.calls) == 1 and "Mondays" not in fresh.calls[0][1]

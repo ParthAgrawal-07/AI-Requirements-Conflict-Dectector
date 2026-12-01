@@ -334,7 +334,12 @@ CASES = [
     Case(
         "POST",
         "/api/v1/change-requests/{change_request_id}/reviews",
-        lambda _: {"decision": "comment", "rationale": "Reads well."},
+        lambda _: {
+            "decision": "comment",
+            "proposal_revision": 1,
+            "base_version": 1,
+            "rationale": "Reads well.",
+        },
     ),
     Case(
         "POST",

@@ -80,6 +80,7 @@ EXPECTED_TABLES = {
     # Sprint 6 (0012a_srs_documents)
     "srs_documents",
     "srs_sections",
+    "analysis_work_items",
 }
 
 

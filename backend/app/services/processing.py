@@ -28,10 +28,11 @@ on the event always sees the state the event describes. Events are hints; pollin
 import logging
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
 from celery.exceptions import SoftTimeLimitExceeded
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.context import service as context_service
@@ -53,6 +54,7 @@ from app.models import (
 )
 from app.realtime import bus
 from app.realtime.events import analysis_progress
+from app.services.baselines import advance_revision
 from app.services.storage import LocalFileStorage, get_storage
 
 logger = logging.getLogger(__name__)
@@ -63,6 +65,8 @@ MAX_LOCATION_LENGTH = 64  # requirements.location is VARCHAR(64)
 PROGRESS_STARTED = 10
 PROGRESS_EXTRACTED = 60
 PROGRESS_DONE = 100
+# Outlast the Celery hard timeout so a healthy worker never loses its claim mid-task.
+PROCESSING_LEASE = timedelta(minutes=25)
 
 
 class Stage(StrEnum):
@@ -97,7 +101,12 @@ def process_document(
     storage = storage or get_storage()
 
     # FOR UPDATE serialises concurrent deliveries of the same task for the claim step only.
-    document = db.scalar(select(Document).where(Document.id == document_id).with_for_update())
+    document = db.scalar(
+        select(Document)
+        .where(Document.id == document_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     if document is None:
         db.rollback()
         logger.warning("Processing skipped: document %s no longer exists", document_id)
@@ -107,6 +116,13 @@ def process_document(
         logger.info("Processing skipped: document %s is already %s", document_id, document.status)
         return ProcessingOutcome.SKIPPED
 
+    now = datetime.now(UTC)
+    if document.processing_lease_until is not None and document.processing_lease_until > now:
+        db.rollback()
+        return ProcessingOutcome.SKIPPED
+    token = uuid.uuid4()
+    document.processing_token = token
+    document.processing_lease_until = now + PROCESSING_LEASE
     document.status = DocumentStatus.PROCESSING
     document.progress_percent = PROGRESS_STARTED
     document.error_message = None
@@ -115,15 +131,49 @@ def process_document(
 
     try:
         result = _extract(document, storage, extract)
+        if _lock_claim(db, document_id, token) is None:
+            return ProcessingOutcome.SKIPPED
         _mark_extracted(db, document)
+        if _lock_claim(db, document_id, token) is None:
+            return ProcessingOutcome.SKIPPED
         _persist(db, document, result)
     except _StageFailure as failure:
-        return _fail(db, document_id, failure.stage, failure.message)
+        return _fail(db, document_id, token, failure.stage, failure.message)
     _announce(document, None)
 
     logger.info("Processed document %s: %d requirements", document_id, len(result.requirements))
     _draft_project_context(db, document_id, result.sections)
     return ProcessingOutcome.DONE
+
+
+def _lock_claim(db: Session, document_id: uuid.UUID, token: uuid.UUID) -> Document | None:
+    document = db.scalar(
+        select(Document)
+        .where(Document.id == document_id, Document.processing_token == token)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if document is None:
+        db.rollback()
+    return document
+
+
+def expired_documents(db: Session) -> list[uuid.UUID]:
+    """Processing attempts a dead worker left behind (including pre-lease rows)."""
+    return list(
+        db.scalars(
+            select(Document.id)
+            .where(
+                Document.status == DocumentStatus.PROCESSING,
+                or_(
+                    Document.processing_lease_until.is_(None),
+                    Document.processing_lease_until <= datetime.now(UTC),
+                ),
+            )
+            .order_by(Document.updated_at)
+            .limit(100)
+        )
+    )
 
 
 def _extract(
@@ -195,7 +245,10 @@ def _persist(db: Session, document: Document, result: SegmentationResult) -> Non
             for row in rows
         )
         db.add_all(_section_row(document, section) for section in result.sections)
+        if document.import_mode is ImportMode.BASELINE:
+            advance_revision(db, document.project_id)
         document.status = DocumentStatus.DONE
+        document.processing_token = document.processing_lease_until = None
         document.progress_percent = PROGRESS_DONE
         db.commit()
     except _StageFailure:
@@ -273,15 +326,19 @@ def _draft_project_context(
         logger.exception("Could not draft the project brief from document %s", document_id)
 
 
-def _fail(db: Session, document_id: uuid.UUID, stage: Stage, message: str) -> ProcessingOutcome:
+def _fail(
+    db: Session, document_id: uuid.UUID, token: uuid.UUID, stage: Stage, message: str
+) -> ProcessingOutcome:
     db.rollback()
-    document = db.get(Document, document_id)
-    if document is not None:
-        document.status = DocumentStatus.FAILED
-        document.progress_percent = 0
-        document.error_message = f"[{stage.value}] {message}"
-        db.commit()
-        _announce(document, stage)
+    document = _lock_claim(db, document_id, token)
+    if document is None:
+        return ProcessingOutcome.SKIPPED
+    document.status = DocumentStatus.FAILED
+    document.processing_token = document.processing_lease_until = None
+    document.progress_percent = 0
+    document.error_message = f"[{stage.value}] {message}"
+    db.commit()
+    _announce(document, stage)
     return ProcessingOutcome.FAILED
 
 

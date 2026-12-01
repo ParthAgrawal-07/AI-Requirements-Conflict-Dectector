@@ -247,10 +247,13 @@ def review(
     change_request: ChangeRequest,
     *,
     decision: str,
+    proposal_revision: int,
+    base_version: int,
     rationale: str | None = None,
     inline: list[dict[str, object]] | None = None,
 ) -> Review:
-    """Record a review (committed). The caller recomputes the status and announces it."""
+    """Record a review of the exact proposal and base the reviewer saw (FR-98)."""
+    db.refresh(change_request, with_for_update=True)
     if change_request.status not in ACTIVE or change_request.status == DRAFT:
         raise ConflictError("Only an open change request can be reviewed", code="not_open")
     if decision == APPROVE and ctx.user.id == change_request.proposer_id:
@@ -259,6 +262,14 @@ def review(
         )
     if decision == REQUEST_CHANGES and not (rationale and rationale.strip()):
         raise BadRequestError("Say what should change", code="rationale_required")
+    if (proposal_revision, base_version) != (
+        change_request.proposal_revision,
+        change_request.base_version,
+    ):
+        raise ConflictError(
+            "The proposal or its base changed. Review the current version and submit again.",
+            code="review_revision_changed",
+        )
     proposal = change_request.proposed_body or ""
     record = Review(
         change_request_id=change_request.id,

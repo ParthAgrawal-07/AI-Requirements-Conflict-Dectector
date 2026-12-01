@@ -234,6 +234,8 @@ describe("ChangeRequestPage", () => {
     const post = calls.find((c) => c.method === "POST");
     expect(JSON.parse(String(post?.body))).toEqual({
       decision: "request_changes",
+      proposal_revision: change().proposal_revision,
+      base_version: change().base_version,
       rationale: "Cite the audit clause",
       comments: [{ field: "statement", start_offset: start, end_offset: start + 10, body: "Why 10 and not 15?" }],
     });

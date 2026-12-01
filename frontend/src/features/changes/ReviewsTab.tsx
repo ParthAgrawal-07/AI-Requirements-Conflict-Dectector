@@ -56,6 +56,10 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
   const notify = useToast();
   const [decision, setDecision] = useState<ReviewDecision>("approve");
   const [rationale, setRationale] = useState("");
+  const target = { id: change.id, revision: change.proposal_revision, baseVersion: change.base_version };
+  const [reviewTarget, setReviewTarget] = useState(target);
+  const revisionChanged = reviewTarget.id !== target.id ||
+    reviewTarget.revision !== target.revision || reviewTarget.baseVersion !== target.baseVersion;
   // The latest drafts, read when a send succeeds: only what was sent is cleared.
   const latest = useRef({ rationale, pending });
   latest.current = { rationale, pending };
@@ -109,10 +113,13 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
           aria-label="Your review"
           onSubmit={(event) => {
             event.preventDefault();
+            if (revisionChanged) return;
             const sent = { rationale, pending };
             submit.mutate(
               {
                 decision,
+                proposal_revision: reviewTarget.revision,
+                base_version: reviewTarget.baseVersion,
                 rationale: rationale.trim() || undefined,
                 comments: pending.map((p) => ({
                   field: "statement",
@@ -126,15 +133,28 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
                   // Edits made while the review was on its way are kept, not cleared with it.
                   if (latest.current.rationale === sent.rationale) setRationale("");
                   onPendingChange(latest.current.pending.filter((p) => !sent.pending.includes(p)));
-                  notify(`Review sent on revision ${change.proposal_revision}`, "success");
+                  notify(`Review sent on revision ${reviewTarget.revision}`, "success");
                 },
                 onError: (error) => notify(error instanceof ApiError ? error.message : "Could not send the review", "error"),
               },
             );
           }}
         >
-          <fieldset className="decision">
-            <legend>Your review of revision {change.proposal_revision}</legend>
+          {revisionChanged && (
+            <p role="alert">
+              The proposal changed. Read the current diff before starting a new review.{" "}
+              <Button type="button" onClick={() => {
+                setRationale("");
+                setDecision("approve");
+                onPendingChange([]);
+                setReviewTarget(target);
+              }}>
+                Start review of revision {target.revision}
+              </Button>
+            </p>
+          )}
+          <fieldset className="decision" disabled={revisionChanged}>
+            <legend>Your review of revision {reviewTarget.revision}</legend>
             {(Object.keys(DECISION_TEXT) as ReviewDecision[]).map((value) => (
               <label key={value} className="checkbox">
                 <input type="radio" name="decision" value={value} checked={decision === value} onChange={() => setDecision(value)} />
@@ -175,7 +195,7 @@ export function ReviewsTab({ change, reviews, canReview, pending, onPendingChang
             <p className="muted small">Select words in Files changed to comment on them.</p>
           )}
           <div className="row-actions">
-            <Button type="submit" variant="primary" loading={submit.isPending}>
+            <Button type="submit" variant="primary" disabled={revisionChanged} loading={submit.isPending}>
               Send review
             </Button>
           </div>

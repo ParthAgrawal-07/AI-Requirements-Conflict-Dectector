@@ -181,7 +181,7 @@ from the baseline (`deprecate`). It records `base_version`, the version the prop
 |---|---|---|
 | `PATCH /change-requests/{id}` | `rcr.open`, proposer only | `{proposed_body?, reason?, rebase?, open?}`: a new proposal revision (earlier approvals are dismissed), write it against the current version, or open a draft |
 | `GET /change-requests/{id}/reviews` | `view` | `{requests, reviews}`: who was asked and why, every review with its inline comments, `dismissed` when given on an earlier revision or base |
-| `POST /change-requests/{id}/reviews` | `rcr.review` | `{decision: approve\|request_changes\|comment, rationale?, comments?}`; `request_changes` needs a rationale, and a proposer cannot approve their own request (403) |
+| `POST /change-requests/{id}/reviews` | `rcr.review` | `{decision: approve\|request_changes\|comment, proposal_revision, base_version, rationale?, comments?}`; `request_changes` needs a rationale, and a proposer cannot approve their own request (403). A changed proposal or base returns 409 `review_revision_changed`. |
 | `POST /change-requests/{id}/reviewers` | `rcr.open`; the proposer, or a holder of `rcr.merge` | `{reviewer_id}`: ask another member |
 | `GET /change-requests/{id}/agreement` | `view` | `{mergeable, unmet: [{code, message}]}`: the merge box |
 | `POST /change-requests/{id}/merge` | `rcr.merge` | `{accepted_risk_reason?}`; `409 merge_blocked` with the unmet conditions in `details` |

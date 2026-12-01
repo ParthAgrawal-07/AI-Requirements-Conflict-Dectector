@@ -408,7 +408,7 @@ classDiagram
     +process_document(db, document_id, storage, extract) ProcessingOutcome
     -_extract(document, storage, extract) list
     -_persist(db, document, extracted)
-    -_fail(db, document_id, stage, message) ProcessingOutcome
+    -_fail(db, document_id, token, stage, message) ProcessingOutcome
     -_to_row(document_id, index, item) Requirement
   }
   class ProcessingOutcome {
@@ -582,6 +582,8 @@ Contract notes:
 - `ImpactAnalyzer.analyse` is **read-only**: it embeds the proposed text and reports affected requirements without saving, which is how US-11 shows impact *before* the edit is committed.
 
 ---
+
+Analysis runs persist one work item per pair or single check. A delivery lease allows a retry after queue or worker failure. Terminal outcomes update the item and its run counters in one transaction. The worker validates both requirement versions under row locks before saving a pair finding.
 
 ## 5. State Machines
 

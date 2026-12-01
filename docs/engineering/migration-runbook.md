@@ -74,3 +74,12 @@ accounts are parked in a "Recovered users" workspace) — it is for emergencies,
 | a SQL error inside `0004` (`null value in column`, `violates … constraint`) | real data has a shape the backfill did not expect | rehearse on a copy (above) and fix the data or the migration |
 | `ModuleNotFoundError` / `ImportError` at start | a dependency missing from `requirements.txt` | add it and rebuild |
 | the API starts but `/health/ready` fails | database or Redis URL/credentials | check the service's environment variables |
+
+
+### Analysis work and document claims (0013)
+
+Apply the migration before starting workers built from this revision. Verify that
+`analysis_work_items` exists and that Celery Beat is running `analysis.recover`.
+The recovery task reconstructs outstanding work for older runs from the current candidate
+and check state. Extraction attempts from before the migration have no lease and are eligible
+for recovery. The migration retains historical pairs and marks obsolete AI findings and consequence reports stale.
