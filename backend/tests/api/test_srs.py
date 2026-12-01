@@ -320,3 +320,52 @@ def test_one_draft_at_a_time_and_another_workspace_sees_nothing(
         == "discarded"
     )
     assert db_session.get(SrsDocument, draft["id"]) is not None
+
+
+# ── a chosen baseline and the open-items report ────────────────────────────────────────────
+def test_readiness_and_open_items_for_a_chosen_baseline(
+    client: TestClient, db_session: Session, project: Project, user: User, manager: User,
+    baseline: list[Requirement], make_project: Callable[..., Project],
+) -> None:  # fmt: skip
+    frozen = client.post(url("projects", project.id, "baselines"), json={"label": "v1.0"},
+                         headers=headers_for(manager))  # fmt: skip
+    assert frozen.status_code == 201, frozen.text
+    baseline_id = frozen.json()["id"]
+    readiness = url("projects", project.id, "srs", "readiness")
+
+    chosen = client.get(readiness, params={"baseline_id": baseline_id}, headers=headers_for(user))
+
+    assert chosen.status_code == 200
+    assert chosen.json()["baseline_id"] == baseline_id
+    assert chosen.json()["baseline_revision"] == frozen.json()["baseline_revision"]
+    assert chosen.json()["requirements"] == 3
+    unknown = client.get(readiness, params={"baseline_id": str(uuid.uuid4())},
+                         headers=headers_for(user))  # fmt: skip
+    assert unknown.status_code == 404
+    other = make_project()
+    foreign = client.get(url("projects", other.id, "srs", "readiness"),
+                         params={"baseline_id": baseline_id}, headers=headers_for(user))  # fmt: skip
+    assert foreign.status_code == 404  # a baseline of another project is not found here
+
+    draft = start(client, project, user, baseline_id=baseline_id)
+    report = url("srs", draft["id"], "open-items")
+    md = client.get(report, headers=headers_for(user))
+    assert md.status_code == 200 and md.headers["content-type"].startswith("text/markdown")
+    assert 'filename="open-items-rev' in md.headers["content-disposition"]
+    assert "v1.0" in md.text
+    as_json = client.get(report, params={"format": "json"}, headers=headers_for(user))
+    assert as_json.headers["content-type"] == "application/json"
+    assert isinstance(as_json.json(), dict)
+    pdf = client.get(report, params={"format": "pdf"}, headers=headers_for(user))
+    assert pdf.headers["content-type"] == "application/pdf" and pdf.content.startswith(b"%PDF")
+
+
+def test_the_open_items_report_of_a_draft_without_a_baseline(
+    client: TestClient, project: Project, user: User, baseline: list[Requirement]
+) -> None:
+    draft = start(client, project, user)
+
+    md = client.get(url("srs", draft["id"], "open-items"), headers=headers_for(user))
+
+    assert md.status_code == 200
+    assert md.headers["content-disposition"].endswith('open-items-rev0.md"')

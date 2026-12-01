@@ -15,6 +15,7 @@ from app.models import (
     ChangeRequest,
     Finding,
     FindingCategory,
+    Issue,
     Project,
     Requirement,
     RequirementState,
@@ -355,3 +356,34 @@ def test_change_request_decision_endpoint(
     body: dict[str, Any] = client.get(url("change-requests", change.id, "decision"),
                                       headers=headers_for(people["viewer"])).json()  # fmt: skip
     assert body["is_default"] and body["owners"][0]["id"] == str(people["riya"].id)
+
+
+def test_issue_decision_endpoint(
+    client: TestClient, db_session: Session, project: Project, people: dict[str, User]
+) -> None:
+    issue = Issue(project_id=project.id, number=1, title="Session length")
+    db_session.add(issue)
+    db_session.commit()
+
+    response = client.get(url("issues", issue.id, "decision"),
+                          headers=headers_for(people["viewer"]))  # fmt: skip
+
+    assert response.status_code == 200
+    body: dict[str, Any] = response.json()
+    assert body["sentence"].startswith("Decides: ")
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        ({"match_category": "Duplicate"}, {"match_category": "Duplicate"}),
+        ({"match_category": None}, {"match_category": None}),
+        ({"priority": 3}, {"priority": 3}),
+    ],
+)
+def test_rule_changes_carry_only_the_fields_sent(
+    fields: dict[str, Any], expected: dict[str, Any]
+) -> None:
+    from app.api.decision_rules import RuleFields
+
+    assert RuleFields.model_validate(fields).changes() == expected

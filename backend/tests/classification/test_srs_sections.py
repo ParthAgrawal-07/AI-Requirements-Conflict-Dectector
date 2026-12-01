@@ -82,3 +82,10 @@ def test_a_rule_breaking_reply_is_asked_again_then_given_up() -> None:
 def test_no_model_budget_means_the_section_is_unavailable() -> None:
     with pytest.raises(SectionUnavailable, match="budget"):
         write(FakeTransport([reply("x")]), budget=CountingBudget(0))
+
+
+def test_an_unavailable_model_means_the_section_is_unavailable() -> None:
+    with pytest.raises(SectionUnavailable) as error:
+        write(FakeTransport([]))  # no replies: the provider is unavailable
+    assert error.value.reason == "LLMUnavailableError"
+    assert error.value.key == "1.2_scope" and error.value.llm_calls == 1
