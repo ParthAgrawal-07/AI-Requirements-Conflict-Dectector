@@ -5,6 +5,7 @@ import { usePermissions } from "../../app/usePermissions";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
+import { SourceBadge } from "../../components/SourceBadge";
 import { useToast } from "../../components/Toast";
 import { ReviewActions } from "../review/ReviewActions";
 import { SeverityControl } from "./SeverityControl";
@@ -120,6 +121,19 @@ function ClarificationPanel({ projectId, finding, clarification }: { projectId: 
 /** A finding side by side (US-05, US-07): both requirements with the problem clause highlighted,
  *  the explanation, what is vague or missing, and how sure the analysis is; then its clarification
  *  question (US-09) and the review actions (US-10). */
+/** Who produced the finding, from its actual source (NFR-17): a rule or a person's concern is
+ *  never presented as model output (review B23). */
+function Provenance({ finding }: { finding: Finding }) {
+  if (finding.source === "Rule") return <>Found by a rule check of the stated values, without AI.</>;
+  if (finding.source === "Person") return <>Raised by a project member.</>;
+  return (
+    <>
+      Produced by AI analysis{finding.context_version ? ` with project context v${finding.context_version}` : ""}
+      {finding.prompt_version ? ` · prompts ${finding.prompt_version}` : ""}.
+    </>
+  );
+}
+
 export function FindingDrawer({ projectId, findingId, onClose }: FindingDrawerProps) {
   const finding = useFinding(findingId);
   const data = finding.data;
@@ -133,10 +147,10 @@ export function FindingDrawer({ projectId, findingId, onClose }: FindingDrawerPr
             <Badge tone={data.category === "Conflicting" ? "conflict" : "proposed"} icon={CATEGORY_ICONS[data.category]}>
               {data.category}
             </Badge>{" "}
-            <strong>{data.confidence_percent}% confidence</strong> <Badge tone="ai">AI analysis</Badge>
+            {data.source === "AI" && <strong>{data.confidence_percent}% confidence</strong>} <SourceBadge source={data.source} />
           </p>
           <SeverityControl projectId={projectId} finding={data} />
-          {data.low_confidence && (
+          {data.source === "AI" && data.low_confidence && (
             <p className="low-confidence" role="note">
               <span aria-hidden="true">⚠ </span>Low confidence — recommend manual review
             </p>
@@ -164,8 +178,7 @@ export function FindingDrawer({ projectId, findingId, onClose }: FindingDrawerPr
             </>
           )}
           <p className="muted small">
-            Produced by AI analysis{data.context_version ? ` with project context v${data.context_version}` : ""}
-            {data.prompt_version ? ` · prompts ${data.prompt_version}` : ""}. People decide what to do with it.
+            <Provenance finding={data} /> People decide what to do with it.
           </p>
           {data.clarification && (
             <ClarificationPanel projectId={projectId} finding={data} clarification={data.clarification} />

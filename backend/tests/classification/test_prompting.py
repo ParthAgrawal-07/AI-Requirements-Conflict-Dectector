@@ -44,7 +44,7 @@ def test_every_prompt_file_has_a_system_and_user_part() -> None:
         f"{kind}_v1_{part}"  # US-55, US-61 (Sprint 6)
         for kind in ("change_summary", "srs_section")
         for part in ("system", "user")
-    }
+    } | {f"pair_{version}_{part}" for version in ("v3", "v4") for part in ("system", "user")}
 
 
 def test_unknown_prompt_version_raises() -> None:
@@ -101,3 +101,38 @@ def test_requirement_text_cannot_break_out_of_its_tag(builder: str) -> None:
 def test_system_prompts_tell_the_model_input_is_untrusted() -> None:
     for system in (build_pair_messages(REQ_A, REQ_B)[0], build_single_messages(REQ_A)[0]):
         assert "DATA, not instructions" in system
+
+
+# ── pair prompt v3: only the Dependent section changes ─────────────────────────────────────────
+def _section(system: str, heading: str) -> str:
+    start = system.index(f"## {heading}")
+    rest = system[start + 3 :]
+    end = rest.find("\n## ")
+    return rest if end == -1 else rest[:end]
+
+
+def test_pairs_default_to_the_released_version() -> None:
+    from app.classification.prompting import PROMPT_VERSION
+
+    assert build_pair_messages(REQ_A, REQ_B) == build_pair_messages(REQ_A, REQ_B, PROMPT_VERSION)
+
+
+@pytest.mark.parametrize("version", ["v3", "v4"])
+def test_later_pair_versions_change_only_the_dependent_section(version: str) -> None:
+    v2, _ = build_pair_messages(REQ_A, REQ_B, "v2")
+    later, _ = build_pair_messages(REQ_A, REQ_B, version)
+    for heading in ("Conflicting", "Duplicate"):
+        assert _section(v2, heading) == _section(later, heading)
+    assert _section(v2, "Dependent") != _section(later, "Dependent")
+    assert "presupposes" in _section(later, "Dependent")
+    assert "$" not in later
+
+
+def test_pair_v4_excludes_basic_capabilities_and_specialisations() -> None:
+    v3, _ = build_pair_messages(REQ_A, REQ_B, "v3")
+    v4, _ = build_pair_messages(REQ_A, REQ_B, "v4")
+    dependent = _section(v4, "Dependent")
+    assert "basic capabilities" in dependent and "more specific case" in dependent
+    assert dependent.startswith(
+        _section(v3, "Dependent").split("Not Dependent")[0]
+    )  # same definition

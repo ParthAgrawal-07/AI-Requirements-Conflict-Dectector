@@ -25,7 +25,15 @@ from app.classification.schemas import (
 )
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v2"  # pair classification
+# Per-section overrides for pair prompt versions: v3 only rewrites the Dependent section
+# (presupposition), so Conflicting and Duplicate — precision 1.00 in the live run — keep their v1
+# text. Switched on only once it is measured.
+PAIR_SECTION_OVERRIDES: dict[str, tuple[tuple[str, str], ...]] = {
+    "v3": (("dependent", "v2"),),
+    # v4: v3 plus no dependence on basic capabilities or on a more general requirement
+    "v4": (("dependent", "v3"),),
+}
 
 # Sprint 2 (US-05): one section per category in prompts/<category>_v1.txt, composed into the v2
 # system prompts — the pair prompt holds the three pair categories, the single prompt the two
@@ -48,11 +56,17 @@ def load_prompt(name: str, version: str = PROMPT_VERSION) -> Template:
 
 
 @cache
-def category_guidance(sections: tuple[str, ...], version: str = SECTION_VERSION) -> str:
-    """The category sections of a system prompt, in order (``prompts/<name>_<version>.txt``)."""
+def category_guidance(
+    sections: tuple[str, ...],
+    version: str = SECTION_VERSION,
+    overrides: tuple[tuple[str, str], ...] = (),
+) -> str:
+    """The category sections of a system prompt, in order (``prompts/<name>_<version>.txt``);
+    ``overrides`` gives single sections another version, e.g. ``(("dependent", "v2"),)``."""
     parts = []
+    by_section = dict(overrides)
     for name in sections:
-        path = PROMPTS_DIR / f"{name}_{version}.txt"
+        path = PROMPTS_DIR / f"{name}_{by_section.get(name, version)}.txt"
         if not path.is_file():
             raise FileNotFoundError(f"No category prompt {name!r} for version {version!r}")
         parts.append(path.read_text(encoding="utf-8").strip())
@@ -109,14 +123,18 @@ def _pack(context_pack: str) -> str:
 def build_pair_messages(
     a: RequirementInput,
     b: RequirementInput,
-    version: str = PROMPT_VERSION,
+    version: str | None = None,
     *,
     context_pack: str = "",
 ) -> tuple[str, str]:
-    """``context_pack`` is the rendered ``<project_context>`` block (``ContextPack.text``), or ""."""
+    """``context_pack`` is the rendered ``<project_context>`` block (``ContextPack.text``), or "".
+    ``version`` defaults to :data:`PROMPT_VERSION`."""
+    version = version or PROMPT_VERSION
     system = load_prompt("pair_system", version).substitute(
         output_schema=_schema_json(PairClassificationOutput),
-        category_guidance=category_guidance(PAIR_SECTIONS),
+        category_guidance=category_guidance(
+            PAIR_SECTIONS, SECTION_VERSION, PAIR_SECTION_OVERRIDES.get(version, ())
+        ),
     )
     user = load_prompt("pair_user", version).substitute(
         context_pack=_pack(context_pack),

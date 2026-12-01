@@ -36,9 +36,14 @@ def as_input(requirement: Requirement) -> RequirementInput:
 
 
 class Classifier:
-    def __init__(self, llm: LLMClient, *, retries: int | None = None) -> None:
+    def __init__(
+        self, llm: LLMClient, *, retries: int | None = None, pair_version: str | None = None
+    ) -> None:
+        """``pair_version`` picks the pair prompt version (the benchmark compares them); by
+        default :data:`~app.classification.prompting.PROMPT_VERSION`."""
         self._llm = llm
         self._retries = get_settings().llm_output_retries if retries is None else retries
+        self._pair_version = pair_version
 
     def classify_pair(
         self,
@@ -48,7 +53,7 @@ class Classifier:
         pack: ContextPack = EMPTY_PACK,
         project_id: uuid.UUID | None = None,
     ) -> PairClassificationOutput:
-        system, user = build_pair_messages(a, b, context_pack=pack.text)
+        system, user = build_pair_messages(a, b, self._pair_version, context_pack=pack.text)
         return self._llm.complete_json(
             system, user, PairClassificationOutput, project_id=project_id, retries=self._retries
         )

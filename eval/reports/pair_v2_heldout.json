@@ -1,0 +1,53 @@
+{
+  "prompt_version": "v2",
+  "split": "heldout",
+  "similarity_threshold": 0.7,
+  "candidates": 27,
+  "llm_calls": 27,
+  "failed_items": 0,
+  "scores": {
+    "Conflicting": {
+      "tp": 8,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.889,
+      "recall": 1.0,
+      "f1": 0.941
+    },
+    "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "Dependent": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "dependent_direction_correct": "1/1",
+    "macro_f1": 0.98,
+    "confusion": {
+      "None->None": 13,
+      "Conflicting->Conflicting": 8,
+      "Duplicate->Duplicate": 4,
+      "Dependent->Dependent": 1,
+      "None->Conflicting": 1
+    }
+  },
+  "errors": [
+    {
+      "style": "post",
+      "pair": "P-06/P-14",
+      "truth": "None",
+      "predicted": "Conflicting",
+      "direction": null,
+      "dir": null
+    }
+  ]
+}

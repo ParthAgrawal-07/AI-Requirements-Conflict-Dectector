@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
@@ -47,6 +47,14 @@ export function IssueList() {
   });
   const page = issues.data;
   const base = `/w/${workspaceId}/p/${projectId}`;
+  // A page past the end (the list shrank under the filter or by other people's changes) would
+  // show "No issues here" with no pager to go back: step back to the last page (review B18).
+  const total = page?.total;
+  useEffect(() => {
+    if (total !== undefined && offset > 0 && offset >= total) {
+      setOffset(Math.max(0, Math.floor((total - 1) / PAGE) * PAGE));
+    }
+  }, [offset, total]);
 
   return (
     <div className="page">
@@ -79,7 +87,15 @@ export function IssueList() {
             </button>
           ))}
         </div>
-        <button type="button" className="pill" aria-pressed={mine} onClick={() => setMine(!mine)}>
+        <button
+          type="button"
+          className="pill"
+          aria-pressed={mine}
+          onClick={() => {
+            setMine(!mine);
+            setOffset(0);
+          }}
+        >
           Assigned to me
         </button>
         <label>
