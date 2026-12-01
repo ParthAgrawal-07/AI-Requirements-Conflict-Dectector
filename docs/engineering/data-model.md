@@ -65,6 +65,8 @@ the rows against `app/core/permissions.py`.
 `memberships`: `user_id`, `workspace_id`, `role_id` (RESTRICT — a role in use cannot be deleted),
 `stakeholder_group`, `joined_at`, `ended_at`. **At most one active membership per (user, workspace)** — a
 partial unique index `WHERE ended_at IS NULL`; ended rows are history, so rejoining never edits old rows.
+`member_permission_overrides`: PK `(membership_id, permission)`, `granted` (true = given on top of the role, false = taken away), `set_by`; cascades with the membership, so rejoining never restores them. `documents.archived_at/archived_by`: an uploaded SRS removed from the list (file deleted, requirements kept).
+
 `project_members`: PK `(project_id, user_id)`, optional `role_override_id` (project-level role, FR-79).
 
 ### 2.0d Columns added to existing tables
