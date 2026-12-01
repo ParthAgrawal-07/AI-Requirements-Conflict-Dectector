@@ -8,6 +8,7 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { useToast } from "../../components/Toast";
 import { useArchiveDocument, useDocuments, useProject } from "./api";
+import { UsagePanel } from "../usage/UsagePanel";
 import { DocumentProgressList, UploadDialog } from "./UploadDialog";
 
 /** Project home for Sprint 1: the project, its status, and its documents with live progress.
@@ -68,6 +69,10 @@ export function ProjectHomePage() {
           <Badge tone="proposed">Setup — analysis waits for the project context</Badge>
         )}
       </section>
+
+      <div style={{ marginBottom: 24 }}>
+        <UsagePanel projectId={projectId} />
+      </div>
 
       <section aria-label="Documents">
         <h2 style={{ fontSize: 18 }}>Documents</h2>
