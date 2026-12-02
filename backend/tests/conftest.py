@@ -45,12 +45,15 @@ def _resolve_test_database_url() -> str:
     explicit = os.environ.get("TEST_DATABASE_URL")
     if explicit:
         return _ensure_psycopg2_driver(explicit)
+
     base = os.environ.get(
         "DATABASE_URL",
         "postgresql://postgres:postgres@localhost:5432/requirements_conflict_detector",
     )
+
     if base.startswith("postgres://"):
         base = "postgresql://" + base.removeprefix("postgres://")
+
     url = make_url(_ensure_psycopg2_driver(base))
     return url.set(database=f"{url.database}_test").render_as_string(hide_password=False)
 
@@ -78,6 +81,27 @@ from app.services.users import create_user  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 TEST_PASSWORD = "correct-horse-battery-staple"
+
+
+class InMemorySnapshotStore:
+    """SnapshotStore without Redis; TTLs are not enforced."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, bytes] = {}
+
+    def get(self, name: str) -> bytes | None:
+        return self.values.get(name)
+
+    def set(self, name: str, value: bytes, *, ex: int, nx: bool = False) -> bool:
+        if nx and name in self.values:
+            return False
+
+        self.values[name] = value
+        return True
+
+    def release_lock(self, name: str, token: bytes) -> None:
+        if self.values.get(name) == token:
+            self.values.pop(name, None)
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -108,6 +132,7 @@ def followups(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, list[str]]]:
     monkeypatch.setattr(
         analysis_orchestrator, "send", lambda name, args, **options: sent.append((name, args))
     )
+
     from app.api.clarifications import celery_app
 
     monkeypatch.setattr(
@@ -121,10 +146,12 @@ def _ensure_database(url_str: str) -> None:
     """Create the target database if it does not exist yet."""
     url = make_url(_ensure_psycopg2_driver(url_str))
     admin = create_engine(url.set(database="postgres"), isolation_level="AUTOCOMMIT")
+
     try:
         with admin.connect() as conn:
             exists = conn.scalar(
-                text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": url.database}
+                text("SELECT 1 FROM pg_database WHERE datname = :n"),
+                {"n": url.database},
             )
             if not exists:
                 conn.execute(text(f'CREATE DATABASE "{url.database}"'))
@@ -135,6 +162,7 @@ def _ensure_database(url_str: str) -> None:
 def _run_migrations(engine: Engine, revision: str = "head") -> None:
     config = Config(str(BACKEND_DIR / "alembic.ini"))
     config.attributes["configure_logger"] = False
+
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, revision)
@@ -150,6 +178,7 @@ def _reset_schema(engine: Engine) -> None:
 def db_engine() -> Iterator[Engine]:
     """A migrated, empty PostgreSQL database. Built with Alembic, so migrations are exercised."""
     url = _ensure_psycopg2_driver(os.environ["DATABASE_URL"])
+
     try:
         _ensure_database(url)
     except OperationalError as exc:
@@ -157,6 +186,7 @@ def db_engine() -> Iterator[Engine]:
         if os.environ.get("REQUIRE_DB") == "1":
             pytest.fail(message)
         pytest.skip(message)
+
     engine = create_engine(url)
     _reset_schema(engine)
     _run_migrations(engine)
@@ -170,15 +200,18 @@ def scratch_engine() -> Iterator[Engine]:
     base = make_url(_ensure_psycopg2_driver(os.environ["DATABASE_URL"]))
     name = f"{base.database}_scratch_{uuid.uuid4().hex[:8]}"
     url = base.set(database=name).render_as_string(hide_password=False)
+
     try:
         _ensure_database(url)
     except OperationalError as exc:
         if os.environ.get("REQUIRE_DB") == "1":
             pytest.fail(f"PostgreSQL is not reachable: {exc.orig}")
         pytest.skip(f"PostgreSQL is not reachable: {exc.orig}")
+
     engine = create_engine(url)
     yield engine
     engine.dispose()
+
     admin = create_engine(base.set(database="postgres"), isolation_level="AUTOCOMMIT")
     with admin.connect() as conn:
         conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
@@ -200,6 +233,7 @@ def db_session(db_engine: Engine) -> Iterator[Session]:
         autoflush=False,
         expire_on_commit=False,
     )
+
     try:
         yield session
     finally:
@@ -228,6 +262,7 @@ def client(db_session: Session) -> Iterator[TestClient]:
     """
     from app.core.database import get_db
     from app.core.rate_limit import InMemoryRateLimiter, get_rate_limiter
+    from app.graph.snapshot_cache import SnapshotCache, get_snapshot_cache
     from app.main import app
 
     app.dependency_overrides[get_db] = lambda: db_session
@@ -238,13 +273,26 @@ def client(db_session: Session) -> Iterator[TestClient]:
 
     if get_rate_limiter not in app.dependency_overrides:
         app.dependency_overrides[get_rate_limiter] = fresh_limiter
+
+    snapshot_cache = SnapshotCache(InMemorySnapshotStore())
+
+    def fresh_snapshot_cache() -> SnapshotCache:
+        return snapshot_cache
+
+    if get_snapshot_cache not in app.dependency_overrides:
+        app.dependency_overrides[get_snapshot_cache] = fresh_snapshot_cache
+
     try:
         with TestClient(app) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
+
         if app.dependency_overrides.get(get_rate_limiter) is fresh_limiter:
             app.dependency_overrides.pop(get_rate_limiter)
+
+        if app.dependency_overrides.get(get_snapshot_cache) is fresh_snapshot_cache:
+            app.dependency_overrides.pop(get_snapshot_cache)
 
 
 # ── Factories ────────────────────────────────────────────────────────────────
@@ -270,7 +318,10 @@ def make_workspace(db_session: Session) -> Callable[..., Workspace]:
 
 
 @pytest.fixture
-def make_project(db_session: Session, workspace: Workspace) -> Callable[..., Project]:
+def make_project(
+    db_session: Session,
+    workspace: Workspace,
+) -> Callable[..., Project]:
     def factory(
         *,
         workspace: Workspace = workspace,
@@ -296,7 +347,10 @@ def project(make_project: Callable[..., Project]) -> Project:
 
 
 @pytest.fixture
-def make_user(db_session: Session, workspace: Workspace) -> Callable[..., User]:
+def make_user(
+    db_session: Session,
+    workspace: Workspace,
+) -> Callable[..., User]:
     """Create a user and, unless ``role=None``, an active membership with a default role.
 
     ``role`` is a default role *name* used only to pick the role row to assign — the code under
@@ -319,6 +373,7 @@ def make_user(db_session: Session, workspace: Workspace) -> Callable[..., User]:
             full_name="Test User",
             platform_role=platform_role,
         )
+
         if role is not None:
             add_member(
                 db_session,
@@ -326,9 +381,11 @@ def make_user(db_session: Session, workspace: Workspace) -> Callable[..., User]:
                 user_id=user.id,
                 role_id=get_default_role(db_session, role).id,
             )
+
         if not is_active:
             user.is_active = False
             db_session.commit()
+
         return user
 
     return factory
@@ -341,7 +398,9 @@ def user(make_user: Callable[..., User]) -> User:
 
 @pytest.fixture
 def make_requirement(
-    db_session: Session, project: Project, user: User
+    db_session: Session,
+    project: Project,
+    user: User,
 ) -> Callable[..., Requirement]:
     document = Document(
         workspace_id=project.workspace_id,
@@ -357,10 +416,14 @@ def make_requirement(
     db_session.commit()
 
     def factory(
-        body: str = "The system shall log every login attempt.", **kwargs: object
+        body: str = "The system shall log every login attempt.",
+        **kwargs: object,
     ) -> Requirement:
         requirement = Requirement(
-            document_id=document.id, project_id=project.id, body=body, **kwargs
+            document_id=document.id,
+            project_id=project.id,
+            body=body,
+            **kwargs,
         )
         db_session.add(requirement)
         db_session.commit()
@@ -383,7 +446,9 @@ def sample_srs_path() -> Path:
     ``sample_docs/`` is the canonical folder for sample documents.
     """
     path = BACKEND_DIR.parent / "sample_docs" / "planted_conflicts" / "srs_v1.md"
+
     if not path.exists():
         # Inside the backend container only backend/ is mounted, so the repo root is absent.
         pytest.skip(f"Sample SRS not found at {path}")
+
     return path
