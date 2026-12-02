@@ -136,7 +136,7 @@ export function SignupWithCodePage() {
           Create account and join
         </Button>
       </form>
-      <p className="muted" style={{ marginTop: 24 }}>
+      <p className="muted auth-footnote">
         Already have an account? <Link to="/login">Sign in</Link> and enter the code there.
       </p>
     </AuthLayout>

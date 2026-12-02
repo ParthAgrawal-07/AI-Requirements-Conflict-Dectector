@@ -176,6 +176,50 @@ def classify_pair_in_run_task(self: Task, run_id: str, pair_id: str) -> str:
         return outcome
 
 
+@celery_app.task(name="analysis.classify_group", bind=True, max_retries=5)
+def classify_group_in_run_task(self: Task, run_id: str, anchor_id: str, *pair_ids: str) -> str:
+    """Classify the pairs of one group (all share ``anchor_id``) in one LLM call and count each
+    (done, failed or waiting for budget). A retry pays only for the pairs still pending."""
+    from sqlalchemy import select
+
+    from app.classification.budget import BudgetExceededError
+    from app.classification.llm_client import LLMUnavailableError, get_llm_client
+    from app.classification.tasks import classify_pair_group
+    from app.models import CandidatePair, ClassificationStatus
+    from app.services import analysis_orchestrator as orchestrator
+
+    run_uuid, anchor_uuid = uuid.UUID(run_id), uuid.UUID(anchor_id)
+    ids = [uuid.UUID(pair_id) for pair_id in pair_ids]
+    llm = get_llm_client()
+    with session_scope() as db:
+        ids = [
+            pair_id for pair_id in ids if orchestrator.work_pending(db, run_uuid, "pair", pair_id)
+        ]
+        if not ids:
+            return "skipped"
+        try:
+            if llm is not None:
+                classify_pair_group(db, anchor_uuid, ids, llm, run_id=run_uuid)
+        except LLMUnavailableError as exc:
+            if self.request.retries < (self.max_retries or 0):
+                raise self.retry(exc=exc, countdown=_backoff(self.request.retries)) from exc
+            db.rollback()
+            for pair in db.scalars(
+                select(CandidatePair).where(CandidatePair.id.in_(ids)).with_for_update()
+            ):
+                if pair.classification_status is ClassificationStatus.PENDING:
+                    pair.classification_status = ClassificationStatus.FAILED  # gave up (G1)
+                    pair.last_error = "provider_unavailable"
+            db.commit()
+        except BudgetExceededError:
+            db.rollback()
+        except AppError:  # e.g. the project went back to Setup
+            db.rollback()
+        outcomes = [(pair_id, orchestrator.pair_outcome(db, pair_id)) for pair_id in ids]
+        orchestrator.record_pairs(db, run_uuid, outcomes)
+        return ",".join(outcome for _, outcome in outcomes)
+
+
 @celery_app.task(name="analysis.check_requirement", bind=True, max_retries=5)
 def check_requirement_in_run_task(self: Task, run_id: str, requirement_id: str) -> str:
     """Check one requirement of a run for Ambiguous / Incomplete and count it."""

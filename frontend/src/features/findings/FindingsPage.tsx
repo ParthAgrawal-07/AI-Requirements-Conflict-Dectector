@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
+import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
 import { Button } from "../../components/Button";
 import {
@@ -11,6 +12,8 @@ import {
 } from "./api";
 import { FindingCard } from "./FindingCard";
 import { FindingDrawer } from "./FindingDrawer";
+import { scopeFromParams } from "../dashboard/drilldown";
+import { ScopeNote } from "../dashboard/ScopeNote";
 
 const CATEGORIES: FindingCategory[] = ["Conflicting", "Duplicate", "Dependent", "Ambiguous", "Incomplete"];
 const STATUSES = Object.keys(STATUS_LABEL) as FindingStatus[];
@@ -19,7 +22,8 @@ const PAGE = 20;
 /** The project's findings (US-05, US-07, US-10): most confident first, filter by category, review
  *  state or low confidence, open one side by side and review it there. */
 export function FindingsPage() {
-  const { projectId = "" } = useParams();
+  const { workspaceId = "", projectId = "" } = useParams();
+  const { user } = useAuth();
   useProjectRealtime(projectId);
   // A dashboard tile or a notification opens this page already filtered (FR-28, US-38).
   const [params] = useSearchParams();
@@ -31,6 +35,8 @@ export function FindingsPage() {
   );
   const severity = (params.get("severity") as FindingFilters["severity"] | null) ?? undefined;
   const source = params.get("source") ?? undefined;
+  const scope = scopeFromParams(params);
+  const includeDismissed = params.get("include_dismissed") === "true" || undefined;
   const [lowOnly, setLowOnly] = useState(false);
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState<string | null>(params.get("finding"));
@@ -40,9 +46,10 @@ export function FindingsPage() {
     low_confidence: lowOnly ? true : undefined,
     severity,
     source,
+    include_dismissed: includeDismissed,
     limit: PAGE,
     offset,
-  });
+  }, scope);
   const page = findings.data;
 
   return (
@@ -50,11 +57,16 @@ export function FindingsPage() {
       <div className="page-header">
         <div>
           <h1>Findings</h1>
-          <p className="muted" style={{ margin: 0 }}>
-            Found by AI analysis — analysis can miss issues, and people decide.
+          <p className="page-sub">
+            Found by AI analysis and rule checks — both can miss issues, and people decide.
           </p>
         </div>
       </div>
+      <ScopeNote
+        scope={scope}
+        ownerIsMe={scope.owner === user?.id}
+        clearTo={`/w/${workspaceId}/p/${projectId}/findings`}
+      />
       <div className="filters" role="group" aria-label="Filter findings">
         <label>
           Category{" "}
@@ -100,10 +112,13 @@ export function FindingsPage() {
           Only low confidence
         </label>
       </div>
-      {findings.isLoading && <p className="muted">Loading findings…</p>}
+      {findings.isLoading && <p className="page-state">Loading findings…</p>}
       {findings.isError && <p role="alert">The findings could not be loaded.</p>}
       {page && page.items.length === 0 && (
-        <p className="empty-state card">No findings yet. They appear here when an analysis finishes.</p>
+        <div className="placeholder">
+          <p className="placeholder-title">No findings yet</p>
+          <p className="muted">They appear here when an analysis finishes.</p>
+        </div>
       )}
       <div className="finding-list">
         {page?.items.map((finding) => (

@@ -55,9 +55,16 @@ export function setup() {
     (w) => w.name === "Demo Workspace",
   );
   if (!workspace) fail("no Demo Workspace: run seed-demo");
-  const project = json(http.get(`${API}/api/v1/workspaces/${workspace.id}/projects`, auth), "projects").find(
-    (p) => p.name === "Demo Project",
-  );
+  // The projects list is a page ({items, total, limit, offset}), not an array (review B22).
+  let project = null;
+  for (let offset = 0; !project; offset += 100) {
+    const page = json(
+      http.get(`${API}/api/v1/workspaces/${workspace.id}/projects?limit=100&offset=${offset}`, auth),
+      "projects",
+    );
+    project = page.items.find((p) => p.name === "Demo Project") || null;
+    if (offset + page.items.length >= page.total) break;
+  }
   if (!project) fail("no Demo Project: run seed-demo");
   const graph = json(http.get(`${API}/api/v1/projects/${project.id}/graph`, auth), "graph");
   if (graph.nodes.length === 0) fail("the demo project has no requirements to move");

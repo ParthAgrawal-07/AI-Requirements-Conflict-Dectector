@@ -10,7 +10,10 @@ Runs the detection engine on the benchmark and scores it against the labels:
 2. **Candidates** — the embedder plus top-*k* cosine neighbours above the threshold, the rule of
    ``app.embeddings.candidates`` computed exactly in memory (pgvector's HNSW is approximate, so the
    database can only do as well or slightly worse). Post style pairs each post with the baseline
-   and the other posts.
+   and the other posts. ``--candidates hybrid`` adds the app's ADR-35 signals (nearest
+   neighbours whatever the similarity, shared rare terms, opposed concepts) and reports which
+   signal reached each labelled pair; the default ``similarity`` keeps earlier reports
+   reproducible.
 3. **Classification** — ``app.classification.classifier.Classifier`` with the v2 prompts, for every
    candidate pair (Conflicting / Duplicate / Dependent) and every requirement analysed (Ambiguous
    / Incomplete), exactly as ``app.classification.tasks`` does. ``--context-pack on`` sends the
@@ -26,9 +29,12 @@ Usage (from the repository root)::
 
     python eval/run_benchmark.py --embedder minilm --llm none                  # candidates, free
     python eval/run_benchmark.py --style post --embedder minilm --llm none
+    python eval/run_benchmark.py --candidates hybrid --threshold 0.60 --llm none   # the app (ADR-35)
     python eval/run_benchmark.py --llm live --context-pack on --clarify \\
         --record eval/reports/cp1_doc_pack.json                               # GEMINI_API_KEY set
     python eval/run_benchmark.py --llm replay:eval/reports/cp1_doc_pack.json --context-pack on
+    python eval/run_benchmark.py --llm resume:eval/reports/cp1_doc_pack.json --context-pack on \\
+        --record eval/reports/cp1_doc_pack.json                    # fill in rate-limited gaps
 
 ``--record`` stores every model reply keyed by a hash of the prompt, so a run can be replayed and
 re-scored without spending budget (the context pack changes the prompts: record each setting).
@@ -44,7 +50,7 @@ import math
 import re
 import sys
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -55,8 +61,11 @@ from app.clarification import generator as clarify
 from app.classification.classifier import Classifier
 from app.classification.context_pack import ContextPack
 from app.classification.llm_client import LLMClient, LLMError, LLMTransport
-from app.classification.prompting import PROMPT_VERSION
+from app.classification.prompting import PROMPT_VERSION, SINGLE_PROMPT_VERSION
 from app.classification.schemas import RequirementInput
+from app.embeddings.candidates import SIMILARITY_ONLY, Signals
+from app.embeddings.handoff import SIGNAL_HANDOFF, handoffs
+from app.embeddings.lexical import lexical_neighbours
 from app.ingestion import ingest_document
 from app.models import FindingCategory
 
@@ -144,9 +153,21 @@ def candidates(
     k: int,
     threshold: float,
     sources: set[str] | None = None,
+    signals: Signals = SIMILARITY_ONLY,
+    texts: dict[str, str] | None = None,
+    reached_by: dict[tuple[str, str], set[str]] | None = None,
 ) -> dict[tuple[str, str], float]:
-    """Top-*k* neighbours above ``threshold`` of each id in ``sources`` (default: every id)."""
+    """The app's candidate rule for each id in ``sources`` (default: every id): top-*k* above
+    ``threshold`` (similar), the first ``signals.nearest_floor`` neighbours (nearest), and the
+    lexical signals on ``texts`` (ADR-35). ``reached_by``, if given, collects each pair's signals."""
     best: dict[tuple[str, str], float] = {}
+    vector_of = dict(zip(ids, vectors, strict=True))
+
+    def add(pair: tuple[str, str], similarity: float, signal: str) -> None:
+        best[pair] = max(best.get(pair, -1.0), similarity)
+        if reached_by is not None:
+            reached_by.setdefault(pair, set()).add(signal)
+
     for i, source in enumerate(ids):
         if sources is not None and source not in sources:
             continue
@@ -154,12 +175,37 @@ def candidates(
             ((cosine(vectors[i], vectors[j]), ids[j]) for j in range(len(ids)) if j != i),
             reverse=True,
         )
-        for similarity, other in scored[:k]:
-            if similarity < threshold or other == source:
-                continue
-            pair = key(source, other)
-            best[pair] = max(best.get(pair, -1.0), similarity)
+        for rank, (similarity, other) in enumerate(scored[: max(k, signals.nearest_floor)]):
+            if rank < k and similarity >= threshold:
+                add(key(source, other), similarity, "similar")
+            if rank < signals.nearest_floor:
+                add(key(source, other), similarity, "nearest")
+    if texts is not None and (signals.lexical_top or signals.opposed_concepts):
+        chosen = [i for i in ids if sources is None or i in sources]
+        for source, other, signal in lexical_neighbours(
+            {i: texts[i] for i in ids},
+            chosen,
+            top=signals.lexical_top,
+            min_shared=signals.lexical_min_shared,
+            opposed=signals.opposed_concepts,
+        ):
+            add(key(source, other), cosine(vector_of[source], vector_of[other]), signal)
+    if texts is not None and signals.handoff:
+        for h in handoffs({i: texts[i] for i in ids}, sources):
+            add(key(h.consumer, h.producer), cosine(vector_of[h.consumer], vector_of[h.producer]),
+                SIGNAL_HANDOFF)  # fmt: skip
     return best
+
+
+def candidate_signals(name: str) -> Signals:
+    """``hybrid``: the app's ``CANDIDATE_*`` settings (ADR-35 plus the hand-off signal);
+    ``hybrid-adr35``: the same without hand-off, the candidate set the 22 Nov recordings
+    (``group_v2/v3_pack.json``) were made on, so they still replay; ``similarity``: before ADR-35."""
+    if name == "hybrid":
+        return Signals.from_settings()
+    if name == "hybrid-adr35":
+        return replace(Signals.from_settings(), handoff=False)
+    return SIMILARITY_ONLY
 
 
 # ── LLM transports for reproducible runs ────────────────────────────────────────────────────
@@ -174,7 +220,20 @@ class RecordingTransport:
     label: str = "recording"
 
     def send(self, system: str, user: str) -> str:
-        reply = self.inner.send(system, user)
+        cached = self.replies.get(prompt_key(system, user))  # resume: a recorded prompt is free
+        if cached is not None:
+            return cached
+        return self._record(system, user, self.inner.send(system, user))
+
+    def send_json(self, system: str, user: str) -> str:
+        cached = self.replies.get(prompt_key(system, user))
+        if cached is not None:
+            return cached
+        # The app asks for JSON mode (LLMClient.complete_json); a recorded run must too.
+        send_json = getattr(self.inner, "send_json", self.inner.send)
+        return self._record(system, user, send_json(system, user))
+
+    def _record(self, system: str, user: str, reply: str) -> str:
         self.replies[prompt_key(system, user)] = reply
         self.label = str(getattr(self.inner, "label", self.label))
         return reply
@@ -200,7 +259,7 @@ def make_llm(spec: str, record: Path | None) -> tuple[LLMClient | None, Recordin
     if spec.startswith("replay:"):
         replies = json.loads(Path(spec.removeprefix("replay:")).read_text(encoding="utf-8"))
         return LLMClient(ReplayTransport(replies)), None
-    if spec == "live":
+    if spec == "live" or spec.startswith("resume:"):
         from app.classification.budget import UnlimitedBudget
         from app.classification.llm_client import get_llm_client
 
@@ -210,9 +269,13 @@ def make_llm(spec: str, record: Path | None) -> tuple[LLMClient | None, Recordin
         transport = client._transport  # the benchmark is not a project's budget
         if record is None:
             return LLMClient(transport, UnlimitedBudget()), None
-        recorder = RecordingTransport(transport)
+        # resume:<file> reuses the replies recorded there and asks the model only for the rest
+        # (items a rate limit cut off); everything is written to --record again.
+        earlier = spec.removeprefix("resume:") if spec.startswith("resume:") else None
+        replies = json.loads(Path(earlier).read_text(encoding="utf-8")) if earlier else {}
+        recorder = RecordingTransport(transport, replies)
         return LLMClient(recorder, UnlimitedBudget()), recorder
-    raise SystemExit(f"Unknown --llm {spec!r} (none | live | replay:<file>)")
+    raise SystemExit(f"Unknown --llm {spec!r} (none | live | replay:<file> | resume:<file>)")
 
 
 # ── scoring ─────────────────────────────────────────────────────────────────────────────────
@@ -244,34 +307,83 @@ class Scores:
 class Corpus:
     text: dict[str, str]  # every requirement in play, by ID
     subjects: list[str]  # the ones being analysed (all of the SRS, or the posts)
-    labels: list[Label]
+    labels: list[Label]  # the selected split's
+    # Pairs (sorted key) and requirements (ID) labelled in the *other* split. A split run still
+    # analyses the whole SRS, so these get predictions; they are not scored at all — counting a
+    # correct one as a false alarm would lower precision for a perfect classifier (review B20).
+    other_split: set[object] = field(default_factory=set)
 
 
 def corpus(args: argparse.Namespace) -> Corpus:
     extracted = [r for r in ingest_document(str(args.srs)).requirements if r.source_req_id]
     text = {r.source_req_id: r.raw_text for r in extracted if r.source_req_id}
     if args.style == "document":
-        return Corpus(text, list(text), load_labels(args.labels, args.split))
-    posts = load_posts(args.posts)
-    text.update({post.id: post.text for post in posts})
-    return Corpus(text, [post.id for post in posts], load_labels(args.posts_labels, args.split))
+        subjects, path = list(text), args.labels
+    else:
+        posts = load_posts(args.posts)
+        text.update({post.id: post.text for post in posts})
+        subjects, path = [post.id for post in posts], args.posts_labels
+    every = load_labels(path, None)
+    chosen = [label for label in every if args.split in (None, label.split)]
+    other: set[object] = {
+        key(label.r1, label.r2) if label.r2 else label.r1
+        for label in every
+        if args.split not in (None, label.split)
+    }
+    return Corpus(text, subjects, chosen, other)
+
+
+def score(
+    data: Corpus,
+    predicted_pairs: dict[tuple[str, str], tuple[str, Any]],
+    predicted_singles: dict[str, tuple[str, Any]],
+) -> Scores:
+    """Score predictions against the selected split's labels. A pair that was not a candidate
+    counts as predicted None; a flag on an unlabelled item is a false alarm, unless the item is
+    labelled in the other split (then it is out of this run's population)."""
+    scores = Scores()
+    pair_labels = {key(lb.r1, lb.r2): lb.category for lb in data.labels if lb.r2}
+    for pair, truth in pair_labels.items():
+        scores.add(predicted_pairs.get(pair, ("None", None))[0], truth)
+    for pair, (predicted, _) in predicted_pairs.items():
+        if pair not in pair_labels and pair not in data.other_split and predicted != "None":
+            scores.fp[predicted] += 1  # flagged an unlabelled pair
+    single_labels = {lb.r1: lb.category for lb in data.labels if not lb.r2}
+    for requirement_id, (predicted, _) in predicted_singles.items():
+        truth = single_labels.get(requirement_id)
+        if truth is not None:
+            scores.add(predicted, truth)
+        elif predicted != "None" and requirement_id not in data.other_split:
+            scores.fp[predicted] += 1
+    return scores
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
     data = corpus(args)
     ids = list(data.text)
 
-    if args.embedder == "minilm":
-        from app.embeddings.model import SentenceTransformerEmbedder
+    if args.embedder in ("minilm", "bge"):
+        from app.embeddings.model import BGE_SMALL, MODEL_NAME, SentenceTransformerEmbedder
 
-        embedder: Any = SentenceTransformerEmbedder()
+        model = BGE_SMALL if args.embedder == "bge" else MODEL_NAME
+        embedder: Any = SentenceTransformerEmbedder(model)
     else:
         from app.embeddings.model import HashingEmbedder
 
         embedder = HashingEmbedder()
     vectors = embedder.embed([data.text[i] for i in ids])
     sources = set(data.subjects) if args.style == "post" else None
-    pairs = candidates(ids, vectors, k=args.k, threshold=args.threshold, sources=sources)
+    reached_by: dict[tuple[str, str], set[str]] = {}
+    pairs = candidates(
+        ids,
+        vectors,
+        k=args.k,
+        threshold=args.threshold,
+        sources=sources,
+        signals=candidate_signals(args.candidates),
+        texts=data.text,
+        reached_by=reached_by,
+    )
 
     pair_labels = {key(lb.r1, lb.r2): lb.category for lb in data.labels if lb.r2}
     issue_pairs = {p: c for p, c in pair_labels.items() if c != "None"}
@@ -290,6 +402,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "style": args.style,
         "context_pack": brief is not None,
         "prompt_version": PROMPT_VERSION,
+        "single_prompt_version": args.single_prompt or SINGLE_PROMPT_VERSION,
         "embedder": getattr(embedder, "version", args.embedder),
         "k": args.k,
         "similarity_threshold": args.threshold,
@@ -305,6 +418,16 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "missed_by_prefilter": sorted(
             f"{a}–{b} ({c})" for (a, b), c in issue_pairs.items() if (a, b) not in pairs
         ),
+        "candidates": args.candidates,
+        "pairs_by_signal": dict(
+            sorted(Counter(s for p in pairs for s in reached_by.get(p, ())).items())
+        ),
+        # labelled issue pairs that only a signal other than "similar" reached (ADR-35)
+        "reached_only_by_new_signals": sorted(
+            f"{a}–{b} ({c}: {', '.join(sorted(reached_by[(a, b)]))})"
+            for (a, b), c in issue_pairs.items()
+            if (a, b) in pairs and "similar" not in reached_by[(a, b)]
+        ),
     }
 
     llm, recorder = make_llm(args.llm, args.record)
@@ -314,8 +437,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     def pack_for(*texts: str) -> ContextPack:
         return render_pack(brief, "\n".join(texts)) if brief is not None else ContextPack(None, "")
 
-    classifier = Classifier(llm)
-    scores, failures = Scores(), 0
+    classifier = Classifier(llm, single_version=args.single_prompt)
+    failures = 0
     predicted_pairs: dict[tuple[str, str], tuple[str, Any]] = {}
     for a, b in sorted(pairs):
         try:
@@ -328,13 +451,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         except LLMError:
             failures += 1
             predicted_pairs[(a, b)] = ("None", None)
-    for pair, truth in pair_labels.items():
-        scores.add(predicted_pairs.get(pair, ("None", None))[0], truth)  # not a candidate: None
-    for pair, (predicted, _) in predicted_pairs.items():
-        if pair not in pair_labels and predicted != "None":
-            scores.fp[predicted] += 1  # flagged an unlabelled pair
 
-    single_labels = {lb.r1: lb.category for lb in data.labels if not lb.r2}
     predicted_singles: dict[str, tuple[str, Any]] = {}
     for requirement_id in data.subjects:
         try:
@@ -346,12 +463,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         except LLMError:
             failures += 1
             predicted_singles[requirement_id] = ("None", None)
-        predicted = predicted_singles[requirement_id][0]
-        truth = single_labels.get(requirement_id)
-        if truth is not None:
-            scores.add(predicted, truth)
-        elif predicted != "None":
-            scores.fp[predicted] += 1
+    scores = score(data, predicted_pairs, predicted_singles)
 
     result["llm_calls"] = llm.calls
     result["failed_items"] = failures
@@ -415,12 +527,24 @@ def main() -> None:
     parser.add_argument("--brief", type=Path, default=BENCHMARK / "brief.json")
     parser.add_argument("--context-pack", choices=["off", "on"], default="off")
     parser.add_argument("--split", choices=["dev", "heldout"], default=None)
-    parser.add_argument("--embedder", choices=["minilm", "hashing"], default="minilm")
+    parser.add_argument("--embedder", choices=["minilm", "bge", "hashing"], default="minilm")
     parser.add_argument("--llm", default="none", help="none | live | replay:<file>")
+    parser.add_argument(
+        "--single-prompt",
+        default=None,
+        help="single-requirement prompt version (default: the app's); v2 replays the 7 Nov runs",
+    )
     parser.add_argument("--record", type=Path, default=None, help="save replies (with live)")
     parser.add_argument("--clarify", action="store_true", help="also generate the questions")
     parser.add_argument("--k", type=int, default=10)
     parser.add_argument("--threshold", type=float, default=0.75)
+    parser.add_argument(
+        "--candidates",
+        choices=["similarity", "hybrid", "hybrid-adr35"],
+        default="similarity",
+        help="similarity: top-k above the threshold only, as every report before ADR-35; "
+        "hybrid: the app's rule (ADR-35), use with --threshold 0.60",
+    )
     parser.add_argument("--json", type=Path, default=None, help="write the result here")
     args = parser.parse_args()
 

@@ -49,6 +49,15 @@ Classifier / BriefDrafter / …
   provider and a fallback answer is never mistaken for a primary one.
 * **Budget:** `BudgetGuard` counts calls per project regardless of provider (NFR-38). Groq calls during a Gemini outage
   count too.
+* **One vs many (ADR-34, NFR-28):** free tiers limit *requests* (Gemini `gemini-2.5-flash`: 20 a day; Groq: tokens
+  per minute and per day), so candidate pairs that share a requirement are classified in **one** call —
+  `Classifier.classify_against(anchor, others)` with the `group_v3` prompt (`app/classification/grouping.py` plans the
+  groups, at most `LLM_PAIR_GROUP_SIZE` = 10 pairs a call). A posted requirement, a pre-flight check and a change
+  request's probe each cost one pair call instead of one per neighbour; a document run about one per requirement
+  instead of one per pair. Each verdict is validated on its own and a re-ask lists only the requirements still without a
+  valid verdict; a group of one uses the measured pair prompt. Findings record `prompt_version = group-v3` and the
+  `focus_requirement`; their `dependency_direction` is stored in the pair's own order. `LLM_PAIR_GROUP_SIZE=1` goes
+  back to one call per pair.
 * **Dependent needs similarity (ADR-35):** a Dependent verdict is stored only for a pair whose cosine similarity
   reaches the project's threshold; on a pair only the nearest or lexical candidate signals reached, it is treated as
   None (`gate_dependent`). Measured on benchmark v2: Dependent verdicts on such pairs were wrong 7 times in 7.
@@ -71,6 +80,11 @@ Classifier / BriefDrafter / …
 | No key at all | rules-only mode: the brief drafter uses rules, classification is skipped and reported (current behaviour) |
 
 ## 4. Embedding model: `BAAI/bge-small-en-v1.5`
+
+> **Superseded for embeddings by ADR-33 (proposed, 7 Nov 2026):** measured on benchmark v2, bge-small was no
+> better than `all-MiniLM-L6-v2` at the same LLM cost, so the code stays on MiniLM; new projects start at a 0.70
+> threshold, lowered to **0.60** by ADR-34 once pairs are classified one-vs-many. Evidence:
+> `eval/reports/s6_embedding_threshold.md`. The rest of this section is the original plan.
 
 | Property | Value | Consequence |
 |---|---|---|
@@ -96,6 +110,7 @@ directory in a volume in Compose). Measure similar-hint latency again with `eval
 | `GROQ_API_KEY` | — | secret |
 | `GROQ_MODEL` | *to be decided* | see §7 |
 | `LLM_TIMEOUT_SECONDS`, `LLM_MAX_RETRIES` | `60`, `2` | per provider call |
+| `LLM_PAIR_GROUP_SIZE` | `10` | candidate pairs per one-vs-many call (ADR-34); `1` = one call per pair |
 | `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | `model_version` is derived from it |
 
 These replace the single `LLM_API_KEY` / `LLM_MODEL` / `LLM_EFFORT` (the effort setting is specific to the previous

@@ -181,7 +181,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--srs", type=Path, default=BENCHMARK / "srs_planted.docx")
     parser.add_argument("--labels", type=Path, default=BENCHMARK / "labels.csv")
-    parser.add_argument("--embedder", choices=["minilm", "hashing"], default="minilm")
+    parser.add_argument("--embedder", choices=["minilm", "bge", "hashing"], default="minilm")
     parser.add_argument("--llm", default="none", help="none | live | replay:<file>")
     parser.add_argument("--record", type=Path, default=None)
     parser.add_argument("--k", type=int, default=10)
@@ -189,10 +189,11 @@ def main() -> None:
     parser.add_argument("--json", type=Path, default=None)
     args = parser.parse_args()
 
-    if args.embedder == "minilm":
-        from app.embeddings.model import SentenceTransformerEmbedder
+    if args.embedder in ("minilm", "bge"):
+        from app.embeddings.model import BGE_SMALL, MODEL_NAME, SentenceTransformerEmbedder
 
-        embedder: Any = SentenceTransformerEmbedder()
+        model = BGE_SMALL if args.embedder == "bge" else MODEL_NAME
+        embedder: Any = SentenceTransformerEmbedder(model)
     else:
         from app.embeddings.model import HashingEmbedder
 

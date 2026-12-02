@@ -52,8 +52,9 @@ make seed-demo
 ```
 
 By default only platform administrators can create workspaces; set `ALLOW_USER_WORKSPACE_CREATION=true`
-to let any signed-in user do so. Join-code sign-up is limited to `SIGNUP_ATTEMPTS_PER_MINUTE` (default 5)
-attempts per IP address and per e-mail address; behind a reverse proxy set **`TRUSTED_PROXY_HOPS`**
+to let any signed-in user do so. Sign-in is limited to `LOGIN_ATTEMPTS_PER_MINUTE` (default 10) attempts per e-mail
+address and `LOGIN_IP_ATTEMPTS_PER_MINUTE` (default 30) per IP address. Join-code sign-up is limited to
+`SIGNUP_ATTEMPTS_PER_MINUTE` (default 5) attempts per IP address and per e-mail address; behind a reverse proxy set **`TRUSTED_PROXY_HOPS`**
 to the number of proxies in front of the API (Render: `1`), otherwise every client shares one address and sign-up
 is limited to that many attempts per minute *globally*. The limit is kept in Redis; if Redis is unreachable it
 degrades to a per-process counter (and logs a warning) rather than blocking sign-up. `make seed-demo` only runs when
@@ -94,6 +95,16 @@ See [`docker-compose.yml`](../../docker-compose.yml) for the actual, implemented
 (six services: `db`, `redis`, `migrate`, `backend`, `worker`, `frontend`).
 
 NFR-23 requires the system to run identically in local development and production via this same Docker Compose / containerized definition.
+
+### One image, per-service differences
+
+All backend services build `backend/Dockerfile`. Two things differ by service:
+
+- **Dev tools.** The compose `backend` service builds with `INSTALL_DEV=1`, which adds `requirements-dev.txt`
+  (pytest, ruff, mypy), so `make test`, `make lint`, `make typecheck` and `make fmt` work inside it. The default (`0`)
+  keeps them out of production images. After pulling this change, run `docker compose build backend` once.
+- **Healthchecks.** The image's check calls the API on `:8000`. `worker` overrides it with
+  `celery inspect ping` against its own node; `beat` disables it, as it serves nothing to probe.
 
 ### Uploaded files and the shared volume
 

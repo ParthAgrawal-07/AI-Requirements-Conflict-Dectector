@@ -11,9 +11,10 @@ Read-only, ``view``. The counts are the rows the lists show (``app.services.anal
 """
 
 import uuid
+from dataclasses import replace
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 
 from app.api.deps import DbSession, requires
@@ -24,6 +25,33 @@ from app.services import analytics
 from app.services.access import AccessContext
 
 router = APIRouter(tags=["analytics"])
+
+
+def requirement_filters(
+    req_type: Annotated[
+        Literal["functional", "non_functional", "constraint"] | None,
+        Query(description="Only about requirements of this type"),
+    ] = None,
+    group: Annotated[
+        str | None, Query(max_length=120, description="… of this stakeholder group")
+    ] = None,
+    owner: Annotated[uuid.UUID | None, Query(description="… owned by this user")] = None,
+    state: Annotated[RequirementState | None, Query(description="… in this state")] = None,
+    priority: Annotated[
+        Literal["must", "should", "could", "wont"] | None, Query(description="… of this priority")
+    ] = None,
+) -> analytics.Filters:
+    """The dashboard's requirement filters, accepted by the lists its cards open (FR-28)."""
+    return analytics.Filters(
+        req_type=req_type,
+        stakeholder_group=group,
+        owner_id=owner,
+        state=state,
+        priority=priority,
+    )
+
+
+RequirementFilters = Annotated[analytics.Filters, Depends(requirement_filters)]
 
 _ERRORS: dict[int | str, dict[str, Any]] = {
     403: {"model": ErrorResponse},
@@ -40,26 +68,13 @@ def project_analytics(
     project_id: uuid.UUID,
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
+    scope: RequirementFilters,
     requirement: uuid.UUID | None = None,
-    req_type: Annotated[
-        Literal["functional", "non_functional", "constraint"] | None, Query()
-    ] = None,
-    group: Annotated[str | None, Query(max_length=120)] = None,
-    owner: uuid.UUID | None = None,
-    state: RequirementState | None = None,
-    priority: Annotated[Literal["must", "should", "could", "wont"] | None, Query()] = None,
 ) -> dict[str, Any]:
     project = db.get(Project, project_id)
     if project is None:  # defensive
         raise NotFoundError("Project not found")
-    filters = analytics.Filters(
-        requirement_id=requirement,
-        req_type=req_type,
-        stakeholder_group=group,
-        owner_id=owner,
-        state=state,
-        priority=priority,
-    )
+    filters = replace(scope, requirement_id=requirement)
     board = analytics.project_dashboard(db, project, filters)
     board["suggested_filters"] = {} if ctx.can("baseline.manage") else {"owner": str(ctx.user.id)}
     return board

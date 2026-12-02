@@ -4,7 +4,8 @@ The classifier makes two kinds of LLM call, mirroring the two kinds of ``Finding
 (see ``app/models/analysis.py``):
 
 * **Pairwise** — a candidate pair from the embedding pre-filter is classified as
-  Conflicting / Duplicate / Dependent, or ``None`` (no issue).
+  Conflicting / Duplicate / Dependent, or ``None`` (no issue). Several pairs that share one
+  requirement go in **one** call (``GroupClassificationOutput``, one verdict per pair).
 * **Single** — one requirement on its own is classified as Ambiguous / Incomplete,
   or ``None``.
 
@@ -16,7 +17,7 @@ Category strings match ``FindingCategory`` values and the labels in
 ``sample_docs/planted_conflicts/srs_v1_labels.json`` exactly, including ``"None"``.
 """
 
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -93,6 +94,70 @@ class PairClassificationOutput(_ClassificationOutput):
         if self.category != "Dependent" and self.dependency_direction is not None:
             raise ValueError("dependency_direction must be null unless category is Dependent")
         return self
+
+
+class GroupPairResult(PairClassificationOutput):
+    """One verdict of a one-vs-many call: the focus requirement (A) against listed requirement
+    ``id`` (B). Same fields and rules as a pair, plus the ID it answers for."""
+
+    id: str = Field(
+        min_length=1, description="The ID of the listed requirement B this verdict is for"
+    )
+
+
+class GroupClassificationOutput(BaseModel):
+    """What the LLM returns for one focus requirement against several others (one call).
+
+    Embedded in the prompt as the contract. Replies are parsed with :class:`GroupReply` and each
+    verdict validated on its own, so one bad verdict costs a re-ask for that requirement only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    results: list[GroupPairResult] = Field(
+        description="Exactly one verdict per listed requirement, in the order they were given"
+    )
+
+
+class GroupReply(BaseModel):
+    """The envelope of a group reply, before each verdict is validated."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    results: list[Any]
+
+
+class HandoffVerification(BaseModel):
+    """What the LLM returns when asked whether requirement A uses something B establishes (the
+    hand-off check, ``prompts/handoff_v1``). ``uses`` true becomes a Dependent verdict, A on B."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    uses: bool = Field(
+        description=(
+            "True only if A cannot be implemented or tested without the value, state, capability "
+            "or artifact that B establishes"
+        )
+    )
+    provided: str = Field(
+        min_length=1,
+        max_length=200,
+        description="What B establishes that A uses, in a few words; 'nothing' when uses is false",
+    )
+    confidence: float = Field(
+        ge=0.0, le=1.0, description="How confident you are in your answer, from 0 to 1"
+    )
+    rationale: str = Field(
+        min_length=1,
+        max_length=1000,
+        description=(
+            "1-2 plain-language sentences for a business analyst. Refer to requirements by their IDs."
+        ),
+    )
+    evidence: list[str] = Field(
+        default_factory=list,
+        max_length=4,
+        description="Short verbatim quotes: where B establishes it and where A uses it",
+    )
 
 
 class SingleClassificationOutput(_ClassificationOutput):

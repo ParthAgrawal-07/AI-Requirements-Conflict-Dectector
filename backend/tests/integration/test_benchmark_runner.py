@@ -39,12 +39,14 @@ def namespace(runner: ModuleType, **overrides: Any) -> argparse.Namespace:
         "context_pack": "off",
         "split": None,
         "embedder": "hashing",
+        "single_prompt": None,
         "llm": "scripted",
         "record": None,
         "clarify": False,
         "k": 3,
         "threshold": 0.2,
         "json": None,
+        "candidates": "similarity",  # --candidates (ADR-35): top-k above the threshold only
     }
     values.update(overrides)
     return argparse.Namespace(**values)
@@ -97,6 +99,21 @@ def test_scores_count_hits_misses_and_false_alarms(runner: ModuleType) -> None:
     assert (row["tp"], row["fp"], row["fn"]) == (1, 1, 2)
     assert row["precision"] == pytest.approx(0.5) and row["recall"] == pytest.approx(1 / 3)
     assert scores.row("Duplicate")["fp"] == 1
+
+
+@pytest.mark.parametrize("split", ["dev", "heldout"])
+def test_a_perfect_split_run_has_no_false_alarms(runner: ModuleType, split: str) -> None:
+    """Review B20: a split run analyses the whole SRS; correct predictions on the other split's
+    items must not be scored as false alarms."""
+    data = runner.corpus(namespace(runner, split=split))
+    every = runner.load_labels(runner.BENCHMARK / "labels.csv", None)
+    oracle_pairs = {runner.key(lb.r1, lb.r2): (lb.category, None) for lb in every if lb.r2}
+    oracle_singles = {lb.r1: (lb.category, None) for lb in every if not lb.r2}
+
+    scores = runner.score(data, oracle_pairs, oracle_singles)
+
+    assert sum(scores.fp.values()) == 0 and sum(scores.fn.values()) == 0
+    assert sum(scores.tp.values()) == sum(1 for lb in data.labels if lb.category != "None")
 
 
 def test_candidates_keep_top_k_above_the_threshold(runner: ModuleType) -> None:

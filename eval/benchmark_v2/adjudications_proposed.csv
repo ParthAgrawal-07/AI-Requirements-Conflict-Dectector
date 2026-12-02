@@ -1,0 +1,3 @@
+r1,r2,category,note,basis,status
+P-06,P-14,Conflicting,Conflicting by closure: labelled P-06/REQ-048 Conflicting; duplicates REQ-048=P-14,closure,proposed
+REQ-050,REQ-041,Dependent,Dependent by closure: labelled REQ-050/REQ-040 Dependent; duplicates REQ-040=REQ-041,closure,proposed

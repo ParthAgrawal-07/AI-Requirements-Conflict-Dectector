@@ -121,8 +121,11 @@ class Settings(BaseSettings):
     upload_dir: Path = Path("./uploads")
 
     # ── Pipeline defaults (FR-10, owned by Roles 2/3) ─────
+    # The threshold a new project starts with (US-06 lets its manager tune it). 0.75 passed only
+    # half the labelled issue pairs (ADR-33); 0.60 passes 85% (document) and 76% (posts) for about
+    # twice the pairs of 0.70, which one-vs-many calls (``llm_pair_group_size``) make affordable.
     similarity_threshold_default: float = Field(
-        default=0.75,
+        default=0.60,
         ge=0.0,
         le=1.0,
         # .env.example historically used SIMILARITY_THRESHOLD; docs use *_DEFAULT. Accept both.
@@ -131,6 +134,21 @@ class Settings(BaseSettings):
     # Heet (US-05): neighbours per requirement sent to the classifier. Recall over cost: raise it
     # before lowering the similarity threshold.
     candidate_top_k: int = Field(default=10, ge=1, le=50)
+    # ADR-35 hybrid candidates (ADR-30 S1–S4): similarity alone passed 79% of the labelled issue
+    # pairs at 0.60. A pair is also a candidate when it is among a requirement's
+    # ``candidate_nearest_floor`` nearest neighbours whatever their similarity, among its
+    # ``candidate_lexical_top`` neighbours by shared rare terms (at least
+    # ``candidate_lexical_min_shared`` of them), or when the two state opposed concepts about a
+    # shared term. Measured on benchmark v2: 56 of 57 labelled pairs. 0 / false switches one off.
+    candidate_nearest_floor: int = Field(default=4, ge=0, le=50)
+    candidate_lexical_top: int = Field(default=3, ge=0, le=50)
+    candidate_lexical_min_shared: int = Field(default=2, ge=1, le=10)
+    candidate_opposed_concepts: bool = True
+    # Hand-off (``app.embeddings.handoff``): a pair is also a candidate when one requirement uses
+    # what the other establishes — a stored or configured value, a state, a capability, an
+    # artifact. Reaches dependencies worded differently; on benchmark v2 it fires on 30 pairs,
+    # 11 of them labelled dependencies (eval/reports/handoff.md).
+    candidate_handoff: bool = True
     # Heet (US-51, FR-83): the composer's "similar requirements" panel. Lower than the candidate
     # threshold on purpose — a hint is cheap to ignore, a missed duplicate is not.
     similar_hint_min_similarity: float = Field(default=0.5, ge=0, le=1)
@@ -138,12 +156,12 @@ class Settings(BaseSettings):
     # US-51: limit authoring requests per member in addition to the project budget.
     preflight_requests_per_minute: int = Field(default=6, ge=1, le=1000)
     wording_requests_per_minute: int = Field(default=6, ge=1, le=1000)
-    llm_provider: Literal["gemini", "groq"] = "gemini"
+    llm_provider: Literal["gemini", "groq"] = "gemini"  # ADR-31: no other provider
     llm_fallback_provider: Literal["groq", "none"] | None = "groq"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-2.5-flash"
     groq_api_key: SecretStr | None = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"  # llama-3.3-70b-versatile was retired from Groq
     llm_api_key: SecretStr | None = None
     llm_model: str = "gemini-2.5-flash"
     llm_effort: Effort = "low"
@@ -151,6 +169,14 @@ class Settings(BaseSettings):
     llm_max_retries: int = Field(default=2, ge=0, le=6)  # transport retries (429, 5xx, network)
     # US-05: re-asks when a reply does not validate against the schema; then the pair is failed.
     llm_output_retries: int = Field(default=3, ge=0, le=5)
+    # NFR-28: candidate pairs that share a requirement are classified in one call, at most this
+    # many per call (the posted requirement against its neighbours: one call at top-k 10).
+    # 1 sends one call per pair, as before ADR-34.
+    llm_pair_group_size: int = Field(default=10, ge=1, le=20)
+    # Keval: a pair the classifier called None on which the hand-off fires gets one more, directed
+    # call (prompt ``handoff_v1``): does A use what B establishes? On benchmark v2 every labelled
+    # dependency the classifier missed was such a pair (eval/reports/handoff.md).
+    llm_handoff_verifier: bool = True
     # Keval (NFR-28, US-31): "redis" counts every call against the project's monthly budget;
     # "unlimited" switches the guard off (local experiments only).
     llm_budget_backend: Literal["redis", "unlimited"] = "redis"

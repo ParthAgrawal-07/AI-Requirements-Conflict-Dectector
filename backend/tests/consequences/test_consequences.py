@@ -36,7 +36,7 @@ from app.models import (
     RequirementState,
     User,
 )
-from tests.analysis_helpers import pair_reply, single_reply
+from tests.analysis_helpers import group_reply, single_reply
 from tests.api.conftest import headers_for
 
 PROPOSED = "Sessions shall end after 5 minutes of inactivity."
@@ -193,7 +193,9 @@ def test_a_change_that_resolves_one_conflict_and_creates_another(g: Graph) -> No
             "cited_ids": ["RCR-1", "REQ-040", "REQ-014", "REQ-031"],
         }
     )
-    replies = (pair_reply("None"), pair_reply("Conflicting"), single_reply("None"), summary)
+    # NFR-28: both comparisons in one call
+    verdicts = group_reply(("REQ-031", "None"), ("REQ-040", "Conflicting"))
+    replies = (verdicts, single_reply("None"), summary)
     report = g.build(cr, llm(*replies))
 
     checks = checks_of(report)
@@ -216,7 +218,7 @@ def test_a_change_that_resolves_one_conflict_and_creates_another(g: Graph) -> No
     }
     assert report.risk_level == "high"
     assert "The new text conflicts with REQ-040" in report.risk_reasons
-    assert report.llm_calls == 4  # three comparisons and Keval's narrative
+    assert report.llm_calls == 3  # the comparisons (one call), the wording and the narrative
     assert report.narrative is not None and report.narrative["label"] == "AI"
     g.db.refresh(cr)
     assert (cr.checks_proposal_revision, cr.checks_base_version) == (1, 1)
@@ -262,7 +264,9 @@ def test_a_deprecation_resolves_its_findings_and_breaks_its_dependants(g: Graph)
 
 
 def test_out_of_budget_the_checks_wait(g: Graph) -> None:
-    report = g.build(g.request(), llm(pair_reply("None"), allowance=1))
+    # The call answers for REQ-031 only; the re-ask for REQ-040 is over budget, and so is the
+    # wording check. The verdict already received is kept.
+    report = g.build(g.request(), llm(group_reply(("REQ-031", "None")), allowance=1))
 
     checks = checks_of(report)
     assert checks["new_conflicts"][0] == "pending"

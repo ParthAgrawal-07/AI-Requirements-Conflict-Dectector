@@ -81,19 +81,42 @@ class RedisRateLimiter:
 
 
 class InMemoryRateLimiter:
-    """Process-local limiter for tests and single-process development."""
+    """Process-local limiter for tests, single-process development and the Redis fallback.
 
-    def __init__(self) -> None:
-        self._counts: dict[tuple[str, int], int] = {}
+    Finished windows are dropped (at most once a second): as the fallback it is keyed by client
+    address and hashed e-mail, so without pruning every new address would stay in memory for the
+    life of the process.
+    """
+
+    def __init__(self, clock: Callable[[], float] | None = None) -> None:
+        # (key, window length, window number) -> attempts
+        self._counts: dict[tuple[str, int, int], int] = {}
         self._lock = threading.Lock()
+        self._clock = clock
+        self._pruned_at = 0
 
     def hit(self, key: str, *, limit: int, window_seconds: int) -> int | None:
-        now = int(time.time())
+        now = int(self._clock() if self._clock else time.time())
         window = now // window_seconds
         with self._lock:
-            count = self._counts.get((key, window), 0) + 1
-            self._counts[(key, window)] = count
+            if now != self._pruned_at:
+                self._prune(now)
+            count = self._counts.get((key, window_seconds, window), 0) + 1
+            self._counts[(key, window_seconds, window)] = count
         return (window + 1) * window_seconds - now if count > limit else None
+
+    def _prune(self, now: int) -> None:
+        self._pruned_at = now
+        expired = [
+            entry
+            for entry in self._counts
+            if (entry[2] + 1) * entry[1] <= now  # window has ended
+        ]
+        for entry in expired:
+            del self._counts[entry]
+
+    def __len__(self) -> int:
+        return len(self._counts)
 
     def reset(self) -> None:
         with self._lock:
@@ -167,4 +190,6 @@ def enforce(limiter: RateLimiter, key: str, *, limit: int, window_seconds: int =
     """Count an attempt and raise :class:`TooManyRequestsError` (429) if over the limit."""
     retry_after = limiter.hit(key, limit=limit, window_seconds=window_seconds)
     if retry_after is not None:
+        # A security event. Only the key's namespace ("login"): the rest identifies a person.
+        logger.warning("Rate limit exceeded for %s", key.split(":", 1)[0])
         raise TooManyRequestsError(retry_after)

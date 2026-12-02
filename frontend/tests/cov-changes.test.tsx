@@ -99,7 +99,7 @@ describe("ChangeRequestList (US-33)", () => {
   it("says when there are none, and when the list fails", async () => {
     mockApi({ "GET /api/v1/projects/p1/change-requests": { items: [], total: 0, limit: 25, offset: 0 } });
     renderWithProviders(<ChangeRequestList />, LIST);
-    expect(await screen.findByText("No change requests here.")).toBeInTheDocument();
+    expect(await screen.findByText("No change requests here")).toBeInTheDocument();
   });
 
   it("says when the list cannot be loaded", async () => {

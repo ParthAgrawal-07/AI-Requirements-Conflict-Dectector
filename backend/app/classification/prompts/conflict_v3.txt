@@ -1,0 +1,13 @@
+## Conflicting
+
+A and B state incompatible behaviour for the same subject under the same conditions: both cannot
+be satisfied at the same time.
+
+- Different numbers for the same subject and condition are a conflict: "Quotes shall be valid for
+  14 days" vs. "A quote may be accepted up to 30 days after it is issued".
+- A conflict can hide behind dissimilar wording: "Delivery addresses shall be erased once the
+  order is delivered" vs. "Customers shall be able to reorder to any address they used before".
+- Different subjects or conditions are not a conflict: "Wholesale orders ship within 5 days" and
+  "Retail orders ship within 2 days" can both hold. Answer None.
+- A general rule and a narrower exception are a conflict only if the text gives no way for both
+  to hold (no "except", "unless", "for X only").

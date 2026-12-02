@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.analytics import RequirementFilters
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
 from app.models import Comment, Issue, Project, RequirementState, User
@@ -162,6 +163,7 @@ def list_issues(
     project_id: uuid.UUID,
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
+    about: RequirementFilters,
     status_: Annotated[IssueStatus | None, Query(alias="status")] = None,
     label: Annotated[str | None, Query(max_length=40)] = None,
     assignee: Annotated[uuid.UUID | None, Query()] = None,
@@ -178,6 +180,7 @@ def list_issues(
         assignee=assignee,
         requirement=requirement,
         auto=auto,
+        about=about,
         limit=limit,
         offset=offset,
     )

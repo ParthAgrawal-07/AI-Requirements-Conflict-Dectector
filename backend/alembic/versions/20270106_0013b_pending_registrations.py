@@ -5,7 +5,7 @@ created only when the link is used. Stores the Argon2 password hash and a SHA-25
 never the token. Additive: a new table, nothing existing changes.
 
 Revision ID: 0013b
-Revises: 0013
+Revises: 0012c
 Create Date: 2027-01-06
 """
 
@@ -15,7 +15,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0013b"
-down_revision: str | None = "0013"
+down_revision: str | None = "0012c"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

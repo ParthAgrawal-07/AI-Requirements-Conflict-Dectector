@@ -6,8 +6,11 @@ import type { BadgeTone } from "../../components/Badge";
 import { useParams, useSearchParams } from "react-router-dom";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { Drawer } from "../../components/Drawer";
 import { useMembers } from "../channels/api";
+import { scopeFromParams, type DrillScope } from "../dashboard/drilldown";
+import { ScopeNote } from "../dashboard/ScopeNote";
 import { useRequirements, type RequirementFilters } from "./api";
 import { OwnerChip } from "./OwnerChip";
 import { OwnershipRequestDialog } from "./OwnershipRequestDialog";
@@ -64,6 +67,9 @@ export function RequirementsTable({
   const [filter, setFilter] = useState<Filter>(
     fromUrl === "Approved" || fromUrl === "Proposed" ? fromUrl : "all",
   );
+  // The card's whole population, any state included, until a filter here is chosen (B16).
+  const [ownFilter, setOwnFilter] = useState(false);
+  const drill: DrillScope = ownFilter ? {} : scopeFromParams(params);
   const [origin, setOrigin] = useState<RequirementFilters["origin"]>(undefined);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
@@ -79,6 +85,7 @@ export function RequirementsTable({
 
   const onFilterChange = (nextFilter: Filter) => {
     setFilter(nextFilter);
+    setOwnFilter(true);
     setOffset(0);
   };
 
@@ -88,9 +95,10 @@ export function RequirementsTable({
   };
 
   const filters: RequirementFilters = {
+    ...drill,
     q: q || undefined,
-    state: filter === "Approved" || filter === "Proposed" ? filter : undefined,
-    owner: filter === "mine" ? user?.id : undefined,
+    state: filter === "Approved" || filter === "Proposed" ? filter : drill.state,
+    owner: filter === "mine" ? user?.id : drill.owner,
     origin,
     limit: PAGE_SIZE,
     offset,
@@ -113,7 +121,12 @@ export function RequirementsTable({
 
   return (
     <section aria-label="Requirements">
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+      <ScopeNote
+        scope={drill}
+        ownerIsMe={drill.owner === user?.id}
+        clearTo={`/w/${workspaceId ?? ""}/p/${projectId}/requirements`}
+      />
+      <div className="toolbar">
         <div className="pill-group" role="group" aria-label="Filter by state">
           {FILTERS.map((item) => (
             <button
@@ -127,7 +140,7 @@ export function RequirementsTable({
             </button>
           ))}
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div className="toolbar-end">
           <label className="visually-hidden" htmlFor="req-origin">
             Origin
           </label>
@@ -147,19 +160,22 @@ export function RequirementsTable({
           <label className="visually-hidden" htmlFor="req-search">
             Search requirements
           </label>
-          <input
-            id="req-search"
-            className="input"
-            type="search"
-            maxLength={200}
-            placeholder="Search ID or text"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+          <div className="search">
+            <Icon name="search" />
+            <input
+              id="req-search"
+              className="input"
+              type="search"
+              maxLength={200}
+              placeholder="Search ID or text"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: 16, overflowX: "auto" }}>
+      <div className="card table-wrap">
         {isError ? (
           <div className="empty-state error-state" role="alert">
             <strong>Could not load requirements:</strong>{" "}
@@ -187,8 +203,7 @@ export function RequirementsTable({
                   <td className="mono">
                     {item.source_req_id ?? <span className="muted">—</span>}
                     {item.is_protected && (
-                      <span title="Protected" aria-label="Protected">
-                        {" "}
+                      <span className="protected-flag" title="Protected" aria-label="Protected">
                         ⚑
                       </span>
                     )}
@@ -196,7 +211,7 @@ export function RequirementsTable({
                   <td>
                     {item.body}
                     {item.needs_review && (
-                      <div>
+                      <div className="cell-note">
                         <Badge tone="info" icon="?" title={item.review_reasons.join(" ")}>
                           Check extraction
                         </Badge>
@@ -235,8 +250,8 @@ export function RequirementsTable({
       </div>
 
       {total > 0 && (
-        <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 12 }}>
-          <span className="mono muted">
+        <div className="pager">
+          <span className="muted">
             Showing {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} of {total}
           </span>
           <Button

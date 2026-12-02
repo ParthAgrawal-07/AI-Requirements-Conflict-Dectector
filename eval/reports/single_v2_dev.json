@@ -1,0 +1,178 @@
+{
+  "prompt_version": "v2",
+  "split": "dev",
+  "items": 55,
+  "llm_calls": 55,
+  "failed_items": 0,
+  "scores": {
+    "Ambiguous": {
+      "tp": 10,
+      "fp": 13,
+      "fn": 0,
+      "precision": 0.435,
+      "recall": 1.0,
+      "f1": 0.606
+    },
+    "Incomplete": {
+      "tp": 3,
+      "fp": 2,
+      "fn": 6,
+      "precision": 0.6,
+      "recall": 0.333,
+      "f1": 0.429
+    },
+    "macro_f1": 0.517,
+    "confusion": {
+      "None->None": 27,
+      "None->Ambiguous": 7,
+      "Incomplete->Ambiguous": 6,
+      "None->Incomplete": 2,
+      "Incomplete->Incomplete": 3,
+      "Ambiguous->Ambiguous": 10
+    },
+    "mean_confidence": {
+      "correct_flags": 0.952,
+      "wrong_flags": 0.939
+    }
+  },
+  "errors": [
+    {
+      "id": "REQ-009",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.93,
+      "terms": [
+        "support OAuth2 as an authentication provider"
+      ]
+    },
+    {
+      "id": "REQ-022",
+      "truth": "Incomplete",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "alert"
+      ]
+    },
+    {
+      "id": "REQ-045",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.93,
+      "terms": [
+        "the display format of the timestamp",
+        "the location in the UI where the timestamp is shown",
+        "the time zone used for the timestamp"
+      ]
+    },
+    {
+      "id": "REQ-043",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "machine-readable format"
+      ]
+    },
+    {
+      "id": "REQ-011",
+      "truth": "Incomplete",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "multiple document formats"
+      ]
+    },
+    {
+      "id": "REQ-008",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "verified email address"
+      ]
+    },
+    {
+      "id": "REQ-030",
+      "truth": "Incomplete",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "notify the user",
+        "when their account is modified"
+      ]
+    },
+    {
+      "id": "P-08",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.93,
+      "terms": [
+        "nightly batch"
+      ]
+    },
+    {
+      "id": "P-12",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "machine-readable format"
+      ]
+    },
+    {
+      "id": "P-14",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.94,
+      "terms": [
+        "Users"
+      ]
+    },
+    {
+      "id": "P-18",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "cold storage"
+      ]
+    },
+    {
+      "id": "P-26",
+      "truth": "Incomplete",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "alert"
+      ]
+    },
+    {
+      "id": "P-27",
+      "truth": "Incomplete",
+      "predicted": "Ambiguous",
+      "confidence": 0.96,
+      "terms": [
+        "notification"
+      ]
+    },
+    {
+      "id": "P-29",
+      "truth": "Incomplete",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "lock"
+      ]
+    },
+    {
+      "id": "P-35",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.85,
+      "terms": [
+        "the specific member attributes/columns to include in the exported CSV file"
+      ]
+    }
+  ]
+}

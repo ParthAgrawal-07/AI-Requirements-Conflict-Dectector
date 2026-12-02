@@ -177,6 +177,28 @@ class TestThreads:
             "Thanks",
         ]
 
+    def test_a_long_thread_is_read_page_by_page(
+        self, client: TestClient, channel: Channel, riya: User
+    ) -> None:
+        """Review B14: replies past the first page must be reachable."""
+        root = post(client, channel, riya, "root").json()
+        for n in range(5):
+            post(client, channel, riya, f"reply {n}", parent_id=root["id"])
+        url = f"/api/v1/messages/{root['id']}/thread"
+
+        first = client.get(url, params={"limit": 2}, headers=headers_for(riya)).json()
+        second = client.get(
+            url, params={"limit": 2, "after": first[-1]["cursor"]}, headers=headers_for(riya)
+        ).json()
+        last = client.get(
+            url, params={"limit": 2, "after": second[-1]["cursor"]}, headers=headers_for(riya)
+        ).json()
+
+        assert first[0]["reply_count"] == 5
+        assert [m["body"] for m in first] == ["root", "reply 0", "reply 1"]
+        assert [m["body"] for m in second] == ["root", "reply 2", "reply 3"]
+        assert [m["body"] for m in last] == ["root", "reply 4"]
+
     def test_threads_are_one_level_deep(
         self, client: TestClient, channel: Channel, riya: User
     ) -> None:

@@ -73,8 +73,9 @@ describe("ProjectHomePage", () => {
     const { user } = renderWithProviders(<ProjectHomePage />, route);
     expect(screen.getByText("Loading project…")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Hello, Asha" })).toBeInTheDocument();
-    expect(screen.getByText("Mobile · context v2")).toBeInTheDocument();
-    expect(screen.getByText("Active — analysis enabled")).toBeInTheDocument();
+    expect(screen.getByText("Mobile, context v2")).toBeInTheDocument();
+    expect(screen.getByText("Active")).toBeInTheDocument();
+    expect(screen.getByText("Analysis runs on every new or changed requirement.")).toBeInTheDocument();
     expect(await screen.findByText("srs.pdf")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View requirements" })).toHaveAttribute(
       "href",
@@ -93,8 +94,8 @@ describe("ProjectHomePage", () => {
       "GET /api/v1/projects/p1/documents": { items: [], total: 0, limit: 50, offset: 0 },
     });
     renderWithProviders(<ProjectHomePage />, { ...route, restoreSession: false });
-    expect(await screen.findByText("Setup — analysis waits for the project context")).toBeInTheDocument();
-    expect(await screen.findByText("No documents yet.")).toBeInTheDocument();
+    expect(await screen.findByText("Analysis waits until the project context is confirmed.")).toBeInTheDocument();
+    expect(await screen.findByText("No documents yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Upload SRS" })).not.toBeInTheDocument();
   });
 
@@ -102,7 +103,7 @@ describe("ProjectHomePage", () => {
     mockApi({ ...perms(["baseline.manage"]), "GET /api/v1/projects/p1": project("p1", "M", "active") });
     renderWithProviders(<ProjectHomePage />, { ...route, restoreSession: false });
     expect(await screen.findByRole("button", { name: "Upload SRS" })).toBeInTheDocument();
-    expect(screen.queryByText("No documents yet.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No documents yet")).not.toBeInTheDocument();
   });
 
   it("says when the project does not exist or is not the member's", async () => {
@@ -187,7 +188,7 @@ describe("WorkspaceHomePage", () => {
     mockApi({ "GET /api/v1/workspaces": WORKSPACES, "GET /api/v1/workspaces/w1/projects": PROJECTS });
     renderWithProviders(<WorkspaceHomePage actions={<button type="button">New project</button>} />, route);
     expect(await screen.findByRole("heading", { name: "Acme Bank" })).toBeInTheDocument();
-    expect(await screen.findByText("2 projects · your role: Owner")).toBeInTheDocument();
+    expect(await screen.findByText("2 projects, you are Owner")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Mobile" })).toHaveAttribute("href", "/w/w1/p/p1");
     expect(screen.getByText("The app")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
@@ -202,7 +203,7 @@ describe("WorkspaceHomePage", () => {
     });
     renderWithProviders(<WorkspaceHomePage />, route);
     expect(screen.getByRole("heading", { name: "Workspace" })).toBeInTheDocument();
-    expect(await screen.findByText("No projects yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No projects yet")).toBeInTheDocument();
     expect(screen.getByText("0 projects")).toBeInTheDocument();
   });
 });
@@ -314,7 +315,8 @@ describe("MembersPage", () => {
   it("shows the workspace's tabs, with join codes for those who manage them", async () => {
     mockApi({ "GET /api/v1/workspaces": WORKSPACES, ...perms(["joincode.manage"]) });
     const { user } = renderWithProviders(<MembersPage />, { route: "/w/w1/members", path: "/w/:workspaceId/members" });
-    expect(await screen.findByRole("heading", { name: "Acme Bank workspace" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Members and roles" })).toBeInTheDocument();
+    expect(await screen.findByText("Acme Bank")).toBeInTheDocument();
     await user.click(await screen.findByRole("tab", { name: "Join codes" }));
     expect(screen.getByRole("tab", { name: "Join codes" })).toHaveAttribute("aria-selected", "true");
     await user.click(screen.getByRole("tab", { name: "Roles" }));
@@ -324,7 +326,7 @@ describe("MembersPage", () => {
   it("hides join codes from other members", async () => {
     const { fetchMock } = mockApi(perms([]));
     renderWithProviders(<MembersPage />, { route: "/w/w1/members", path: "/w/:workspaceId/members" });
-    expect(screen.getByRole("heading", { name: "Workspace workspace" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Members and roles" })).toBeInTheDocument();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(screen.queryByRole("tab", { name: "Join codes" })).not.toBeInTheDocument();
   });
