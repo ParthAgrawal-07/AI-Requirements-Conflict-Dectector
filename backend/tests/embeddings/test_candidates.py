@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.celery_app import celery_app
 from app.embeddings.candidates import (
     SIMILARITY_ONLY,
+    Signals,
     _insert_new_pairs,
     generate_candidates,
 )
@@ -315,3 +316,62 @@ def test_edited_pair_below_threshold_no_longer_blocks_approval(
         db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY
     ).pending == [pair.id]
     assert pair.is_active
+
+
+# ── ADR-35: signals beyond similarity ────────────────────────────────────────────────────────
+LOCK = "The system shall lock an account after five failed login attempts."
+LOCK_EMAIL = "When an account is locked, the system shall email the account owner."
+ENCRYPTED = "Card numbers shall be encrypted at rest."
+PLAINTEXT = "Card numbers shall be kept in plaintext for refunds."
+PLAINTEXT_ELSEWHERE = "Log files shall be readable in plaintext."
+NOTHING_ELSE = Signals(nearest_floor=0, lexical_top=0, lexical_min_shared=1, opposed_concepts=False)
+
+
+def ids_of(db: Session) -> set[tuple[uuid.UUID, uuid.UUID]]:
+    return {(p.requirement_a_id, p.requirement_b_id) for p in pairs(db)}
+
+
+def test_defaults_come_from_the_candidate_settings() -> None:
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    assert Signals.from_settings() == Signals(
+        nearest_floor=settings.candidate_nearest_floor,
+        lexical_top=settings.candidate_lexical_top,
+        lexical_min_shared=settings.candidate_lexical_min_shared,
+        opposed_concepts=settings.candidate_opposed_concepts,
+        handoff=settings.candidate_handoff,
+    )
+
+
+def test_the_nearest_floor_pairs_neighbours_below_the_threshold(
+    db_session: Session, project: Project, add_document: Callable[..., list[Requirement]]
+) -> None:
+    a, b, c = add_document(project, TIMEOUT_A, TIMEOUT_B, UNRELATED)
+    floor = Signals(nearest_floor=1, lexical_top=0, lexical_min_shared=1, opposed_concepts=False)
+
+    generate_candidates(db_session, project.id, threshold=0.99, signals=floor)
+
+    found = ids_of(db_session)
+    assert CandidatePair.ordered(a.id, b.id) in found  # each other's nearest
+    assert all(c.id in pair for pair in found - {CandidatePair.ordered(a.id, b.id)})
+    assert all(-1 <= p.similarity_score <= 1 for p in pairs(db_session))
+
+
+def test_shared_rare_terms_pair_what_the_threshold_misses(
+    db_session: Session, project: Project, add_document: Callable[..., list[Requirement]]
+) -> None:
+    lock, email, _ = add_document(project, LOCK, LOCK_EMAIL, UNRELATED)
+    terms = Signals(nearest_floor=0, lexical_top=1, lexical_min_shared=2, opposed_concepts=False)
+
+    assert (
+        generate_candidates(db_session, project.id, threshold=0.99, signals=NOTHING_ELSE).pending
+        == []
+    )
+    generate_candidates(db_session, project.id, threshold=0.99, signals=terms)
+
+    (pair,) = pairs(db_session)  # "account" and "lock" shared; the invoice text shares nothing
+    assert (pair.requirement_a_id, pair.requirement_b_id) == CandidatePair.ordered(
+        lock.id, email.id
+    )
+    assert pair.similarity_score < 0.99  # the cosine is stored even though it did not select
