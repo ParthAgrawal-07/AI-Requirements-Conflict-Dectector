@@ -34,8 +34,11 @@ Usage (from the repository root, inside the backend image, which has torch)::
     python eval/nli_eval.py --scores eval/reports/nli_zero_shot.json   # re-score, no model run
 """
 
+import argparse
+import json
 import math
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 import run_benchmark as rb
@@ -145,3 +148,136 @@ def in_split(rows: Iterable[dict[str, Any]], split: str) -> list[dict[str, Any]]
 
 def fmt(value: float) -> str:
     return "—" if math.isnan(value) else f"{value:.3f}"
+
+
+# ── report ──────────────────────────────────────────────────────────────────────────────────
+def report(rows: list[dict[str, Any]], model_name: str, population: str) -> dict[str, Any]:
+    out: dict[str, Any] = {"model": model_name, "pairs": population, "n_pairs": len(rows)}
+    lines = [f"# NLI cross-encoder — {model_name}", "",
+             f"{len(rows)} pairs ({population}); hybrid candidates at threshold {THRESHOLD}.", ""]  # fmt: skip
+
+    # 1. separation
+    lines += ["## 1. Separation (strict labels)", "",
+              "| split | category | positives | pairs | AUC NLI | AUC similarity | AP NLI | AP similarity |",
+              "|---|---|---|---|---|---|---|---|"]  # fmt: skip
+    out["separation"] = []
+    for population_name, subset in (("all pairs", rows), ("candidates", [r for r in rows if r["candidate"]])):
+        if population == "candidates" and population_name == "all pairs":
+            continue
+        for split in SPLITS:
+            chosen = in_split(subset, split)
+            for category, score in (("Conflicting", "contradiction"), ("Duplicate", "mutual_entailment")):
+                positive = [r["truth"] == category for r in chosen]
+                entry = {
+                    "population": population_name, "split": split, "category": category,
+                    "positives": sum(positive), "pairs": len(chosen),
+                    "auc_nli": roc_auc([r[score] for r in chosen], positive),
+                    "auc_similarity": roc_auc([r["similarity"] for r in chosen], positive),
+                    "ap_nli": average_precision([r[score] for r in chosen], positive),
+                    "ap_similarity": average_precision([r["similarity"] for r in chosen], positive),
+                }  # fmt: skip
+                out["separation"].append(entry)
+                lines.append(
+                    f"| {split} ({population_name}) | {category} | {entry['positives']} | "
+                    f"{entry['pairs']} | {fmt(entry['auc_nli'])} | {fmt(entry['auc_similarity'])} | "
+                    f"{fmt(entry['ap_nli'])} | {fmt(entry['ap_similarity'])} |"
+                )
+
+    # routing cut-offs, on candidates
+    candidates = [r for r in rows if r["candidate"]]
+    lines += ["", "## 2. P(contradiction) cut-offs on the candidates (measured, not proposed)", "",
+              "| split | cut-off | flagged | true conflicts flagged | conflicts | precision | recall |",
+              "|---|---|---|---|---|---|---|"]  # fmt: skip
+    out["cutoffs"] = []
+    for split in SPLITS:
+        chosen = in_split(candidates, split)
+        conflicts = sum(r["truth"] == "Conflicting" for r in chosen)
+        for cut in ROUTING:
+            flagged = [r for r in chosen if r["contradiction"] > cut]
+            tp = sum(r["truth"] == "Conflicting" for r in flagged)
+            precision = tp / len(flagged) if flagged else math.nan
+            recall = tp / conflicts if conflicts else math.nan
+            out["cutoffs"].append({"split": split, "cutoff": cut, "flagged": len(flagged), "tp": tp,
+                                   "conflicts": conflicts, "precision": precision, "recall": recall})  # fmt: skip
+            lines.append(f"| {split} | > {cut} | {len(flagged)} | {tp} | {conflicts} | "
+                         f"{fmt(precision)} | {fmt(recall)} |")  # fmt: skip
+
+    # ranking within candidates
+    lines += ["", "## 3. Ranking the candidates — pairs sent before every labelled pair is sent", "",
+              "| style | category | candidates | by similarity | by NLI |", "|---|---|---|---|---|"]  # fmt: skip
+    out["ranking"] = []
+    for style in STYLES:
+        chosen = [r for r in candidates if r["style"] == style]
+        for category, score in (("Conflicting", "contradiction"), ("Duplicate", "mutual_entailment")):
+            by_sim = sent_until_all_found(chosen, "similarity", category)
+            by_nli = sent_until_all_found(chosen, score, category)
+            out["ranking"].append({"style": style, "category": category, "candidates": len(chosen),
+                                   "by_similarity": by_sim, "by_nli": by_nli})  # fmt: skip
+            lines.append(f"| {style} | {category} | {len(chosen)} | {by_sim} | {by_nli} |")
+
+    # S7: pairs the hybrid rule misses
+    if population == "all":
+        missed = [r for r in rows if not r["candidate"] and r["truth"] != "None"]
+        lines += ["", "## 4. A new signal (S7) — labelled pairs the hybrid candidates miss", "",
+                  "| pair | truth | split | similarity | P(contradiction) | mutual entailment |",
+                  "|---|---|---|---|---|---|"]  # fmt: skip
+        for r in sorted(missed, key=lambda r: -r["contradiction"]):
+            lines.append(f"| {r['a']}/{r['b']} | {r['truth']} | {r['split']} | {r['similarity']:.2f} | "
+                         f"{r['contradiction']:.3f} | {r['mutual_entailment']:.3f} |")  # fmt: skip
+        outside = [r for r in rows if not r["candidate"]]
+        lines += ["", "| P(contradiction) > | extra pairs it would add | labelled conflicts among them |",
+                  "|---|---|---|"]  # fmt: skip
+        out["s7"] = []
+        for cut in S7_THRESHOLDS:
+            added = [r for r in outside if r["contradiction"] > cut]
+            hits = sum(r["truth"] == "Conflicting" for r in added)
+            out["s7"].append({"cutoff": cut, "added": len(added), "conflicts": hits})
+            lines.append(f"| {cut} | {len(added)} | {hits} |")
+        out["missed_by_hybrid"] = [
+            {k: r[k] for k in ("style", "a", "b", "truth", "split", "similarity", "contradiction",
+                               "mutual_entailment")}
+            for r in missed
+        ]  # fmt: skip
+
+    # every labelled conflict, so the misses can be read
+    conflicts = sorted((r for r in rows if r["truth"] == "Conflicting"), key=lambda r: r["contradiction"])
+    lines += ["", "## 5. Every labelled conflict, lowest P(contradiction) first", "",
+              "| pair | split | candidate | similarity | P(c) A→B | P(c) B→A | mean |",
+              "|---|---|---|---|---|---|---|"]  # fmt: skip
+    for r in conflicts:
+        lines.append(f"| {r['a']}/{r['b']} | {r['split']} | {'yes' if r['candidate'] else 'no'} | "
+                     f"{r['similarity']:.2f} | {r['p_ab']['contradiction']:.3f} | "
+                     f"{r['p_ba']['contradiction']:.3f} | {r['contradiction']:.3f} |")  # fmt: skip
+    out["markdown"] = "\n".join(lines)
+    return out
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--pairs", choices=["candidates", "all"], default="candidates")
+    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--scores", type=Path, default=None, help="re-score a saved --json run")
+    parser.add_argument("--json", type=Path, default=None, help="write rows, scores and metrics")
+    parser.add_argument("--markdown", type=Path, default=None, help="write the report")
+    args = parser.parse_args()
+
+    if args.scores:
+        saved = json.loads(args.scores.read_text(encoding="utf-8"))
+        rows, model_name, population = saved["rows"], saved["model"], saved["pairs"]
+    else:
+        rows, model_name, population = build_rows(args.pairs), args.model, args.pairs
+        nli_scores(rows, model_name, args.batch_size)
+
+    result = report(rows, model_name, population)
+    print(result["markdown"])
+    if args.markdown:
+        args.markdown.write_text(result["markdown"] + "\n", encoding="utf-8")
+    if args.json:
+        args.json.write_text(json.dumps({**result, "rows": rows}, indent=1), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
