@@ -42,7 +42,7 @@ describe("Inbox", () => {
     await user.click(within(list).getByRole("link", { name: "Notification n1" }));
     await waitFor(() => expect(JSON.parse(String(calls.find((c) => c.method === "POST")?.body))).toEqual({ ids: ["n1"] }));
 
-    const all = within(list).getByRole("button", { name: "All", exact: true });
+    const all = within(list).getByRole("button", { name: "All" });
     await user.click(all);
     expect(all).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(calls.some((c) => c.path === "/api/v1/notifications")).toBe(true));
