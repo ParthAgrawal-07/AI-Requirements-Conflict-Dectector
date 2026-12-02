@@ -48,10 +48,13 @@ Usage::
 """
 
 import csv
+import hashlib
+import json
 import random
 import re
 import xml.etree.ElementTree as ET
 import zipfile
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -276,3 +279,137 @@ def swap_actor(text: str, rng: random.Random) -> str | None:
 
 def content(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z]{4,}", text.lower()) if w not in STOP}
+
+
+# ── pairs ───────────────────────────────────────────────────────────────────────────────────
+Pair = dict[str, str]
+
+
+def rule_pairs(rows: list[dict[str, object]], rng: random.Random) -> list[Pair]:
+    by_family: dict[str, list[Pair]] = {f: [] for f in CAPS}
+    order = rows[:]
+    rng.shuffle(order)
+    for row in order:
+        text, group = str(row["text"]), f"fr{row['i']}"
+        edits = [("numeric", change_number(text, rng)), ("negation", flip_modal(text))]
+        for family, edited in edits:
+            if edited is None:
+                continue
+            by_family[family].append(pair(text, edited, "contradiction", family, group))
+            if (reworded := reword(edited, rng)) is not None:
+                by_family["reworded-clash"].append(
+                    pair(text, reworded, "contradiction", "reworded-clash", group)
+                )
+            same, other = rng.choice(SCOPES)
+            if rng.random() < 0.5:
+                by_family["scoped-clash"].append(
+                    pair(scoped(same, text), scoped(same, edited), "contradiction", "scoped-clash", group)
+                )
+            else:
+                first, second = (same, other) if rng.random() < 0.5 else (other, same)
+                by_family["scoped-neutral"].append(
+                    pair(scoped(first, text), scoped(second, edited), "neutral", "scoped-neutral", group)
+                )
+        if (para := paraphrase(text, rng)) is not None:
+            by_family["paraphrase"].append(pair(text, para, "entailment_both", "paraphrase", group))
+        if (reworded := reword(text, rng)) is not None and reworded != text:
+            by_family["reworded-paraphrase"].append(
+                pair(text, reworded, "entailment_both", "reworded-paraphrase", group)
+            )
+        if (swapped := swap_actor(text, rng)) is not None:
+            variant = rng.random()
+            generic = re.search(r"\busers?\b", text + " " + swapped, re.IGNORECASE)
+            if variant < 0.3 and not generic and (flipped := flip_modal(swapped)) is not None:
+                # different actors, opposite modality: no conflict — unless one is "user",
+                # which covers the other ("users shall X" vs "students shall not X" clash)
+                swapped = flipped
+            elif variant < 0.6:
+                swapped = reword(swapped, rng) or swapped
+            by_family["actor-swap"].append(pair(text, swapped, "neutral", "actor-swap", group))
+        if NEGATIVE.search(text) is None and rng.random() < 0.3:
+            scope = rng.choice(rng.choice(SCOPES))
+            by_family["refinement"].append(
+                pair(text, scoped(scope, text), "entailment_ab", "refinement", group)
+            )
+    # different sentences: close in the file (same source project) and sharing terms
+    terms = [content(str(r["text"])) for r in rows]
+    for i in range(len(rows)):
+        for j in range(i + 1, min(i + 20, len(rows))):
+            if len(terms[i] & terms[j]) >= 2 and str(rows[i]["text"]) != str(rows[j]["text"]):
+                by_family["same-project"].append(
+                    pair(str(rows[i]["text"]), str(rows[j]["text"]), "neutral", "same-project",
+                         f"fr{rows[i]['i']}")
+                )  # fmt: skip
+    for _ in range(CAPS["cross-project"] * 3):
+        a, b = rng.sample(rows, 2)
+        if abs(int(str(a["i"])) - int(str(b["i"]))) > 300:
+            by_family["cross-project"].append(
+                pair(str(a["text"]), str(b["text"]), "neutral", "cross-project", f"fr{a['i']}")
+            )
+    out: list[Pair] = []
+    for family, items in by_family.items():
+        rng.shuffle(items)
+        out += items[: CAPS[family]]
+    return out
+
+
+def pair(a: str, b: str, label: str, family: str, group: str) -> Pair:
+    return {"a": a, "b": b, "label": label, "family": family, "group": group}
+
+
+def handwritten() -> list[Pair]:
+    rows = [
+        json.loads(line)
+        for name in ("handwritten_pairs.jsonl", "handwritten_pairs_v2.jsonl")
+        for line in (HERE / name).read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    return [pair(r["a"], r["b"], r["label"], "hand-" + r["kind"], "hw:" + r["a"]) for r in rows]
+
+
+def ordered(p: Pair) -> list[dict[str, str]]:
+    """Both orders. A refinement entails only one way; the other way is neutral."""
+    base = {"family": p["family"], "group": p["group"]}
+    if p["label"] == "entailment_ab":
+        return [{**base, "premise": p["a"], "hypothesis": p["b"], "label": "entailment"},
+                {**base, "premise": p["b"], "hypothesis": p["a"], "label": "neutral"}]  # fmt: skip
+    label = "entailment" if p["label"] == "entailment_both" else p["label"]
+    return [{**base, "premise": p["a"], "hypothesis": p["b"], "label": label},
+            {**base, "premise": p["b"], "hypothesis": p["a"], "label": label}]  # fmt: skip
+
+
+def split_of(group: str) -> str:
+    return "val" if hashlib.sha256(group.encode()).digest()[0] < 256 * VAL_SHARE else "train"
+
+
+def main() -> None:
+    rng = random.Random(SEED)
+    leaked = benchmark_ngrams()
+    pairs = rule_pairs(sentences(), rng) + handwritten()
+    kept = [p for p in pairs if not (set(ngrams(p["a"])) | set(ngrams(p["b"]))) & leaked]
+    dropped = len(pairs) - len(kept)
+
+    splits: dict[str, list[dict[str, str]]] = {"train": [], "val": []}
+    for p in kept:
+        split = split_of(p["group"])
+        repeat = HANDWRITTEN_REPEAT if p["family"].startswith("hand-") and split == "train" else 1
+        splits[split] += ordered(p) * repeat
+    for rows in splits.values():
+        rng.shuffle(rows)
+
+    DATA.mkdir(parents=True, exist_ok=True)
+    for name, rows in splits.items():
+        with (DATA / f"{name}.jsonl").open("w", encoding="utf-8") as handle:
+            handle.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+    stats = {
+        "pairs": len(kept), "dropped_for_benchmark_overlap": dropped,
+        "families": dict(Counter(p["family"].split("-")[0] if p["family"].startswith("hand-") else p["family"] for p in kept)),
+        **{f"{name}_rows": len(rows) for name, rows in splits.items()},
+        **{f"{name}_labels": dict(Counter(r["label"] for r in rows)) for name, rows in splits.items()},
+    }  # fmt: skip
+    (DATA / "stats.json").write_text(json.dumps(stats, indent=1), encoding="utf-8")
+    print(json.dumps(stats, indent=1))
+
+
+if __name__ == "__main__":
+    main()
