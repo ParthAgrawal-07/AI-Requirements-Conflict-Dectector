@@ -302,6 +302,29 @@ class TestUnread:
         )
         assert unread() == 0
 
+    def test_each_channel_uses_its_own_read_marker(
+        self,
+        client: TestClient,
+        project: Project,
+        analyst: User,
+        developer: User,
+        db_session: Session,
+    ) -> None:
+        first = _create(client, project, analyst, name="first")
+        second = _create(client, project, analyst, name="second")
+        for channel in (first, second):
+            read = client.post(
+                f"/api/v1/channels/{channel['id']}/read", headers=headers_for(analyst)
+            )
+            assert read.status_code == 204
+        _post_message(db_session, second["id"], developer, "after the read")
+
+        response = client.get(channels_url(project), headers=headers_for(analyst))
+
+        assert response.status_code == 200, response.text
+        counts = {c["name"]: c["unread_count"] for c in response.json()}
+        assert (counts["first"], counts["second"]) == (0, 1)
+
     def test_a_viewer_can_read_but_not_manage(
         self,
         client: TestClient,
