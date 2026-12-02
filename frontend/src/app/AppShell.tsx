@@ -2,8 +2,8 @@ import { useEffect } from "react";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { ChannelList } from "../features/channels/ChannelList";
 import { Bell } from "../features/notifications/Bell";
+import { lastProject, rememberLastProject, useWorkspaces } from "../features/projects/api";
 import { ProjectSwitcher } from "../features/projects/ProjectSwitcher";
-import { rememberLastProject } from "../features/projects/api";
 import { BrandMark } from "../components/BrandMark";
 import { Button } from "../components/Button";
 import { Icon, type IconName } from "../components/Icon";
@@ -33,17 +33,24 @@ function initials(name: string | undefined): string {
  *  with Project, Channels and Workspace groups, and the routed screen in the middle. */
 export function AppShell() {
   const { workspaceId, projectId } = useParams();
+  // Pages outside any workspace (the inbox) keep the sidebar of the last project the member used,
+  // so there is always a way back; only a workspace they still belong to counts.
+  const workspaces = useWorkspaces();
+  const remembered = workspaceId ? null : lastProject();
+  const fallback =
+    remembered && workspaces.data?.some((item) => item.id === remembered.workspaceId) ? remembered : null;
+  const navWorkspaceId = workspaceId ?? fallback?.workspaceId;
+  const navProjectId = workspaceId ? projectId : fallback?.projectId;
+
+  // "Last used" (US-24) means last opened, however the member got there — not only the switcher.
+  useEffect(() => {
+    if (workspaceId) rememberLastProject(workspaceId, projectId);
+  }, [workspaceId, projectId]);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const { can } = usePermissions(projectId ? { projectId } : null);
+  const { can } = usePermissions(navProjectId ? { projectId: navProjectId } : null);
   const projectBase =
-    workspaceId && projectId ? `/w/${workspaceId}/p/${projectId}` : null;
-
-  useEffect(() => {
-    if (workspaceId) {
-      rememberLastProject(workspaceId, projectId);
-    }
-  }, [workspaceId, projectId]);
+    navWorkspaceId && navProjectId ? `/w/${navWorkspaceId}/p/${navProjectId}` : null;
 
   return (
     <div className="shell">
@@ -101,19 +108,17 @@ export function AppShell() {
             )}
           </div>
         )}
-
-        {workspaceId && projectId && (
-          <ChannelList workspaceId={workspaceId} projectId={projectId} />
+        {navWorkspaceId && navProjectId && (
+          <ChannelList workspaceId={navWorkspaceId} projectId={navProjectId} />
         )}
-
-        {workspaceId && (
+        {navWorkspaceId && (
           <div className="nav-group">
             <div className="eyebrow">Workspace</div>
-            <NavLink to={`/w/${workspaceId}`} end className="nav-link">
+            <NavLink to={`/w/${navWorkspaceId}`} end className="nav-link">
               <Icon name="projects" />
               Projects
             </NavLink>
-            <NavLink to={`/w/${workspaceId}/members`} className="nav-link">
+            <NavLink to={`/w/${navWorkspaceId}/members`} className="nav-link">
               <Icon name="members" />
               Members &amp; roles
             </NavLink>

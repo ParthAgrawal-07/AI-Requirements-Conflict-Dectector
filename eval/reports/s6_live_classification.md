@@ -7,7 +7,7 @@
 | **Pre-filter** | `all-MiniLM-L6-v2`, top-*k* 10, threshold **0.70** (the new default, ADR-33) |
 | **Data** | (A) planted SRS, 60 requirements; (B) 40 post-style requirements against the planted SRS as baseline; all labels (dev + held-out) |
 | **Runs** | `python eval/run_benchmark.py --llm live --context-pack on --clarify --threshold 0.70 --record eval/reports/final_doc_pack.json --json eval/reports/final_doc_live.json` and `--style post` without `--clarify` (`final_post_pack.json`, `final_post_live.json`), with `LLM_PROVIDER=groq` |
-| **Re-score free** | the same flags with `--llm replay:<pack file>` |
+| **Re-score free** | the same flags with `--llm replay:<pack file> --single-prompt v2` (single checks have since moved to v3) |
 
 **Why Groq, not Gemini.** Gemini's free tier allows 20 `gemini-2.5-flash` requests per day per project; they ran
 out within the first minutes. Groq's free tier allows 8,000 tokens per minute and 200,000 per day — one document run
@@ -52,14 +52,49 @@ well want them. They count as false positives because the labels say "None".
 22, Incomplete 10 of 10. One recorded question was 304 characters and failed the 300-character limit, so it was
 re-asked.
 
-## Next steps — measured changes, not blind ones
+## Follow-up 1 — single-requirement prompt v3 (dev split)
 
-1. **`single_v3` prompt.** (a) Define Ambiguous as a word or phrase with several reasonable readings that lead to
-   different implementations or tests — vague qualifiers, unbounded quantities, undefined comparatives — and say a
-   specific technical or domain term is not vague; (b) send a missing parameter (who, when, which formats, how much)
-   to Incomplete; (c) anchor confidence with one or two contrasting examples.
-2. **Dependent.** Look at the five post-style misses for a retrieval signal (ADR-30), and at the two misclassified
-   candidates for the prompt section.
+`single_v3` (`prompts/single_v3_system.md` with `ambiguous_v2.txt` and `incomplete_v2.txt`) rewrites the two
+category sections around the label rubric: Ambiguous needs a vague *qualifier* (subjective quality, unbounded time,
+unquantified amount, unmeasurable degree); a technical or domain term is never vague; a general word that leaves a
+who / when / which / how much open is Incomplete; design detail (log fields, storage, retention, how a named
+standard works) is never "missing"; None is the usual answer. Its examples come from an unrelated domain (orders and
+deliveries) and a test checks that no benchmark wording leaked in.
 
-Evaluate each on the **dev** split against these runs (re-scored for free with `replay:`), keep v2 if it does not
-win, and report the held-out split once.
+Evaluated with `eval/single_prompt_eval.py` (unlabelled requirements are split dev/held-out by a hash of their ID,
+so both splits have negatives). v2 is re-scored from the recordings above; v3 was run live on Groq
+(`single_v3_pack.json`), every item answered. Tuned on dev; the held-out split was read **once**, after the prompt
+was frozen.
+
+| Split | Version | Ambiguous P / R / F1 | Incomplete P / R / F1 | Macro F1 |
+|---|---|---|---|---|
+| dev (55) | v2 | 0.43 / 1.00 / 0.61 | 0.60 / 0.33 / 0.43 | 0.517 |
+| dev (55) | **v3** | **0.91 / 1.00 / 0.95** | **0.82 / 1.00 / 0.90** | **0.926** |
+| held-out (45) | v2 | 0.27 / 1.00 / 0.42 | 0.17 / 1.00 / 0.29 | 0.353 |
+| held-out (45) | **v3** | **0.80 / 1.00 / 0.89** | **0.33 / 1.00 / 0.50** | **0.695** |
+
+The over-flagging is largely gone and no recall was lost. The remaining false positives are borderline: "the machine-
+readable formats to be supported" (REQ-042/043, P-12), "account lock duration" (REQ-041), "the type of second
+factor" (REQ-019) — facts a reviewer might well ask for, which the conservative labels call None. The held-out split
+has only 6 positives, so its precision is coarse. **Confidence is still not calibrated** (mean 0.95 on right flags,
+0.94 on wrong ones): the anchored scale did not change the model's numbers, so the project's confidence threshold
+cannot separate them.
+
+**Status: switched on** — `SINGLE_PROMPT_VERSION = "v3"`; new single findings record `prompt_version = "v3"`, pair
+findings keep `"v2"`. `run_benchmark.py --single-prompt v2` replays the document and post runs above exactly.
+
+## Follow-up 2 — Dependent
+
+**Retrieval.** Four of the six Dependent pairs the pre-filter missed are among their requirement's three nearest
+neighbours but below 0.70 (similarity 0.58–0.69): a dependency shares the topic, not the wording ("unlock … on
+password reset" and "lock after five failed attempts"). Adding each requirement's top-*m* neighbours above a floor
+reaches them, but measured on the dev split it costs as many extra LLM calls as lowering the threshold to about
+0.60 (document: 64–91 candidates for 11 of 14 dev pairs; posts: 54–58 for 18–19 of 25) — no free gain, so the
+candidate rule is unchanged. ADR-30's hybrid signals (shared rare terms, rule facts) are the better route.
+
+**Classification.** Three Dependent candidates came back None: REQ-050 → REQ-040 (unlocking presupposes locking),
+P-18 → REQ-034 (archiving at the end of retention relies on the retention period), P-16 → REQ-019. The Dependent
+section says "requirements where one simply triggers or complements the other are None", which reads exactly like
+these presuppositions. A `pair_v3` should define dependency as *presupposition* (one requirement only makes sense if
+the other holds) and keep the trigger example; it needs its own measured run over the pair candidates (~70 calls),
+checking that Conflicting and Duplicate precision (1.00 now) do not drop.

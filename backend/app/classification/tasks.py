@@ -41,7 +41,7 @@ from app.classification.llm_client import (
     LLMUnavailableError,
     get_llm_client,
 )
-from app.classification.prompting import PROMPT_VERSION
+from app.classification.prompting import PROMPT_VERSION, SINGLE_PROMPT_VERSION
 from app.context import service as context_service
 from app.core.celery_app import celery_app
 from app.core.database import session_scope
@@ -250,7 +250,7 @@ def classify_requirement(
             evidence_spans=explanation.evidence_spans,
             original_ai_output=output.model_dump(mode="json"),
             context_version=pack.context_version,
-            prompt_version=PROMPT_VERSION,
+            prompt_version=SINGLE_PROMPT_VERSION,
             llm_model=llm.model,
         )
         severity.apply_proposal(finding, [requirement])

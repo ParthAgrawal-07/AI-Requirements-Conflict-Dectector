@@ -57,7 +57,7 @@ from app.clarification import generator as clarify
 from app.classification.classifier import Classifier
 from app.classification.context_pack import ContextPack
 from app.classification.llm_client import LLMClient, LLMError, LLMTransport
-from app.classification.prompting import PROMPT_VERSION
+from app.classification.prompting import PROMPT_VERSION, SINGLE_PROMPT_VERSION
 from app.classification.schemas import RequirementInput
 from app.ingestion import ingest_document
 from app.models import FindingCategory
@@ -310,6 +310,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "style": args.style,
         "context_pack": brief is not None,
         "prompt_version": PROMPT_VERSION,
+        "single_prompt_version": args.single_prompt or SINGLE_PROMPT_VERSION,
         "embedder": getattr(embedder, "version", args.embedder),
         "k": args.k,
         "similarity_threshold": args.threshold,
@@ -334,7 +335,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     def pack_for(*texts: str) -> ContextPack:
         return render_pack(brief, "\n".join(texts)) if brief is not None else ContextPack(None, "")
 
-    classifier = Classifier(llm)
+    classifier = Classifier(llm, single_version=args.single_prompt)
     scores, failures = Scores(), 0
     predicted_pairs: dict[tuple[str, str], tuple[str, Any]] = {}
     for a, b in sorted(pairs):
@@ -437,6 +438,11 @@ def main() -> None:
     parser.add_argument("--split", choices=["dev", "heldout"], default=None)
     parser.add_argument("--embedder", choices=["minilm", "bge", "hashing"], default="minilm")
     parser.add_argument("--llm", default="none", help="none | live | replay:<file>")
+    parser.add_argument(
+        "--single-prompt",
+        default=None,
+        help="single-requirement prompt version (default: the app's); v2 replays the 7 Nov runs",
+    )
     parser.add_argument("--record", type=Path, default=None, help="save replies (with live)")
     parser.add_argument("--clarify", action="store_true", help="also generate the questions")
     parser.add_argument("--k", type=int, default=10)
