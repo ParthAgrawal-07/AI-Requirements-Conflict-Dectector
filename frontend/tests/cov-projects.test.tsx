@@ -315,7 +315,8 @@ describe("MembersPage", () => {
   it("shows the workspace's tabs, with join codes for those who manage them", async () => {
     mockApi({ "GET /api/v1/workspaces": WORKSPACES, ...perms(["joincode.manage"]) });
     const { user } = renderWithProviders(<MembersPage />, { route: "/w/w1/members", path: "/w/:workspaceId/members" });
-    expect(await screen.findByRole("heading", { name: "Acme Bank workspace" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Members and roles" })).toBeInTheDocument();
+    expect(await screen.findByText("Acme Bank")).toBeInTheDocument();
     await user.click(await screen.findByRole("tab", { name: "Join codes" }));
     expect(screen.getByRole("tab", { name: "Join codes" })).toHaveAttribute("aria-selected", "true");
     await user.click(screen.getByRole("tab", { name: "Roles" }));
@@ -325,7 +326,7 @@ describe("MembersPage", () => {
   it("hides join codes from other members", async () => {
     const { fetchMock } = mockApi(perms([]));
     renderWithProviders(<MembersPage />, { route: "/w/w1/members", path: "/w/:workspaceId/members" });
-    expect(screen.getByRole("heading", { name: "Workspace workspace" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Members and roles" })).toBeInTheDocument();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(screen.queryByRole("tab", { name: "Join codes" })).not.toBeInTheDocument();
   });

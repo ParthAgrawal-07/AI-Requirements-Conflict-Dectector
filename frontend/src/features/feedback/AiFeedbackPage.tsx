@@ -68,7 +68,7 @@ export function AiFeedbackPage() {
                   </span>
                 </summary>
                 {category.patterns.length > 0 && (
-                  <div className="table-wrap">
+                  <div className="table-wrap" role="region" aria-label={`${category.category} findings by pattern`} tabIndex={0}>
                     <table className="table">
                       <caption className="sr-only">{category.category} findings by pattern</caption>
                       <thead>
@@ -119,7 +119,7 @@ export function AiFeedbackPage() {
               <strong>{accepted === null ? "—" : `${accepted}%`}</strong>{" "}
               <span className="muted">(accepted, with or without edits, of those decided)</span>
             </p>
-            <div className="table-wrap">
+            <div className="table-wrap" role="region" aria-label="Suggestion outcomes by category" tabIndex={0}>
               <table className="table">
                 <caption className="sr-only">Suggestion outcomes by category</caption>
                 <thead>
