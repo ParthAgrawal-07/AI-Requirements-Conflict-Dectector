@@ -5,15 +5,16 @@ and suggestions — goes through :class:`LLMClient`, so timeouts, retries, the b
 validation are handled once:
 
 * **Transport** (:class:`LLMTransport`) sends ``(system, user)`` and returns the reply text.
-  :class:`AnthropicTransport` uses the official SDK; tests use :class:`FakeTransport`.
+  :class:`GeminiTransport` (primary) and :class:`GroqTransport` (backup) use the official SDKs
+  (ADR-31); tests use :class:`FakeTransport`.
 * **Timeout and transport retries** (429, 5xx, network) are the SDK's, configured from settings.
 * **Budget**: every call first asks the :class:`~app.classification.budget.BudgetGuard`.
 * **Validation**: :meth:`LLMClient.complete_json` parses the reply into a Pydantic model (the
   same model whose JSON Schema the prompt embeds). An invalid reply is re-asked once with the
   validation error; a second failure raises :class:`LLMOutputError` — nothing unvalidated is
   ever stored (FR-15).
-* **Refusals** (``stop_reason == "refusal"`` after the server-side fallback) raise
-  :class:`LLMRefusedError` and are not retried.
+* **Refusals** (a safety stop or an empty reply) raise :class:`LLMRefusedError` and are not
+  retried or failed over.
 
 Requirement text reaches the model only inside the delimited data sections built by
 ``app.classification.prompting``; this module never builds prompts itself.
@@ -32,7 +33,7 @@ from typing import Any, Protocol, TypeVar
 from pydantic import BaseModel, ValidationError
 
 from app.classification.budget import BudgetGuard, UnlimitedBudget
-from app.core.config import Effort, get_settings
+from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -184,55 +185,6 @@ class GroqTransport:
         return choice.message.content or ""
 
 
-class AnthropicTransport:
-    """Claude through the official ``anthropic`` SDK."""
-
-    def __init__(
-        self,
-        *,
-        api_key: str,
-        model: str,
-        effort: Effort,
-        timeout_seconds: float,
-        max_retries: int,
-    ) -> None:
-        import anthropic  # imported lazily: only workers that call the model need it
-
-        self._anthropic = anthropic
-        self._client = anthropic.Anthropic(
-            api_key=api_key, timeout=timeout_seconds, max_retries=max_retries
-        )
-        self._model = model
-        self._effort = effort
-
-    def send(self, system: str, user: str) -> str:
-        errors = self._anthropic
-        try:
-            response = self._client.beta.messages.create(
-                model=self._model,
-                max_tokens=MAX_OUTPUT_TOKENS,
-                system=system,
-                messages=[{"role": "user", "content": user}],
-                output_config={"effort": self._effort},
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-            )
-        except (
-            errors.AuthenticationError,
-            errors.PermissionDeniedError,
-            errors.NotFoundError,
-        ) as exc:
-            raise LLMError(f"The LLM provider rejected credentials or model: {exc}") from exc
-        except errors.BadRequestError as exc:
-            raise LLMError(f"The LLM request was invalid: {exc.message}") from exc
-        except (errors.RateLimitError, errors.APIStatusError, errors.APIConnectionError) as exc:
-            raise LLMUnavailableError("The LLM provider is unavailable") from exc
-
-        if response.stop_reason == "refusal":
-            raise LLMRefusedError("The model declined to answer")
-        return "".join(block.text for block in response.content if block.type == "text")
-
-
 class FallbackTransport:
     """Tries the primary transport and switches to backup only on LLMUnavailableError (ADR-31 §2)."""
 
@@ -381,24 +333,13 @@ def get_llm_client() -> LLMClient | None:
                 timeout_seconds=settings.llm_timeout_seconds,
                 max_retries=settings.llm_max_retries,
             )
-    elif settings.llm_provider == "groq":
-        if groq_key_val:
-            primary = GroqTransport(
-                api_key=groq_key_val,
-                model=settings.groq_model,
-                timeout_seconds=settings.llm_timeout_seconds,
-                max_retries=settings.llm_max_retries,
-            )
-    elif settings.llm_provider == "anthropic":
-        anthropic_key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
-        if anthropic_key:
-            primary = AnthropicTransport(
-                api_key=anthropic_key,
-                model=settings.llm_model,
-                effort=settings.llm_effort,
-                timeout_seconds=settings.llm_timeout_seconds,
-                max_retries=settings.llm_max_retries,
-            )
+    elif groq_key_val:  # llm_provider == "groq": the only other value config allows
+        primary = GroqTransport(
+            api_key=groq_key_val,
+            model=settings.groq_model,
+            timeout_seconds=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+        )
 
     if primary is None:
         return None
