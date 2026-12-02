@@ -283,6 +283,36 @@ describe("ComposerPage", () => {
     expect(screen.getByText("Finish or remove criterion 1 to propose.")).toBeInTheDocument();
   });
 
+  it("retries a failed autosave without waiting for another edit (review B10)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const saved = { id: "d1", project_id: "p1", fields: EMPTY_FIELDS, preview: null, updated_at: "x" };
+    const { fetchMock } = api(undefined, { "POST /api/v1/me/drafts": [201, saved] });
+    const answer = fetchMock.getMockImplementation()!;
+    let offline = true;
+    let attempts = 0;
+    fetchMock.mockImplementation(async (input, init) => {
+      const save = init?.method === "POST" && String(input).includes("/me/drafts");
+      if (save) attempts += 1;
+      return offline && save
+        ? new Response(JSON.stringify({ error: { code: "unavailable", message: "down" } }), { status: 503 })
+        : answer(input, init);
+    });
+    renderWithProviders(<ComposerPage />, { route: ROUTE, path: PATH });
+
+    fireEvent.change(await screen.findByLabelText("Trigger"), { target: { value: "the user is inactive" } });
+    await act(async () => {
+      vi.advanceTimersByTime(AUTOSAVE_MS);
+    });
+    await waitFor(() => expect(screen.getByText(/Draft not saved/)).toBeInTheDocument());
+    offline = false;
+    await act(async () => {
+      vi.advanceTimersByTime(AUTOSAVE_MS * 2);
+    });
+
+    await waitFor(() => expect(screen.getByText("Draft saved ✓")).toBeInTheDocument());
+    expect(attempts).toBe(2);
+  });
+
   it("shows similar requirements as hints, not verdicts", async () => {
     api(undefined, {
       "POST /api/v1/projects/p1/similar": {

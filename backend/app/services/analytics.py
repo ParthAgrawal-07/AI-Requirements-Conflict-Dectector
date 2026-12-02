@@ -14,6 +14,9 @@ issues                 open and closed, and closed by reason
 
 **Filters** narrow the requirements first (ID, type, stakeholder group, owner, state, priority);
 findings, change requests and issues then count when they concern one of those requirements.
+The lists a card links to apply the same filters through the same queries
+(:func:`matching_requirements`, :func:`findings_about`, :func:`issues_about`,
+:func:`open_change_requests`), so the list shows exactly the rows counted (FR-28, review B16).
 """
 
 import uuid
@@ -21,7 +24,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -59,7 +62,11 @@ class Filters:
         return {k: str(getattr(v, "value", v)) for k, v in vars(self).items() if v is not None}
 
 
-def _requirements(project_id: uuid.UUID, filters: Filters) -> Select[Any]:
+RISKS = ("low", "medium", "high", "unknown")
+
+
+def matching_requirements(project_id: uuid.UUID, filters: Filters) -> Select[Any]:
+    """The ids of the project's requirements that match ``filters``."""
     query = select(Requirement.id).where(Requirement.project_id == project_id)
     if filters.requirement_id is not None:
         query = query.where(Requirement.id == filters.requirement_id)
@@ -78,35 +85,27 @@ def _requirements(project_id: uuid.UUID, filters: Filters) -> Select[Any]:
     return query
 
 
-def _grouped(db: Session, column: Any, query: Select[Any]) -> dict[str, int]:
-    rows = db.execute(
-        query.with_only_columns(column, func.count()).group_by(column).order_by(column)
-    ).tuples()
-    return {str(getattr(key, "value", key) if key is not None else "unset"): n for key, n in rows}
-
-
-def _with_zeros(counts: dict[str, int], keys: Iterable[str]) -> dict[str, int]:
-    return {**dict.fromkeys(keys, 0), **counts}
-
-
-def project_dashboard(
-    db: Session, project: Project, filters: Filters | None = None
-) -> dict[str, Any]:
-    filters = filters or Filters()
-    requirement_ids = _requirements(project.id, filters)
-    findings = select(Finding).where(Finding.project_id == project.id, ~Finding.is_stale)
-    if filters.any:
-        pairs = select(CandidatePair.id).where(
-            or_(
-                CandidatePair.requirement_a_id.in_(requirement_ids),
-                CandidatePair.requirement_b_id.in_(requirement_ids),
-            )
+def findings_about(requirement_ids: Select[Any]) -> ColumnElement[bool]:
+    """A finding concerns one of the requirements: on its own or as one side of its pair."""
+    pairs = select(CandidatePair.id).where(
+        or_(
+            CandidatePair.requirement_a_id.in_(requirement_ids),
+            CandidatePair.requirement_b_id.in_(requirement_ids),
         )
-        findings = findings.where(
-            or_(Finding.requirement_id.in_(requirement_ids), Finding.candidate_pair_id.in_(pairs))
-        )
-    requirements = select(Requirement).where(Requirement.id.in_(requirement_ids))
+    )
+    return or_(Finding.requirement_id.in_(requirement_ids), Finding.candidate_pair_id.in_(pairs))
 
+
+def issues_about(requirement_ids: Select[Any]) -> ColumnElement[bool]:
+    linked = select(IssueRequirement.issue_id).where(
+        IssueRequirement.requirement_id.in_(requirement_ids)
+    )
+    return Issue.id.in_(linked)
+
+
+def open_change_requests(project_id: uuid.UUID) -> tuple[Select[Any], ColumnElement[str]]:
+    """Open change requests (open, needs update, approved) joined to the risk of their latest
+    consequence report, and that risk (``unknown`` before the checks ran)."""
     latest = (
         select(
             ConsequenceReport.change_request_id,
@@ -123,17 +122,39 @@ def project_dashboard(
     requests = (
         select(ChangeRequest)
         .outerjoin(latest, (latest.c.change_request_id == ChangeRequest.id) & (latest.c.n == 1))
-        .where(ChangeRequest.project_id == project.id, ChangeRequest.status.in_(OPEN_REQUESTS))
+        .where(ChangeRequest.project_id == project_id, ChangeRequest.status.in_(OPEN_REQUESTS))
     )
+    return requests, risk
+
+
+def _grouped(db: Session, column: Any, query: Select[Any]) -> dict[str, int]:
+    rows = db.execute(
+        query.with_only_columns(column, func.count()).group_by(column).order_by(column)
+    ).tuples()
+    return {str(getattr(key, "value", key) if key is not None else "unset"): n for key, n in rows}
+
+
+def _with_zeros(counts: dict[str, int], keys: Iterable[str]) -> dict[str, int]:
+    return {**dict.fromkeys(keys, 0), **counts}
+
+
+def project_dashboard(
+    db: Session, project: Project, filters: Filters | None = None
+) -> dict[str, Any]:
+    filters = filters or Filters()
+    requirement_ids = matching_requirements(project.id, filters)
+    findings = select(Finding).where(Finding.project_id == project.id, ~Finding.is_stale)
+    if filters.any:
+        findings = findings.where(findings_about(requirement_ids))
+    requirements = select(Requirement).where(Requirement.id.in_(requirement_ids))
+
+    requests, risk = open_change_requests(project.id)
     if filters.any:
         requests = requests.where(ChangeRequest.requirement_id.in_(requirement_ids))
 
     issues = select(Issue).where(Issue.project_id == project.id)
     if filters.any:
-        linked = select(IssueRequirement.issue_id).where(
-            IssueRequirement.requirement_id.in_(requirement_ids)
-        )
-        issues = issues.where(Issue.id.in_(linked))
+        issues = issues.where(issues_about(requirement_ids))
 
     def total(query: Select[Any]) -> int:
         return db.scalar(query.with_only_columns(func.count())) or 0
@@ -158,9 +179,7 @@ def project_dashboard(
         },
         "change_requests": {
             "open": total(requests),
-            "by_risk": _with_zeros(
-                _grouped(db, risk, requests), ("low", "medium", "high", "unknown")
-            ),
+            "by_risk": _with_zeros(_grouped(db, risk, requests), RISKS),
         },
         "issues": {
             "open": total(issues.where(Issue.status == ISSUE_OPEN)),

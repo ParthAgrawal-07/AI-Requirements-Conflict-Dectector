@@ -55,6 +55,9 @@ for the AI at a lower threshold, or a person. Heet's tuning used the dev split o
 
 ## 4. Classification and suggestions — to run with a key
 
+**Document and post style measured on 7 Nov 2026** (Groq `gpt-oss-120b`, threshold 0.70): see
+[`s6_live_classification.md`](s6_live_classification.md). Suggestions and a Gemini run are still to do.
+
 Recorded runs make every re-score free afterwards:
 
 ```bash

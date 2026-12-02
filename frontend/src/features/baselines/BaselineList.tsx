@@ -77,51 +77,60 @@ export function BaselineList() {
       )}
 
       {baselines.isLoading && <p className="muted">Loading…</p>}
-      {!baselines.isLoading && list.length === 0 && <p className="muted">No baselines yet.</p>}
+      {!baselines.isLoading && list.length === 0 && (
+        <div className="placeholder">
+          <p className="placeholder-title">No baselines yet</p>
+          <p className="muted">
+            Freeze a baseline to keep a snapshot of the agreed requirements you can compare later.
+          </p>
+        </div>
+      )}
       {list.length > 0 && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">Label</th>
-              <th scope="col">Requirements</th>
-              <th scope="col">Baseline revision</th>
-              <th scope="col">Frozen by</th>
-              <th scope="col">When</th>
-              <th scope="col">Export</th>
-              <th scope="col">Compare</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((row) => (
-              <tr key={row.id}>
-                <td>
-                  <strong>{row.label}</strong>
-                  {row.note && <div className="muted small">{row.note}</div>}
-                </td>
-                <td>{row.requirement_count}</td>
-                <td>{row.baseline_revision}</td>
-                <td>{row.created_by_name ?? "—"}</td>
-                <td>{new Date(row.created_at).toLocaleString()}</td>
-                <td>
-                  {(["docx", "pdf", "md"] as const).map((format) => (
-                    <Button key={format} size="sm" variant="ghost" aria-label={`Export ${row.label} as ${format.toUpperCase()}`}
-                      onClick={() => exportBaseline(row.id, row.label, format)}>
-                      {format.toUpperCase()}
-                    </Button>
-                  ))}
-                </td>
-                <td>
-                  <label>
-                    <input type="radio" name="base" checked={base === row.id} onChange={() => setBase(row.id)} /> from
-                  </label>{" "}
-                  <label>
-                    <input type="radio" name="target" checked={target === row.id} onChange={() => setTarget(row.id)} /> to
-                  </label>
-                </td>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Label</th>
+                <th scope="col">Requirements</th>
+                <th scope="col">Baseline revision</th>
+                <th scope="col">Frozen by</th>
+                <th scope="col">When</th>
+                <th scope="col">Export</th>
+                <th scope="col">Compare</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {list.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    <strong>{row.label}</strong>
+                    {row.note && <div className="muted small">{row.note}</div>}
+                  </td>
+                  <td>{row.requirement_count}</td>
+                  <td>{row.baseline_revision}</td>
+                  <td>{row.created_by_name ?? "—"}</td>
+                  <td>{new Date(row.created_at).toLocaleString()}</td>
+                  <td>
+                    {(["docx", "pdf", "md"] as const).map((format) => (
+                      <Button key={format} size="sm" variant="ghost" aria-label={`Export ${row.label} as ${format.toUpperCase()}`}
+                        onClick={() => exportBaseline(row.id, row.label, format)}>
+                        {format.toUpperCase()}
+                      </Button>
+                    ))}
+                  </td>
+                  <td>
+                    <label>
+                      <input type="radio" name="base" checked={base === row.id} onChange={() => setBase(row.id)} /> from
+                    </label>{" "}
+                    <label>
+                      <input type="radio" name="target" checked={target === row.id} onChange={() => setTarget(row.id)} /> to
+                    </label>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {list.length > 1 && <CompareView base={base} target={target} />}

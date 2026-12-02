@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import type { UUID } from "../../api/types";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { WordDiff } from "../../components/WordDiff";
+import { saveDraftPreview } from "../map/history";
 import {
   lint,
   segments,
@@ -99,8 +101,12 @@ function Quality({ text, result }: { text: string; result: LintResult | null }) 
 
 function Preflight({ projectId, text, requirementId }: { projectId: string; text: string; requirementId?: UUID }) {
   const preflight = usePreflight(projectId);
-  const data = preflight.data;
-  const error = preflight.error instanceof ApiError ? preflight.error : null;
+  // A result describes the text it was run on; once the draft changes it no longer applies
+  // (review B17), including a reply that arrives for text already edited away.
+  const asked = preflight.variables;
+  const current = asked?.text === text && asked.requirementId === requirementId;
+  const data = current ? preflight.data : undefined;
+  const error = current && preflight.error instanceof ApiError ? preflight.error : null;
   return (
     <div>
       <div className="eyebrow">Pre-flight check</div>
@@ -112,6 +118,7 @@ function Preflight({ projectId, text, requirementId }: { projectId: string; text
         {preflight.isPending ? "Checking…" : "Run check"}
       </Button>{" "}
       <span className="muted small">Dry run: nothing is saved. Uses up to 4 AI calls.</span>
+      {!current && preflight.data && <p className="muted small">The text changed since the last check: run it again.</p>}
       {error && <p role="alert">{error.message}</p>}
       {data && (
         <div aria-live="polite">
@@ -143,6 +150,7 @@ function Preflight({ projectId, text, requirementId }: { projectId: string; text
                 ))}
               </ul>
               <GhostMap findings={data.likely_findings} />
+              <PreviewOnMap projectId={projectId} findings={data.likely_findings} />
             </>
           )}
         </div>
@@ -194,8 +202,11 @@ export function GhostMap({ findings }: { findings: LikelyFinding[] }) {
 function Wording({ projectId, text, onUse }: { projectId: string; text: string; onUse: (proposed: string) => void }) {
   const improve = useImproveWording(projectId);
   const [dismissed, setDismissed] = useState(false);
-  const data = dismissed ? null : improve.data;
-  const error = improve.error instanceof ApiError ? improve.error : null;
+  // Accepting replaces the draft, so only a suggestion for the text as it is now may be offered:
+  // one for an earlier version would throw away the edits made since (review B17).
+  const current = improve.variables === text;
+  const data = dismissed || !current ? null : improve.data;
+  const error = current && improve.error instanceof ApiError ? improve.error : null;
   return (
     <div>
       <div className="eyebrow">Improve wording</div>
@@ -209,6 +220,9 @@ function Wording({ projectId, text, onUse }: { projectId: string; text: string; 
       >
         {improve.isPending ? "Asking the AI…" : "✨ Improve wording (AI)"}
       </Button>
+      {!current && !dismissed && improve.data && (
+        <p className="muted small">The text changed since this suggestion: ask again for the new text.</p>
+      )}
       {error && <p role="alert">{error.message}</p>}
       {data && (
         <div className="wording-suggestion">
@@ -240,5 +254,27 @@ function Wording({ projectId, text, onUse }: { projectId: string; text: string; 
         </div>
       )}
     </div>
+  );
+}
+
+/** US-50: show the draft as a ghost on the live map (Preview layer). The likely findings travel in
+ *  this tab's session storage — nothing is saved on the server. */
+function PreviewOnMap({ projectId, findings }: { projectId: string; findings: LikelyFinding[] }) {
+  const navigate = useNavigate();
+  const { workspaceId = "" } = useParams();
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      onClick={() => {
+        const stored = saveDraftPreview({
+          projectId,
+          findings: findings.map((f) => ({ category: f.category, requirement_id: f.requirement_id, label: f.label })),
+        });
+        if (stored) navigate(`/w/${workspaceId}/p/${projectId}/map?preview=draft`);
+      }}
+    >
+      Preview on the map
+    </Button>
   );
 }

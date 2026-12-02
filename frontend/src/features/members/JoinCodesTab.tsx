@@ -204,56 +204,58 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
           {codes.data && codes.data.length === 0 ? (
             <p className="empty-state">No join codes yet.</p>
           ) : (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Code</th>
-                  <th scope="col">Access</th>
-                  <th scope="col">Role</th>
-                  <th scope="col">Used</th>
-                  <th scope="col">Expires</th>
-                  <th scope="col">
-                    <span className="visually-hidden">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {codes.data?.map((code) => (
-                  <tr key={code.id}>
-                    <td className="mono">…{code.code_hint}</td>
-                    <td>{projectName(code.project_id)}</td>
-                    <td>
-                      {code.role.name}
-                      {code.requires_approval && (
-                        <>
-                          {" "}
-                          <Badge tone="info">approval</Badge>
-                        </>
-                      )}
-                    </td>
-                    <td className="mono">
-                      {code.uses} / {code.max_uses ?? "∞"}
-                    </td>
-                    <td className="mono">
-                      {code.status === "active"
-                        ? dateFormat.format(new Date(code.expires_at))
-                        : STATUS_TEXT[code.status]}
-                    </td>
-                    <td>
-                      {code.status === "active" && (
-                        <Button
-                          size="sm"
-                          onClick={() => revoke.mutate(code.id)}
-                          aria-label={`Revoke code ending ${code.code_hint}`}
-                        >
-                          Revoke
-                        </Button>
-                      )}
-                    </td>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Code</th>
+                    <th scope="col">Access</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Used</th>
+                    <th scope="col">Expires</th>
+                    <th scope="col">
+                      <span className="visually-hidden">Actions</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {codes.data?.map((code) => (
+                    <tr key={code.id}>
+                      <td className="mono">…{code.code_hint}</td>
+                      <td>{projectName(code.project_id)}</td>
+                      <td>
+                        {code.role.name}
+                        {code.requires_approval && (
+                          <>
+                            {" "}
+                            <Badge tone="info">approval</Badge>
+                          </>
+                        )}
+                      </td>
+                      <td className="mono">
+                        {code.uses} / {code.max_uses ?? "∞"}
+                      </td>
+                      <td className="mono">
+                        {code.status === "active"
+                          ? dateFormat.format(new Date(code.expires_at))
+                          : STATUS_TEXT[code.status]}
+                      </td>
+                      <td>
+                        {code.status === "active" && (
+                          <Button
+                            size="sm"
+                            onClick={() => revoke.mutate(code.id)}
+                            aria-label={`Revoke code ending ${code.code_hint}`}
+                          >
+                            Revoke
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>

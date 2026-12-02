@@ -122,4 +122,36 @@ describe("AuthoringPanel", () => {
     expect(onUse).toHaveBeenCalledWith("The app shall display the summary within [TBD — confirm].");
     await waitFor(() => expect(screen.queryByLabelText("Suggested wording, as a diff")).not.toBeInTheDocument());
   });
+
+  it("drops results once the text they were made for has changed (review B17)", async () => {
+    mockApi({
+      "GET /api/v1/lint/catalogue": CATALOGUE,
+      "POST /api/v1/projects/p1/preflight": { status: "done", likely_findings: [], compared: [], llm_calls: 1, budget: { remaining: null, monthly: null }, label: "AI" },
+      "POST /api/v1/projects/p1/improve-wording": {
+        original: "The app should load the summary quickly.",
+        proposed: "The app shall display the summary within 2 seconds.",
+        template: "ubiquitous",
+        changes: [],
+        tbd_slots: [],
+        lint_before: 87,
+        lint_after: 95,
+        label: "AI",
+      },
+    });
+    const onUse = vi.fn();
+    const panel = (text: string) => <AuthoringPanel projectId="p1" text={text} onUseWording={onUse} />;
+    const { user, rerender } = renderWithProviders(panel("The app should load the summary quickly."));
+    await user.click(screen.getByRole("button", { name: "Run check" }));
+    await user.click(screen.getByRole("button", { name: /Improve wording/ }));
+    await screen.findByText(/No likely issues found/);
+    await screen.findByRole("button", { name: "Accept" });
+
+    rerender(panel("The app should load the account summary quickly, offline too."));
+
+    expect(screen.queryByText(/No likely issues found/)).not.toBeInTheDocument();
+    expect(screen.getByText(/text changed since the last check/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+    expect(screen.getByText(/text changed since this suggestion/)).toBeInTheDocument();
+    expect(onUse).not.toHaveBeenCalled();
+  });
 });

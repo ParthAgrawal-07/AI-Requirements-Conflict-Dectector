@@ -99,8 +99,10 @@ class Settings(BaseSettings):
     upload_dir: Path = Path("./uploads")
 
     # ── Pipeline defaults (FR-10, owned by Roles 2/3) ─────
+    # The threshold a new project starts with (US-06 lets its manager tune it). 0.70 since the
+    # embedding re-evaluation: 0.75 passed only half the labelled issue pairs (ADR-33).
     similarity_threshold_default: float = Field(
-        default=0.75,
+        default=0.70,
         ge=0.0,
         le=1.0,
         # .env.example historically used SIMILARITY_THRESHOLD; docs use *_DEFAULT. Accept both.
@@ -131,12 +133,12 @@ class Settings(BaseSettings):
     # US-51: limit authoring requests per member in addition to the project budget.
     preflight_requests_per_minute: int = Field(default=6, ge=1, le=1000)
     wording_requests_per_minute: int = Field(default=6, ge=1, le=1000)
-    llm_provider: Literal["gemini", "groq"] = "gemini"
+    llm_provider: Literal["gemini", "groq"] = "gemini"  # ADR-31: no other provider
     llm_fallback_provider: Literal["groq", "none"] | None = "groq"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-2.5-flash"
     groq_api_key: SecretStr | None = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"  # llama-3.3-70b-versatile was retired from Groq
     llm_api_key: SecretStr | None = None
     llm_model: str = "gemini-2.5-flash"
     llm_effort: Effort = "low"

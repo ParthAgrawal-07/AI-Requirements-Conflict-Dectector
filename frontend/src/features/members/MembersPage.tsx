@@ -23,7 +23,10 @@ export function MembersPage() {
   return (
     <div className="page">
       <div className="page-header">
-        <h1>{workspace?.name ?? "Workspace"} workspace</h1>
+        <div>
+          <h1>Members and roles</h1>
+          {workspace && <p className="page-sub">{workspace.name}</p>}
+        </div>
       </div>
       <Tabs label="Members and roles" tabs={tabs} selected={tab} onSelect={setTab}>
         {tab === "members" && <MembersTab workspaceId={workspaceId} />}

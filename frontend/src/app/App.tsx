@@ -16,7 +16,12 @@ function WithRealtime() {
   const { token } = useAuth();
   return (
     <RealtimeProvider token={token}>
-      <RouterProvider router={router} future={{ v7_startTransition: true }} />
+      <RouterProvider
+        router={router}
+        future={{ v7_startTransition: true }}
+        // Shown while the first page's chunk loads (routes are lazy, see routes.tsx).
+        fallbackElement={<p className="page">Loading…</p>}
+      />
     </RealtimeProvider>
   );
 }

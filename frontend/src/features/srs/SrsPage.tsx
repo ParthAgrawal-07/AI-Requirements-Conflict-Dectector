@@ -135,46 +135,48 @@ function Published({ versions }: { versions: Srs[] }) {
     <section aria-label="Published versions">
       <h2>Published</h2>
       <ExcludedBanner openItemsPath={`/srs/${latest.id}/open-items`} name={`srs-${latest.version_label}`} />
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">Version</th>
-            <th scope="col">Baseline revision</th>
-            <th scope="col">Published</th>
-            <th scope="col">Export</th>
-            <th scope="col">Compare</th>
-          </tr>
-        </thead>
-        <tbody>
-          {versions.map((v) => (
-            <tr key={v.id}>
-              <td>
-                <strong>SRS {v.version_label}</strong>
-              </td>
-              <td>{v.baseline_revision}</td>
-              <td>
-                {v.published_at ? new Date(v.published_at).toLocaleString() : "—"}
-                {v.published_by_name && ` · ${v.published_by_name}`}
-              </td>
-              <td>
-                {(["docx", "pdf", "md"] as const).map((format) => (
-                  <Button key={format} size="sm" variant="ghost" onClick={() => download(v, format)}>
-                    {format.toUpperCase()}
-                  </Button>
-                ))}
-              </td>
-              <td>
-                <label>
-                  <input type="radio" name="srs-base" checked={base === v.id} onChange={() => setBase(v.id)} /> from
-                </label>{" "}
-                <label>
-                  <input type="radio" name="srs-target" checked={target === v.id} onChange={() => setTarget(v.id)} /> to
-                </label>
-              </td>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">Version</th>
+              <th scope="col">Baseline revision</th>
+              <th scope="col">Published</th>
+              <th scope="col">Export</th>
+              <th scope="col">Compare</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {versions.map((v) => (
+              <tr key={v.id}>
+                <td>
+                  <strong>SRS {v.version_label}</strong>
+                </td>
+                <td>{v.baseline_revision}</td>
+                <td>
+                  {v.published_at ? new Date(v.published_at).toLocaleString() : "—"}
+                  {v.published_by_name && ` · ${v.published_by_name}`}
+                </td>
+                <td>
+                  {(["docx", "pdf", "md"] as const).map((format) => (
+                    <Button key={format} size="sm" variant="ghost" onClick={() => download(v, format)}>
+                      {format.toUpperCase()}
+                    </Button>
+                  ))}
+                </td>
+                <td>
+                  <label>
+                    <input type="radio" name="srs-base" checked={base === v.id} onChange={() => setBase(v.id)} /> from
+                  </label>{" "}
+                  <label>
+                    <input type="radio" name="srs-target" checked={target === v.id} onChange={() => setTarget(v.id)} /> to
+                  </label>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {comparison.data && (
         <div className="srs-compare" aria-live="polite">
           <h3>

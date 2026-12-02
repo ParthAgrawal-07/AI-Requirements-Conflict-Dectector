@@ -1,0 +1,66 @@
+{
+  "prompt_version": "v3",
+  "split": "dev",
+  "items": 55,
+  "llm_calls": 55,
+  "failed_items": 0,
+  "scores": {
+    "Ambiguous": {
+      "tp": 10,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.909,
+      "recall": 1.0,
+      "f1": 0.952
+    },
+    "Incomplete": {
+      "tp": 9,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.818,
+      "recall": 1.0,
+      "f1": 0.9
+    },
+    "macro_f1": 0.926,
+    "confusion": {
+      "None->None": 33,
+      "Incomplete->Incomplete": 9,
+      "None->Incomplete": 2,
+      "Ambiguous->Ambiguous": 10,
+      "None->Ambiguous": 1
+    },
+    "mean_confidence": {
+      "correct_flags": 0.948,
+      "wrong_flags": 0.94
+    }
+  },
+  "errors": [
+    {
+      "id": "REQ-043",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.93,
+      "terms": [
+        "the machine\u2011readable format(s) to be supported"
+      ]
+    },
+    {
+      "id": "REQ-008",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.94,
+      "terms": [
+        "verified email address"
+      ]
+    },
+    {
+      "id": "P-12",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.95,
+      "terms": [
+        "the specific machine\u2011readable format(s) to be provided"
+      ]
+    }
+  ]
+}

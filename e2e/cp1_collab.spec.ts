@@ -59,7 +59,7 @@ test("CP1: join → compose → result card → every open map updates", async (
   await openDemoProject(developer);
 
   // 3. They write an event-driven requirement that contradicts the planted 30-minute timeout.
-  await developer.getByRole("button", { name: "+ New requirement" }).click();
+  await developer.getByRole("button", { name: "New requirement" }).click();
   await developer.getByLabel("Trigger", { exact: true }).fill("the user is inactive for 5 minutes");
   await developer.getByLabel("System", { exact: true }).fill("The mobile app");
   await developer.getByLabel("Response", { exact: true }).fill("shall log the user out.");

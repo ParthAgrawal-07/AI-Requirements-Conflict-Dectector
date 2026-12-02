@@ -39,6 +39,7 @@ def namespace(runner: ModuleType, **overrides: Any) -> argparse.Namespace:
         "context_pack": "off",
         "split": None,
         "embedder": "hashing",
+        "single_prompt": None,
         "llm": "scripted",
         "record": None,
         "clarify": False,

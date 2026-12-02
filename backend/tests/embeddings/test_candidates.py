@@ -297,6 +297,8 @@ def test_edited_pair_below_threshold_no_longer_blocks_approval(
     from app.services.lifecycle import readiness
 
     a, _ = add_document(project, TIMEOUT_A, TIMEOUT_B)
+    # Readiness only waits on pairs at or above the project's threshold (review B04).
+    project.similarity_threshold = 0.3
     generate_candidates(db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY)
     (pair,) = pairs(db_session)
     pair.classification_status = ClassificationStatus.DONE
