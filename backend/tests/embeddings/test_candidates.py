@@ -1,5 +1,6 @@
-"""Candidate pairs (Heet — US-05, FR-09, FR-10): top-k neighbours above the threshold, stored once,
-never re-classified for unchanged versions, and never across projects."""
+"""Candidate pairs (Heet — US-05, FR-09, FR-10; ADR-35): top-k neighbours above the threshold plus
+the nearest-neighbour and lexical signals, stored once, never re-classified for unchanged versions,
+and never across projects."""
 
 import threading
 import time
@@ -11,7 +12,11 @@ from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
 from app.core.celery_app import celery_app
-from app.embeddings.candidates import _insert_new_pairs, generate_candidates
+from app.embeddings.candidates import (
+    SIMILARITY_ONLY,
+    _insert_new_pairs,
+    generate_candidates,
+)
 from app.embeddings.model import HashingEmbedder
 from app.embeddings.store import embed_document
 from app.embeddings.tasks import generate_candidates_task
@@ -70,7 +75,7 @@ def test_similar_requirements_become_one_canonical_pending_pair(
 ) -> None:
     a, b, _ = add_document(project, TIMEOUT_A, TIMEOUT_B, UNRELATED)
 
-    result = generate_candidates(db_session, project.id, threshold=0.3)
+    result = generate_candidates(db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY)
 
     (pair,) = pairs(db_session)
     assert (pair.requirement_a_id, pair.requirement_b_id) == CandidatePair.ordered(a.id, b.id)
@@ -84,9 +89,10 @@ def test_the_threshold_and_k_limit_the_pairs(
 ) -> None:
     add_document(project, TIMEOUT_A, TIMEOUT_B, UNRELATED)
 
-    assert generate_candidates(db_session, project.id, threshold=0.99).pending == []
+    strict = generate_candidates(db_session, project.id, threshold=0.99, signals=SIMILARITY_ONLY)
+    assert strict.pending == []
     assert pairs(db_session) == []
-    loose = generate_candidates(db_session, project.id, threshold=-1, k=1)
+    loose = generate_candidates(db_session, project.id, threshold=-1, k=1, signals=SIMILARITY_ONLY)
     assert 1 <= len(loose.pending) <= 3  # every requirement keeps only its best neighbour
 
 
@@ -94,18 +100,18 @@ def test_an_unchanged_classified_pair_is_not_sent_again_but_an_edited_one_is(
     db_session: Session, project: Project, add_document: Callable[..., list[Requirement]]
 ) -> None:
     a, b, _ = add_document(project, TIMEOUT_A, TIMEOUT_B, UNRELATED)
-    generate_candidates(db_session, project.id, threshold=0.3)
+    generate_candidates(db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY)
     (pair,) = pairs(db_session)
     pair.classification_status = ClassificationStatus.DONE
     pair.a_version, pair.b_version = 1, 1
     db_session.commit()
 
-    again = generate_candidates(db_session, project.id, threshold=0.3)
+    again = generate_candidates(db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY)
     assert again.pending == [] and again.unchanged == 1
 
     b.current_version = 2  # the text changed through a merged change request (S4)
     db_session.commit()
-    edited = generate_candidates(db_session, project.id, threshold=0.3)
+    edited = generate_candidates(db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY)
     assert edited.pending == [pair.id] and edited.reopened == 1
     db_session.refresh(pair)
     assert pair.classification_status is ClassificationStatus.PENDING
@@ -290,7 +296,7 @@ def test_edited_pair_below_threshold_no_longer_blocks_approval(
     from app.services.lifecycle import readiness
 
     a, _ = add_document(project, TIMEOUT_A, TIMEOUT_B)
-    generate_candidates(db_session, project.id, threshold=0.3)
+    generate_candidates(db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY)
     (pair,) = pairs(db_session)
     pair.classification_status = ClassificationStatus.DONE
     pair.a_version = pair.b_version = 1
@@ -298,10 +304,14 @@ def test_edited_pair_below_threshold_no_longer_blocks_approval(
     db_session.commit()
     assert not readiness(db_session, a).analysis_current
 
-    result = generate_candidates(db_session, project.id, requirement_ids=[a.id], threshold=1.0)
+    result = generate_candidates(
+        db_session, project.id, requirement_ids=[a.id], threshold=1.0, signals=SIMILARITY_ONLY
+    )
 
     assert not result.pending
     assert not pair.is_active and db_session.get(CandidatePair, pair.id) is not None
     assert readiness(db_session, a).analysis_current
-    assert generate_candidates(db_session, project.id, threshold=0.3).pending == [pair.id]
+    assert generate_candidates(
+        db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY
+    ).pending == [pair.id]
     assert pair.is_active
