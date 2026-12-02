@@ -375,3 +375,54 @@ def test_shared_rare_terms_pair_what_the_threshold_misses(
         lock.id, email.id
     )
     assert pair.similarity_score < 0.99  # the cosine is stored even though it did not select
+
+
+def test_opposed_concepts_about_a_shared_term_are_paired(
+    db_session: Session, project: Project, add_document: Callable[..., list[Requirement]]
+) -> None:
+    encrypted, plaintext, _ = add_document(project, ENCRYPTED, PLAINTEXT, PLAINTEXT_ELSEWHERE)
+    opposed = Signals(nearest_floor=0, lexical_top=0, lexical_min_shared=1, opposed_concepts=True)
+
+    generate_candidates(db_session, project.id, threshold=0.99, signals=opposed)
+
+    assert ids_of(db_session) == {CandidatePair.ordered(encrypted.id, plaintext.id)}
+
+
+def test_a_hand_off_pairs_a_requirement_with_what_it_uses(
+    db_session: Session, project: Project, add_document: Callable[..., list[Requirement]]
+) -> None:
+    store, send, _ = add_document(
+        project,
+        "The shop shall store a delivery email address for every customer.",
+        "The shop shall email a dispatch notice to the customer.",
+        UNRELATED,
+    )
+    handoff = Signals(
+        nearest_floor=0, lexical_top=0, lexical_min_shared=1, opposed_concepts=False, handoff=True
+    )
+
+    assert (
+        generate_candidates(db_session, project.id, threshold=0.99, signals=NOTHING_ELSE).pending
+        == []
+    )
+    generate_candidates(db_session, project.id, threshold=0.99, signals=handoff)
+
+    assert ids_of(db_session) == {CandidatePair.ordered(store.id, send.id)}
+
+
+def test_lexical_pairs_skip_rejected_requirements_and_other_projects(
+    db_session: Session,
+    make_project: Callable[..., Project],
+    add_document: Callable[..., list[Requirement]],
+) -> None:
+    first, second = make_project(), make_project()
+    (lock,) = add_document(first, LOCK)
+    (rejected,) = add_document(first, LOCK_EMAIL)
+    rejected.state = RequirementState.REJECTED
+    add_document(second, LOCK_EMAIL)
+    db_session.commit()
+    every = Signals(nearest_floor=5, lexical_top=5, lexical_min_shared=1, opposed_concepts=True)
+
+    assert generate_candidates(db_session, first.id, threshold=-1, signals=every).pending == []
+    assert pairs(db_session) == []
+    assert lock.id  # the only live requirement of its project has nobody to pair with
