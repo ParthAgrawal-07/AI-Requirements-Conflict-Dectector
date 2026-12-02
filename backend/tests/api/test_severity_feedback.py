@@ -200,3 +200,24 @@ def test_the_summary_paragraph_is_optional_labelled_and_checked(
     assert body["narrative"] == {"text": "One requirement, REQ-1, was added.", "ai": True,
                                  "provider": "groq", "model": "llama"}  # fmt: skip
     assert body["markdown"] == plain["markdown"]  # the numbers never come from the model
+
+
+def test_an_unavailable_model_leaves_the_summary_without_a_paragraph(
+    client: TestClient, db_session: Session, project: Project, user: User
+) -> None:
+    from app.main import app
+
+    post = make_post(db_session, project, user, "x", label="REQ-1")
+    deltas.publish(db_session, project.id,
+                   deltas.Change(new_requirements={post.id}, sentences=["Test added REQ-1 (Proposed)."]),
+                   actor=user)  # fmt: skip
+    llm = LLMClient(FakeTransport([]))  # no reply: the provider is unavailable
+    app.dependency_overrides[get_llm_client] = lambda: llm
+    try:
+        body = client.post(url("projects", project.id, "changes", "summary"), json={},
+                           headers=headers_for(user)).json()  # fmt: skip
+    finally:
+        app.dependency_overrides.pop(get_llm_client, None)
+
+    assert (body["narrative"], body["narrative_status"]) == (None, "unavailable")
+    assert body["counts"]["requirements_added"] == 1  # the numbers stand without the model
