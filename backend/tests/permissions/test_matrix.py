@@ -41,6 +41,7 @@ from app.models import (
     DecisionRule,
     Document,
     DocumentFormat,
+    DocumentStatus,
     Finding,
     FindingCategory,
     GraphState,
@@ -152,6 +153,7 @@ CASES = [
     Case("POST", "/api/v1/projects/{project_id}/documents", upload=True, needs="doc.upload"),
     Case("GET", "/api/v1/projects/{project_id}/documents"),
     Case("GET", "/api/v1/documents/{document_id}"),
+    Case("DELETE", "/api/v1/documents/{document_id}", ok=204),
     Case("GET", "/api/v1/projects/{project_id}/requirements"),
     Case(
         "POST",
@@ -179,6 +181,13 @@ CASES = [
     Case("DELETE", "/api/v1/channels/{channel_id}/members/{user_id}"),
     # Sprint 2 — members, roles, project-level roles (US-26, US-49)
     Case("GET", "/api/v1/workspaces/{workspace_id}/members"),
+    Case("GET", "/api/v1/workspaces/{workspace_id}/members/{user_id}/permissions", ok=200),
+    Case(
+        "PUT",
+        "/api/v1/workspaces/{workspace_id}/members/{user_id}/permissions",
+        lambda _: {"grants": [], "revokes": []},
+        ok=200,
+    ),
     Case(
         "PATCH",
         "/api/v1/workspaces/{workspace_id}/members/{user_id}",
@@ -512,6 +521,7 @@ def world(
         size_bytes=1,
         sha256="0" * 64,
         storage_path="srs.docx",
+        status=DocumentStatus.DONE,
     )
     db_session.add(document)
     db_session.commit()
