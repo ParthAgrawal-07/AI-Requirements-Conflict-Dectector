@@ -64,7 +64,8 @@ def api(
             return JoinRequest()
         raise InvalidJoinCodeError()  # one generic error for every unusable code (NFR-35)
 
-    limiter = InMemoryRateLimiter()
+    # Keep the requests in the same fixed window regardless of when the tests run.
+    limiter = InMemoryRateLimiter(clock=lambda: 30.0)
     app.dependency_overrides[signup_service.get_join_code_redeemer] = lambda: fake_redeem
     app.dependency_overrides[get_rate_limiter] = lambda: limiter
     try:
@@ -457,7 +458,7 @@ class TestSignupRateLimit:
             def hit(self, key: str, *, limit: int, window_seconds: int) -> int | None:
                 raise RateLimitUnavailableError()
 
-        degraded = FallbackRateLimiter(Down(), InMemoryRateLimiter())
+        degraded = FallbackRateLimiter(Down(), InMemoryRateLimiter(clock=lambda: 30.0))
         app.dependency_overrides[get_rate_limiter] = lambda: degraded
 
         assert api.post(SIGNUP, json=body()).status_code == 201

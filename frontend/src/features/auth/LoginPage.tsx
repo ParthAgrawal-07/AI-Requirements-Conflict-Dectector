@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
 import { Button } from "../../components/Button";
-import { AuthLayout, AuthSwitch } from "./AuthLayout";
+import { AuthLayout, AuthSwitch, useOpenSignup } from "./AuthLayout";
 
 // Only ever return to a path inside this app. "//host" and "/\host" are read as another site
 // (react-router GHSA-wrjc-x8rr-h8h6), and history state is not ours alone to write.
@@ -17,6 +17,7 @@ function inAppPath(value: unknown): string {
 /** Sign in (US-19). One generic message for a wrong e-mail or password, as the API gives. */
 export function LoginPage() {
   const { login, expired } = useAuth();
+  const openSignup = useOpenSignup();
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = inAppPath((location.state as { from?: unknown } | null)?.from);
@@ -83,10 +84,17 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
-      <p className="muted auth-footnote">
-        New here? You need a join code from your project manager.{" "}
-        <Link to="/signup">Use a code</Link>
-      </p>
+      {openSignup ? (
+        <p className="muted auth-footnote">
+          New here? <Link to="/register">Create an account</Link> for your organisation, or{" "}
+          <Link to="/signup">use a join code</Link> to join your team.
+        </p>
+      ) : (
+        <p className="muted auth-footnote">
+          New here? You need a join code from your project manager.{" "}
+          <Link to="/signup">Use a code</Link>
+        </p>
+      )}
     </AuthLayout>
   );
 }

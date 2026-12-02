@@ -35,7 +35,8 @@ describe("LoginPage", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     await waitFor(() => expect(screen.getByText("navigated away")).toBeInTheDocument());
-    expect(String(calls[0].body)).toBe("username=riya%40acme.in&password=correct-horse-battery");
+    const loginCall = calls.find((call) => call.path === "/api/v1/auth/login");
+    expect(String(loginCall?.body)).toBe("username=riya%40acme.in&password=correct-horse-battery");
     expect(getAccessToken()).toBe("jwt");
     expect(storage).not.toHaveBeenCalledWith(expect.anything(), expect.stringContaining("jwt"));
   });
@@ -90,7 +91,8 @@ describe("SignupWithCodePage", () => {
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
     await waitFor(() => expect(screen.getByText("navigated away")).toBeInTheDocument());
-    expect(JSON.parse(String(calls[0].body))).toMatchObject({ code: "k7qm-4xpa" });
+    const signupCall = calls.find((call) => call.path === "/api/v1/auth/signup");
+    expect(JSON.parse(String(signupCall?.body))).toMatchObject({ code: "k7qm-4xpa" });
   });
 
   it("explains a pending approval instead of opening a workspace", async () => {

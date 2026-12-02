@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed (ADR-30). Nothing in this document is implemented yet; it is the build plan for Sprint 2 (US-05) and Sprint 5 (US-58) |
+| **Status** | Proposed (ADR-30); partly built. **Implemented (ADR-35):** S1 as top-*k* above the threshold *or* among a requirement's nearest neighbours whatever the similarity, S2 shared rare terms with generic synonyms folded, S4 opposed concepts (`app/embeddings/lexical.py`, `app/embeddings/candidates.py`; see "Implemented" below §5). **Implemented (ADR-36):** a hand-off signal for Dependent (`app/embeddings/handoff.py`) and the directed hand-off check it triggers. S3, S5 and S6 exist as rule checks that create findings (US-58, `app/search/rule_checker.py`), not as candidate signals. **Not built:** the `signals` column, per-requirement and per-run caps, pre-check notes in the prompt (§6) |
 | **Owners** | Heet (candidate generation, rule checks) · Keval (attribute extraction, prompts) · Abhyudit (measurement) · Parth (orchestration, migration review) |
 | **Builds on** | ADR-01 (embedding pre-filter), ADR-27 (rule-based cross-checks), ADR-28 (context pack), DR-10, NFR-05, NFR-37 |
 | **Benchmark** | `eval/benchmark_v2/srs_planted.md` + `labels.csv` (60 requirements, 8 Conflicting pairs of which 3 are reworded, 21 hard negatives) |
@@ -150,6 +150,33 @@ class Candidate:
 def find_candidates(items: Sequence[Item], config: CandidateConfig) -> list[Candidate]: ...   # pure, testable
 def generate_for_project(db, project, embedder) -> list[Candidate]: ...                       # loads, calls, persists
 ```
+
+### Implemented (ADR-35)
+
+`generate_candidates` (document runs and posted requirements alike) makes a pair a candidate when any of these fires.
+Each has a setting; `0` / `false` switches it off, and `Signals` / `SIMILARITY_ONLY` let a caller choose.
+
+| Signal | Rule | Setting (default) |
+|---|---|---|
+| similar (S1) | top-*k* neighbours with cosine ≥ the project's `similarity_threshold` (unchanged) | `CANDIDATE_TOP_K` (10) |
+| nearest (S1) | the requirement's first *n* neighbours whatever their similarity | `CANDIDATE_NEAREST_FLOOR` (4) |
+| terms (S2) | its top *n* neighbours by IDF-weighted shared content terms, at least *m* shared; terms are stemmed and generic synonyms folded ("sign in" = "login", "record" = "log", "remove" = "delete") | `CANDIDATE_LEXICAL_TOP` (3), `CANDIDATE_LEXICAL_MIN_SHARED` (2) |
+| opposed (S4) | encrypted / hashed vs plaintext, anonymised vs names or e-mail addresses, retained vs deleted, expires vs stays active — with at least one shared content term | `CANDIDATE_OPPOSED_CONCEPTS` (true) |
+| hand-off (ADR-36) | one requirement uses what the other establishes: a stored or configured value, a state, a capability, a message or report, a retention period. A pair it selects that the classifier calls None gets the directed hand-off check | `CANDIDATE_HANDOFF` (true), `LLM_HANDOFF_VERIFIER` (true) |
+
+The similarity threshold still governs only the **similar** signal; the US-06 preview reports pairs at or above it, as
+before. The other signals add pairs whatever the threshold, as the rule checks always have.
+
+Measured on benchmark v2 (MiniLM, threshold 0.60; parameters chosen on the dev split, `eval/reports/accuracy_hybrid.md`):
+
+| | Similarity only | Hybrid |
+|---|---|---|
+| Labelled issue pairs reaching the classifier — document style | 17 / 20 | **19 / 20** |
+| … post style | 28 / 37 | **37 / 37** |
+| Candidate pairs (both styles) | 149 | 372 |
+| One-vs-many calls (groups of 10) | 50 | 83 |
+
+The one pair no signal reaches is REQ-008/REQ-027 (a dependency that shares only the word "email").
 
 ## 6. Step 3 — pre-check notes in the LLM prompt (Sprint 2)
 

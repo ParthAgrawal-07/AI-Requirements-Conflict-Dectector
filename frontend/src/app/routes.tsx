@@ -2,8 +2,10 @@ import type { ComponentType, ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
 import { Button } from "../components/Button";
+import { CreateAccountPage } from "../features/auth/CreateAccountPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { SignupWithCodePage } from "../features/auth/SignupWithCodePage";
+import { VerifyEmailPage } from "../features/auth/VerifyEmailPage";
 import { lastProject, useProjects, useWorkspaces } from "../features/projects/api";
 import { prototypeRoutes } from "../features/prototypes/routes";
 import { ProjectSetupLayout } from "../features/setup/SetupBanner";
@@ -86,6 +88,8 @@ export function NoWorkspace() {
 export const routes: RouteObject[] = [
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupWithCodePage /> },
+  { path: "/register", element: <CreateAccountPage /> },
+  { path: "/verify-email", element: <VerifyEmailPage /> },
   {
     path: "/kit",
     lazy: page(

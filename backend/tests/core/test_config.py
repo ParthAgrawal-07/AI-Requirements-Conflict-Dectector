@@ -126,3 +126,26 @@ class TestRefreshCookie:
 def test_unsupported_provider_is_rejected_at_startup(provider: str) -> None:
     with pytest.raises(ValidationError):
         make(llm_provider=provider)
+
+
+class TestOpenSignupNeedsMail:
+    """ADR-37: open sign-up in staging/production must be able to send its verification e-mail."""
+
+    PRODUCTION = {"environment": "production", "open_signup_enabled": True}
+
+    def test_production_open_signup_without_smtp_is_refused(self) -> None:
+        with pytest.raises(ValidationError, match="SMTP_HOST"):
+            make(**self.PRODUCTION, app_base_url="https://rcd.example")
+
+    def test_production_open_signup_needs_an_https_app_url(self) -> None:
+        with pytest.raises(ValidationError, match="APP_BASE_URL"):
+            make(**self.PRODUCTION, smtp_host="smtp.example", app_base_url="http://rcd.example")
+
+    def test_production_open_signup_with_smtp_and_https_starts(self) -> None:
+        settings = make(
+            **self.PRODUCTION, smtp_host="smtp.example", app_base_url="https://rcd.example"
+        )
+        assert settings.open_signup_enabled
+
+    def test_production_without_open_signup_needs_no_smtp(self) -> None:
+        assert make(environment="production").smtp_host is None

@@ -65,9 +65,31 @@ class Settings(BaseSettings):
     # None = Secure everywhere except development/test (plain-http localhost).
     refresh_cookie_secure: bool | None = None
     # FR-43: who may create workspaces. False = platform admins only (the CLI creates the first
-    # one); True = any signed-in user. Sign-up itself always needs a join code (SX-02).
+    # one); True = any signed-in user.
     allow_user_workspace_creation: bool = False
-    # NFR-35: join-code attempts are limited per IP and per e-mail address on sign-up.
+    # ADR-37 (amends SX-02): True lets anyone create an account together with a new workspace they
+    # own (POST /auth/register), for a public deployment serving many organisations. The account
+    # exists only once its e-mail address is verified through a link we send. False keeps sign-up
+    # invite-only: an account then needs a join code. Join codes work either way.
+    open_signup_enabled: bool = False
+    # ADR-37: how long an e-mail verification link stays valid.
+    email_verification_ttl_hours: int = Field(default=24, ge=1, le=168)
+    # The public address of the web app, used to build links in e-mails (no trailing slash).
+    app_base_url: str = "http://localhost:5173"
+
+    # ── Outgoing e-mail (ADR-37) ──────────────────────────
+    # Any SMTP relay works (Gmail app password, Brevo, SendGrid, Resend, Mailgun...). Unset
+    # SMTP_HOST in development/test prints messages to the log instead; staging/production with
+    # open sign-up refuse to start without it.
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    # starttls: port 587; ssl: implicit TLS, port 465; none: only for a local relay or Mailpit.
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    mail_from: str = "Requirements Conflict Detector <no-reply@localhost>"
+    smtp_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    # NFR-35: sign-up attempts (with a code or open) are limited per IP and per e-mail address.
     signup_attempts_per_minute: int = Field(default=5, ge=1, le=1000)
     # NFR-35: password guesses. Per e-mail stops a distributed guess at one account; per address
     # is looser because a campus or office shares one NAT address.
@@ -201,6 +223,13 @@ class Settings(BaseSettings):
                 )
             if "*" in self.cors_allowed_origins:
                 raise ValueError("CORS_ALLOWED_ORIGINS must list explicit origins, not '*'")
+            if self.open_signup_enabled and not self.smtp_host:
+                raise ValueError(
+                    "OPEN_SIGNUP_ENABLED needs SMTP_HOST in staging/production: verification "
+                    "e-mails would otherwise never be sent"
+                )
+            if self.open_signup_enabled and not self.app_base_url.startswith("https://"):
+                raise ValueError("APP_BASE_URL must be the https:// address of the web app")
         if self.refresh_cookie_samesite == "none" and not self.refresh_cookie_is_secure:
             raise ValueError("REFRESH_COOKIE_SAMESITE=none requires a Secure cookie")
         return self

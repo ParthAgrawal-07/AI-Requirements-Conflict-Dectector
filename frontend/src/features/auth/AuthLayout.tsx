@@ -1,7 +1,23 @@
 import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { NavLink } from "react-router-dom";
+import { apiFetch } from "../../api/client";
+import type { SignupOptions } from "../../api/types";
 import { Badge } from "../../components/Badge";
 import { BrandMark } from "../../components/BrandMark";
+
+/** Whether this server offers open sign-up (ADR-37): `undefined` until it answers, and `false`
+ *  if asking fails, so a server without the setting never shows a form it would refuse. */
+export function useOpenSignup(): boolean | undefined {
+  const { data, isError } = useQuery({
+    queryKey: ["auth", "signup-options"],
+    queryFn: () => apiFetch<SignupOptions>("/auth/signup-options"),
+    staleTime: Infinity,
+    retry: false,
+  });
+  if (isError) return false;
+  return data?.open_signup;
+}
 
 /** The two-panel frame of the Sign in board: on the left, a short replay of what the product does
  *  (two requirements read, the clash found, a person left to decide); the form on the right. */
@@ -66,14 +82,21 @@ function AnalysisDemo() {
   );
 }
 
-/** "Sign in | Join with a code" switch shared by both screens (links, not ARIA tabs:
- *  each is its own page with its own URL). */
+/** "Sign in | Create account | Join with a code" switch shared by the account screens (links,
+ *  not ARIA tabs: each is its own page with its own URL). "Create account" appears only when the
+ *  server has open sign-up on. */
 export function AuthSwitch() {
+  const openSignup = useOpenSignup();
   return (
     <nav className="tab-list auth-switch" aria-label="Account">
       <NavLink to="/login" className="tab">
         Sign in
       </NavLink>
+      {openSignup && (
+        <NavLink to="/register" className="tab">
+          Create account
+        </NavLink>
+      )}
       <NavLink to="/signup" className="tab">
         Join with a code
       </NavLink>

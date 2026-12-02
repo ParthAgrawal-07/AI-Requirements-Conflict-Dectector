@@ -51,13 +51,21 @@ Classifier / BriefDrafter / …
   count too.
 * **One vs many (ADR-34, NFR-28):** free tiers limit *requests* (Gemini `gemini-2.5-flash`: 20 a day; Groq: tokens
   per minute and per day), so candidate pairs that share a requirement are classified in **one** call —
-  `Classifier.classify_against(anchor, others)` with the `group_v1` prompt (`app/classification/grouping.py` plans the
+  `Classifier.classify_against(anchor, others)` with the `group_v3` prompt (`app/classification/grouping.py` plans the
   groups, at most `LLM_PAIR_GROUP_SIZE` = 10 pairs a call). A posted requirement, a pre-flight check and a change
   request's probe each cost one pair call instead of one per neighbour; a document run about one per requirement
   instead of one per pair. Each verdict is validated on its own and a re-ask lists only the requirements still without a
-  valid verdict; a group of one uses the measured pair prompt. Findings record `prompt_version = group-v1` and the
+  valid verdict; a group of one uses the measured pair prompt. Findings record `prompt_version = group-v3` and the
   `focus_requirement`; their `dependency_direction` is stored in the pair's own order. `LLM_PAIR_GROUP_SIZE=1` goes
   back to one call per pair.
+* **Dependent needs similarity (ADR-35):** a Dependent verdict is stored only for a pair whose cosine similarity
+  reaches the project's threshold; on a pair only the nearest or lexical candidate signals reached, it is treated as
+  None (`gate_dependent`). Measured on benchmark v2: Dependent verdicts on such pairs were wrong 7 times in 7.
+* **Hand-off check (ADR-36):** when a pair's verdict is None (after the gate) and one requirement uses what the other
+  establishes (`app/embeddings/handoff.py`), one more call with the `handoff_v1` prompt asks whether A depends on B.
+  A confirmed answer (confidence ≥ 0.70) is stored as Dependent with `prompt_version = handoff-v1`,
+  `first_verdict = None` and the hint; an error of any kind leaves the pair's None verdict. It costs one call per such
+  pair (22 on benchmark v2, next to ~83 group calls). `LLM_HANDOFF_VERIFIER=false` switches it off.
 
 ## 3. Failover rules
 

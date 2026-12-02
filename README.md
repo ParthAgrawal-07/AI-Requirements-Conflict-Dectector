@@ -225,8 +225,11 @@ docker compose up --build
 - Backend API docs (Swagger): `http://localhost:8000/docs`
 - Backend health check: `http://localhost:8000/health/ready`
 
-There is no *open* sign-up by design: an account is created only together with a valid
+By default there is no *open* sign-up: an account is created only together with a valid
 **join code** (`POST /api/v1/auth/signup`), so people can only join a workspace they were invited to.
+A public deployment serving many organisations can set `OPEN_SIGNUP_ENABLED=true`: the sign-in screen then
+offers **Create account**: the person confirms their e-mail through a link we send, then gets an account and a new
+workspace they own (ADR-37). This needs outgoing mail (`SMTP_*` settings, see `docs/engineering/devops-guide.md`).
 The very first account is a **platform administrator**, who creates a workspace (and becomes its
 Owner), then issues join codes. Create it, or seed a demo workspace:
 
