@@ -11,6 +11,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
 
+from app.api.analytics import RequirementFilters
 from app.api.deps import DbSession, requires
 from app.core.errors import NotFoundError
 from app.models import FindingCategory, FindingStatus, Project, Severity
@@ -37,6 +38,7 @@ def list_findings(
     project_id: uuid.UUID,
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
+    about: RequirementFilters,
     category: Annotated[FindingCategory | None, Query()] = None,
     status: Annotated[FindingStatus | None, Query()] = None,
     requirement: Annotated[uuid.UUID | None, Query(description="Findings about this one")] = None,
@@ -69,6 +71,7 @@ def list_findings(
         sources=source.split(",") if source else None,
         severity=severity,
         include_dismissed=include_dismissed,
+        about=about,
         sort=sort,
         limit=limit,
         offset=offset,

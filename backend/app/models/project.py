@@ -69,8 +69,9 @@ class Project(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     context_version: Mapped[int] = mapped_column(default=0, server_default=text("0"))
 
     # Per-project analysis settings (FR-47, US-06). Defaults are team-tunable starting points.
+    # 0.60 since migration 0012c (ADR-33); the service sets it from SIMILARITY_THRESHOLD_DEFAULT.
     similarity_threshold: Mapped[float] = mapped_column(
-        Float, default=0.75, server_default=text("0.75")
+        Float, default=0.60, server_default=text("0.60")
     )
     confidence_threshold: Mapped[float] = mapped_column(
         Float, default=0.5, server_default=text("0.5")

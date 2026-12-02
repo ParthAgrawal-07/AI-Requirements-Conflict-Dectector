@@ -30,7 +30,13 @@ let refreshing: Promise<string | null> | null = null;
 
 // The routes that set or read the refresh cookie. They send credentials, and a 401 from them is
 // an answer, not an expired token to refresh.
-const COOKIE_ROUTES = ["/auth/login", "/auth/signup", "/auth/refresh", "/auth/logout"];
+const COOKIE_ROUTES = [
+  "/auth/login",
+  "/auth/signup",
+  "/auth/register/verify",
+  "/auth/refresh",
+  "/auth/logout",
+];
 // A custom header forces a CORS preflight, so another site cannot fire refresh/logout with a
 // plain form post (backend app/api/auth.py).
 export const CSRF_HEADERS: Readonly<Record<string, string>> = { "X-Requested-With": "rcd" };

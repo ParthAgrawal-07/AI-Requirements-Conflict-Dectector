@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import ConflictError
 from app.models import AuditAction, AuditLog, Project, ProjectMember, ProjectStatus, User
 from app.services.channels import create_general_channel
@@ -78,11 +79,13 @@ def create_project(
 ) -> Project:
     """Create a project in ``setup`` with its ``#general`` channel; the creator joins the team.
 
-    ``settings`` may carry any of the optional tuning fields of :data:`UPDATABLE_FIELDS`;
-    unset ones take the database defaults. Raises :class:`ConflictError` if the workspace already
-    has a project with this name.
+    ``settings`` may carry any of the optional tuning fields of :data:`UPDATABLE_FIELDS`; an unset
+    similarity threshold comes from ``SIMILARITY_THRESHOLD_DEFAULT``, the other unset ones from
+    the database defaults. Raises :class:`ConflictError` if the workspace already has a project
+    with this name.
     """
     values = {key: value for key, value in (settings or {}).items() if value is not None}
+    values.setdefault("similarity_threshold", get_settings().similarity_threshold_default)
     project = Project(
         workspace_id=workspace_id,
         name=name.strip(),

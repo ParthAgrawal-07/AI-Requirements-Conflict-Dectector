@@ -64,7 +64,8 @@ def api(
             return JoinRequest()
         raise InvalidJoinCodeError()  # one generic error for every unusable code (NFR-35)
 
-    limiter = InMemoryRateLimiter()
+    # Keep the requests in the same fixed window regardless of when the tests run.
+    limiter = InMemoryRateLimiter(clock=lambda: 30.0)
     app.dependency_overrides[signup_service.get_join_code_redeemer] = lambda: fake_redeem
     app.dependency_overrides[get_rate_limiter] = lambda: limiter
     try:
@@ -249,6 +250,31 @@ class TestNoEmailEnumeration:
         assert "already registered" not in message and "not valid" not in message
         assert "join code" in message and "sign in" in message  # both causes are mentioned
 
+    def test_existing_and_new_emails_cost_the_same_password_hashing(
+        self, api: TestClient, user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Argon2 dominates the response time: if only new addresses paid for a hash, timing
+        alone would reveal which e-mails are registered (review A05)."""
+        from app.core import security
+        from app.services import signup as signup_module
+        from app.services import users as users_module
+
+        hashed: list[str] = []
+
+        def counting_hash(password: str) -> str:
+            hashed.append(password)
+            return security.hash_password(password)
+
+        monkeypatch.setattr(signup_module, "hash_password", counting_hash)
+        monkeypatch.setattr(users_module, "hash_password", counting_hash)
+
+        existing = api.post(SIGNUP, json=body(email=user.email, code="WRONG"))
+        existing_hashes, hashed[:] = len(hashed), []
+        fresh = api.post(SIGNUP, json=body(email="nobody@example.com", code="WRONG"))
+
+        assert refusal_of(existing) == refusal_of(fresh)
+        assert existing_hashes == len(hashed) == 1
+
     def test_a_weak_password_is_reported_the_same_for_new_and_existing_emails(
         self, api: TestClient, user: User
     ) -> None:
@@ -432,7 +458,7 @@ class TestSignupRateLimit:
             def hit(self, key: str, *, limit: int, window_seconds: int) -> int | None:
                 raise RateLimitUnavailableError()
 
-        degraded = FallbackRateLimiter(Down(), InMemoryRateLimiter())
+        degraded = FallbackRateLimiter(Down(), InMemoryRateLimiter(clock=lambda: 30.0))
         app.dependency_overrides[get_rate_limiter] = lambda: degraded
 
         assert api.post(SIGNUP, json=body()).status_code == 201

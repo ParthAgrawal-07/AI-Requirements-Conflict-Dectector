@@ -13,16 +13,19 @@ export function Legend() {
         <dt>Shape</dt>
         <dd>Rounded box: functional · oval: non-functional · diamond: constraint</dd>
         <dt>Border</dt>
-        <dd>Solid: approved or implemented (the baseline) · dashed: proposed or under review · dotted and faded: rejected or deprecated · thick: protected</dd>
+        <dd>Solid: approved or implemented · dashed: proposed or under review · dotted: rejected or deprecated · thick: protected</dd>
         <dt>Lines</dt>
         <dd>
           <span className="legend-line legend-conflict" aria-hidden="true" /> Solid red: conflict ·{" "}
-          <span className="legend-line legend-duplicate" aria-hidden="true" /> dashed purple: possible duplicate ·{" "}
-          <span className="legend-line legend-depends" aria-hidden="true" /> arrow: depends on · dotted grey: human
-          link · thicker: High severity
+          <span className="legend-line legend-duplicate" aria-hidden="true" /> dashed teal: possible
+          duplicate · arrow: depends on ·{" "}
+          <span className="legend-swatch legend-line legend-link" aria-hidden="true" /> grey dotted: a link a person
+          added · thicker: high severity
         </dd>
         <dt>Badges</dt>
         <dd>“?” after the ID: ambiguous wording · “…”: missing information</dd>
+        <dt>Hover</dt>
+        <dd>Point at a requirement to light up what it is connected to.</dd>
       </dl>
     </details>
   );

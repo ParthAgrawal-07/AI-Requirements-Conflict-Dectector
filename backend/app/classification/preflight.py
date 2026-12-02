@@ -7,8 +7,9 @@ within two limits:
 
 * every LLM call goes through the project's ``BudgetGuard`` like any other analysis call, and the
   answer carries what is left of the month's budget, which the composer shows;
-* a dry run classifies at most ``PREFLIGHT_PAIRS`` neighbours plus the text on its own
-  (``1 + PREFLIGHT_PAIRS`` calls), and the API rate-limits pre-flight checks per member.
+* a dry run classifies at most ``PREFLIGHT_PAIRS`` neighbours — all in one call (NFR-28) — plus
+  the text on its own: two calls, more only when a reply has to be re-asked; and the API
+  rate-limits pre-flight checks per member.
 
 The neighbours are chosen exactly as for a posted requirement: embedding similarity within the
 project above its ``similarity_threshold``, Rejected and Deprecated excluded. The *likely
@@ -24,9 +25,14 @@ from typing import Literal
 from sqlalchemy.orm import Session
 
 from app.classification.budget import BudgetExceededError, BudgetGuard
-from app.classification.classifier import Classifier
+from app.classification.classifier import Classifier, GroupOutcome
 from app.classification.context_pack import ContextPackBuilder
-from app.classification.llm_client import LLMClient, LLMOutputError, LLMRefusedError
+from app.classification.llm_client import (
+    LLMClient,
+    LLMOutputError,
+    LLMRefusedError,
+    LLMUnavailableError,
+)
 from app.classification.schemas import RequirementInput
 from app.embeddings.incremental import similar_to_text
 from app.embeddings.model import Embedder
@@ -108,32 +114,39 @@ def dry_run(
     draft = RequirementInput(id=DRAFT_LABEL, text=text)
     threshold = project.confidence_threshold
     before = llm.calls
+    labels = [other.source_req_id or f"item-{str(other.id)[:8]}" for other in neighbours]
     try:
-        for other in neighbours:
-            label = other.source_req_id or f"item-{str(other.id)[:8]}"
-            try:
-                pair = classifier.classify_pair(
-                    draft,
-                    RequirementInput(id=label, text=other.body),
-                    pack=pack,
-                    project_id=project.id,
-                )
-            except (LLMOutputError, LLMRefusedError) as error:
-                logger.info("Pre-flight pair skipped: %s", type(error).__name__)
-                result.status = "partial"
-                continue
+        try:  # NFR-28: the draft against every neighbour in one call
+            group = classifier.classify_against(
+                draft,
+                [
+                    RequirementInput(id=label, text=o.body)
+                    for label, o in zip(labels, neighbours, strict=True)
+                ],
+                pack=pack,
+                project_id=project.id,
+            )
+        except LLMRefusedError:
+            logger.info("Pre-flight pairs skipped: refused")
+            group = GroupOutcome(unanswered=list(range(len(neighbours))))
+        if group.unanswered:
+            result.status = "partial"
+        for index, pair in sorted(group.results.items()):
+            other = neighbours[index]
             result.compared.append(other.id)
             if pair.is_issue:
                 result.likely.append(
                     LikelyFinding(
                         category=pair.category,
                         requirement_id=other.id,
-                        label=label,
+                        label=labels[index],
                         confidence=pair.confidence,
                         rationale=pair.rationale,
                         low_confidence=pair.confidence < threshold,
                     )
                 )
+        if isinstance(group.stopped, (BudgetExceededError, LLMUnavailableError)):
+            raise group.stopped  # after keeping the verdicts that arrived
         try:
             single = classifier.classify_single(draft, pack=pack, project_id=project.id)
             if single.is_issue:

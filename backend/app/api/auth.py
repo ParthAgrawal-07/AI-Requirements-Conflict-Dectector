@@ -5,9 +5,13 @@
 "Authorize" button and standard client libraries work out of the box. ``username`` is the
 user's email address.
 
-``POST /api/v1/auth/signup`` is the only way to create an account through the API, and it needs
-a join code (SX-02): there is no open registration. Both routes are *public* by explicit
-declaration; ``tests/api/test_access_invariants.py`` keeps that list from growing by accident.
+Two routes create accounts. ``POST /api/v1/auth/signup`` needs a join code (SX-02) and is always
+on. Open sign-up (ADR-37) takes two: ``POST /api/v1/auth/register`` e-mails a verification link,
+and ``POST /api/v1/auth/register/verify`` trades the link's token for the account plus a new
+workspace the account owns. Both answer 404 unless ``OPEN_SIGNUP_ENABLED`` is set.
+``GET /api/v1/auth/signup-options`` tells the sign-in screen which ways to offer. All of them
+are *public* by explicit declaration; ``tests/api/test_access_invariants.py`` keeps that list
+from growing by accident.
 
 Silent re-login (US-19): login and sign-up also set an HttpOnly refresh cookie, scoped to
 ``/api/v1/auth``. ``POST /auth/refresh`` trades it for a new access token (and rotates it);
@@ -19,25 +23,35 @@ site cannot fire them with a plain form post. See ``app/services/sessions.py``.
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Header, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app.api.deps import Authenticated, PublicRoute
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.errors import ForbiddenError, InvalidCredentialsError, SessionExpiredError
+from app.core.errors import (
+    ForbiddenError,
+    InvalidCredentialsError,
+    NotFoundError,
+    SessionExpiredError,
+)
+from app.core.mail import Mailer, get_mailer
 from app.core.rate_limit import RateLimiter, client_ip, enforce, get_rate_limiter, hash_key_part
 from app.schemas.auth import (
     MembershipRead,
     MeRead,
+    RegisterRequest,
+    RegistrationStarted,
+    SignupOptions,
     SignupRequest,
     SignupResponse,
     TokenResponse,
     UserRead,
+    VerifyEmailRequest,
 )
 from app.schemas.common import ErrorResponse
-from app.services import sessions
+from app.services import registration, sessions
 from app.services import signup as signup_service
 from app.services.membership import list_active_memberships
 from app.services.users import authenticate_user
@@ -197,12 +211,7 @@ def signup(
         signup_service.JoinCodeRedeemer, Depends(signup_service.get_join_code_redeemer)
     ],
 ) -> SignupResponse:
-    limit = get_settings().signup_attempts_per_minute
-    # Per address stops one machine guessing codes; per e-mail stops a distributed guess at one
-    # account. Behind a reverse proxy the real address needs TRUSTED_PROXY_HOPS (see config).
-    enforce(limiter, f"signup:ip:{client_ip(request)}", limit=limit)
-    enforce(limiter, f"signup:email:{hash_key_part(str(body.email))}", limit=limit)
-
+    _limit_signup_attempts(limiter, request, str(body.email))
     result = signup_service.register_with_code(
         db,
         email=str(body.email),
@@ -211,6 +220,98 @@ def signup(
         code=body.code.strip(),
         redeem=redeem,
     )
+    return _signed_in(response, result)
+
+
+@router.get(
+    "/signup-options",
+    response_model=SignupOptions,
+    summary="Which ways to create an account this server offers",
+    dependencies=[PublicRoute],
+)
+def signup_options() -> SignupOptions:
+    return SignupOptions(open_signup=get_settings().open_signup_enabled)
+
+
+@router.post(
+    "/register",
+    status_code=202,
+    response_model=RegistrationStarted,
+    summary="Open sign-up, step 1: e-mail a verification link (ADR-37)",
+    dependencies=[PublicRoute],
+    responses={
+        400: {"model": ErrorResponse, "description": "`weak_password`"},
+        404: {"model": ErrorResponse, "description": "Open sign-up is not enabled on this server"},
+        429: {"model": ErrorResponse, "description": "Too many attempts (5 per minute)"},
+    },
+)
+def register(
+    body: RegisterRequest,
+    request: Request,
+    background: BackgroundTasks,
+    db: Annotated[Session, Depends(get_db)],
+    limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
+    mailer: Annotated[Mailer, Depends(get_mailer)],
+) -> RegistrationStarted:
+    settings = get_settings()
+    if not settings.open_signup_enabled:
+        raise NotFoundError("Open sign-up is not enabled on this server")
+    _limit_signup_attempts(limiter, request, str(body.email))
+    mail = registration.start_registration(
+        db,
+        email=str(body.email),
+        password=body.password,
+        full_name=body.full_name,
+        workspace_name=body.workspace_name,
+    )
+    # Sent after the response: SMTP time then cannot tell a new address from a registered one.
+    background.add_task(mailer.send, mail)
+    return RegistrationStarted(expires_in_hours=settings.email_verification_ttl_hours)
+
+
+@router.post(
+    "/register/verify",
+    status_code=201,
+    response_model=SignupResponse,
+    summary="Open sign-up, step 2: verify the e-mail and create the account and workspace",
+    dependencies=[PublicRoute],
+    responses={
+        400: {
+            "model": ErrorResponse,
+            "description": "`verification_invalid` (unknown, used or expired link), or "
+            "`signup_refused` — the address got an account another way in the meantime",
+        },
+        404: {"model": ErrorResponse, "description": "Open sign-up is not enabled on this server"},
+        429: {"model": ErrorResponse, "description": "Too many attempts"},
+    },
+)
+def verify_registration(
+    body: VerifyEmailRequest,
+    request: Request,
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+    limiter: Annotated[RateLimiter, Depends(get_rate_limiter)],
+) -> SignupResponse:
+    settings = get_settings()
+    if not settings.open_signup_enabled:
+        raise NotFoundError("Open sign-up is not enabled on this server")
+    # Tokens are 256-bit random, so this is not about guessing; it caps what one client costs.
+    limit = settings.login_ip_attempts_per_minute
+    enforce(limiter, f"verify:ip:{client_ip(request)}", limit=limit)
+    result = registration.verify_registration(db, token=body.token.strip())
+    return _signed_in(response, result)
+
+
+def _limit_signup_attempts(limiter: RateLimiter, request: Request, email: str) -> None:
+    limit = get_settings().signup_attempts_per_minute
+    # Per address stops one machine guessing codes or mass-creating accounts; per e-mail stops a
+    # distributed guess at one account. Both sign-up routes share the counters. Behind a reverse
+    # proxy the real address needs TRUSTED_PROXY_HOPS (see config).
+    enforce(limiter, f"signup:ip:{client_ip(request)}", limit=limit)
+    enforce(limiter, f"signup:email:{hash_key_part(email)}", limit=limit)
+
+
+def _signed_in(response: Response, result: signup_service.SignupResult) -> SignupResponse:
     tokens = sessions.start_session(result.user.id)
     _set_refresh_cookie(response, tokens)
     return SignupResponse(

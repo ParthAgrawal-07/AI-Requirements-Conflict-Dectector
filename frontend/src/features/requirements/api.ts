@@ -7,6 +7,10 @@ export interface RequirementFilters {
   state?: RequirementState;
   origin?: RequirementOrigin;
   owner?: string;
+  /** A dashboard card's other filters (FR-28). */
+  req_type?: string;
+  group?: string;
+  priority?: string;
   limit: number;
   offset: number;
 }

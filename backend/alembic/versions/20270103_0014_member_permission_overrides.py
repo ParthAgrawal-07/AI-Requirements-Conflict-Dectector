@@ -2,14 +2,14 @@
 archiving an uploaded SRS document (US-01).
 
 Revision ID: 0014
-Revises: 0013
+Revises: 0013b
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0014"
-down_revision = "0013"
+down_revision = "0013b"
 branch_labels = None
 depends_on = None
 

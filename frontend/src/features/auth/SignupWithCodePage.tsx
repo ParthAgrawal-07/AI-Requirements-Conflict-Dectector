@@ -1,14 +1,16 @@
 import { useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
 import { Button } from "../../components/Button";
 import { AuthLayout, AuthSwitch } from "./AuthLayout";
+import { Field } from "./Field";
 
 /**
- * Sign up with a join code (US-19, US-25). There is no open sign-up: the account is created only
- * together with a valid code. The API answers a bad code and an already-registered e-mail with
+ * Sign up with a join code (US-19, US-25): the account is created together with a membership of
+ * the team that issued the code. (A new organisation without a code uses CreateAccountPage when
+ * the server has open sign-up on, ADR-37.) The API answers a bad code and an already-registered e-mail with
  * the same message on purpose, so this screen shows that message as it is.
  * A link like /signup?code=K7QM-4XPA fills the code in.
  */
@@ -134,32 +136,9 @@ export function SignupWithCodePage() {
           Create account and join
         </Button>
       </form>
-      <p className="muted" style={{ marginTop: 24 }}>
+      <p className="muted auth-footnote">
         Already have an account? <Link to="/login">Sign in</Link> and enter the code there.
       </p>
     </AuthLayout>
-  );
-}
-
-function Field({
-  id,
-  label,
-  hint,
-  error,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      {children}
-      {hint && <span className="field-hint">{hint}</span>}
-      {error && <span className="field-error">{error}</span>}
-    </div>
   );
 }

@@ -1,9 +1,15 @@
 // The map canvas (Abhijeet — US-14; Cytoscape.js, chosen in the Sprint 0 spike for 500 nodes and
 // 2,000 edges, NFR-33). The canvas is updated in place: elements are added, changed and removed by
 // id, so a delta never re-lays-out the map and nothing jumps (interface design §9 "Stable layout").
+// Sprint 6 (Pranshu, US-50): a Preview overlay — edges a change would remove fade, edges it would
+// add glow as ghosts, a pre-flight draft is a ghost node — and hover, for the Changes panel.
 
 import { useEffect, useRef } from "react";
-import cytoscape, { type Core, type ElementDefinition, type StylesheetStyle } from "cytoscape";
+import cytoscape, {
+  type Core,
+  type ElementDefinition,
+  type StylesheetStyle,
+} from "cytoscape";
 import type { EdgeKind, GraphEdge, GraphNode } from "./api";
 import type { PreviewOverlay } from "./history";
 
@@ -26,6 +32,7 @@ export interface GraphCanvasProps {
 
 const GHOST = "ghost-";
 const CLUSTER = "cluster:";
+
 const SHAPE: Record<string, string> = {
   functional: "round-rectangle",
   non_functional: "ellipse",
@@ -37,6 +44,8 @@ const EDGE_LABEL: Partial<Record<EdgeKind, string>> = {
   depends_on: "depends on",
 };
 const BADGE: Partial<Record<EdgeKind, string>> = { ambiguous: "?", incomplete: "…" };
+// Findings still awaiting or past a decision that keeps them; dismissed or merged ones don't glow.
+const OPEN: ReadonlySet<GraphEdge["status"]> = new Set(["flagged", "confirmed", "reclassified"]);
 
 /** Nodes and the edges between two requirements. A single-requirement finding is a badge on its
  *  node's label ("REQ-040 ?"), not a loop. Classes carry everything the stylesheet needs. */
@@ -46,22 +55,13 @@ export function toElements(
   preview: PreviewOverlay | null = null,
   groupOf: ((node: GraphNode) => string | null) | null = null,
 ): ElementDefinition[] {
-  // US-50: optional compound parent nodes for stakeholder/type/owner clusters.
   const parents = new Map<string, string>();
   if (groupOf) {
     for (const node of nodes) {
-      const label = groupOf(node);
-      if (label) parents.set(node.id, `${CLUSTER}${label}`);
+      const name = groupOf(node);
+      if (name) parents.set(node.id, `${CLUSTER}${name}`);
     }
   }
-
-  const parentElements: ElementDefinition[] = [
-    ...new Set(parents.values()),
-  ].map((id) => ({
-    group: "nodes",
-    data: { id, label: id.slice(CLUSTER.length) },
-    classes: "cluster",
-  }));
   const badges = new Map<string, Set<string>>();
   for (const edge of edges) {
     const badge = BADGE[edge.kind];
@@ -70,16 +70,27 @@ export function toElements(
     }
   }
   const ids = new Set(nodes.map((n) => n.id));
-  // Nodes that sit on an open conflict are coloured as such, whatever their state.
   const inConflict = new Set<string>();
   for (const edge of edges) {
-    if (edge.kind === "conflict" && edge.status === "flagged") {
-      inConflict.add(edge.source);
-      inConflict.add(edge.target);
+    if (
+      edge.kind === "conflict" &&
+      edge.source !== edge.target &&
+      ids.has(edge.source) &&
+      ids.has(edge.target) &&
+      OPEN.has(edge.status)
+    ) {
+      inConflict.add(edge.source).add(edge.target);
     }
   }
   return [
-    ...parentElements,
+    // Cluster boxes first: a parent must exist before its children are added.
+    ...[...new Set(parents.values())].map(
+      (id): ElementDefinition => ({
+        group: "nodes",
+        data: { id, label: id.slice(CLUSTER.length), req_type: "" },
+        classes: "cluster",
+      }),
+    ),
     ...nodes.map(
       (node): ElementDefinition => ({
         group: "nodes",
@@ -92,8 +103,8 @@ export function toElements(
         classes: [
           `state-${node.state.toLowerCase()}`,
           node.is_protected ? "protected" : "",
-          inConflict.has(node.id) ? "has-conflict" : "",
           node.origin === "post" ? "posted" : "",
+          inConflict.has(node.id) ? "in-conflict" : "",
           preview?.affectedNodeIds.has(node.id) ? "preview-affected" : "",
           preview?.removedNodeIds.has(node.id) ? "preview-removed" : "",
         ]
@@ -108,162 +119,235 @@ export function toElements(
         (edge): ElementDefinition => ({
           group: "edges",
           data: { id: edge.id, source: edge.source, target: edge.target, label: EDGE_LABEL[edge.kind] ?? "" },
-          classes: [
-            `kind-${edge.kind}`,
-            `status-${edge.status}`,
-            edge.severity === "high" ? "high" : "",
-            preview?.fadingEdgeIds.has(edge.id) ? "preview-fade" : "",
-            edge.link_kind ? "human-link" : "",
-          ]
-            .filter(Boolean)
-            .join(" "),
+          classes:
+            `kind-${edge.kind} status-${edge.status}${edge.severity === "high" ? " high" : ""}` +
+            `${edge.link_kind ? ` human link-${edge.link_kind}` : ""}` +
+            `${preview?.fadingEdgeIds.has(edge.id) ? " preview-fade" : ""}`,
         }),
       ),
-    ...ghosts(preview, nodes, ids),
+    ...ghosts(preview, ids),
   ];
 }
 
-/** US-50: proposed additions are ghost elements, never persisted to the graph. */
-function ghosts(
-  preview: PreviewOverlay | null,
-  nodes: GraphNode[],
-  ids: Set<string>,
-): ElementDefinition[] {
+/** The overlay's own elements: a ghost node for a draft, ghost edges for what would appear. */
+function ghosts(preview: PreviewOverlay | null, ids: Set<string>): ElementDefinition[] {
   if (!preview) return [];
-
   const result: ElementDefinition[] = [];
-
+  const known = new Set(ids);
   if (preview.ghostNode) {
-    // Place the draft beside affected requirements; fall back to the existing map centre.
-    const anchors = nodes.filter(
-      (node) =>
-        preview.affectedNodeIds.has(node.id) &&
-        node.x !== null &&
-        node.y !== null,
-    );
-    const positioned = anchors.length
-      ? anchors
-      : nodes.filter((node) => node.x !== null && node.y !== null);
-    const position =
-      positioned.length > 0
-        ? {
-            x: positioned.reduce((sum, node) => sum + node.x!, 0) / positioned.length,
-            y: positioned.reduce((sum, node) => sum + node.y!, 0) / positioned.length,
-          }
-        : { x: 80, y: 80 };
-
+    known.add(preview.ghostNode.id);
     result.push({
       group: "nodes",
-      data: {
-        id: `${GHOST}${preview.ghostNode.id}`,
-        label: preview.ghostNode.label,
-      },
-      position,
+      data: { id: preview.ghostNode.id, label: preview.ghostNode.label, req_type: "" },
       classes: "preview-ghost",
     });
   }
-
   preview.ghostEdges.forEach((edge, index) => {
-    if (
-      edge.source === edge.target ||
-      !ids.has(edge.source) ||
-      !ids.has(edge.target)
-    ) {
-      return;
-    }
-
+    if (edge.source === edge.target || !known.has(edge.source) || !known.has(edge.target)) return;
     result.push({
       group: "edges",
-      data: {
-        // Include the index so parallel proposed edges never share an element ID.
-        id: `${GHOST}edge-${index}-${edge.source}-${edge.target}`,
-        source: edge.source,
-        target: edge.target,
-        label: edge.labels.join(", "),
-      },
-      classes: "preview-ghost ghost-edge",
+      data: { id: `${GHOST}${index}`, source: edge.source, target: edge.target },
+      classes: `kind-${edge.kind} preview-ghost`,
     });
   });
-
   return result;
 }
 
-// A Mermaid-like look: soft pastel boxes with a darker outline of the same hue, rounded corners,
-// labelled arrows. Colour says the state; the border style repeats it (solid / dashed / dotted)
-// so it never depends on colour alone (NFR-29).
-const STYLE: StylesheetStyle[] = [
+// Cytoscape cannot read CSS variables, so the stylesheet is built from the design tokens when the
+// graph mounts (light values are the fallback, e.g. in jsdom). The map then follows the theme.
+const TOKEN_FALLBACK = {
+  sheet: "#ffffff",
+  sunken: "#f4f6f8",
+  ink: "#17202b",
+  inkSoft: "#4f5c6b",
+  inkFaint: "#5f6b78",
+  line: "#c3ccd5",
+  accent: "#2b59c3",
+  accentSoft: "#e9effc",
+  approved: "#1d7a4e",
+  approvedSoft: "#e6f4ec",
+  proposed: "#94610a",
+  proposedSoft: "#fbf3e2",
+  conflict: "#ae3219",
+  conflictSoft: "#fdece7",
+  duplicate: "#0d7680",
+};
+type GraphTokens = typeof TOKEN_FALLBACK;
+
+const TOKEN_VARS: Record<keyof GraphTokens, string> = {
+  sheet: "--paper-raised",
+  sunken: "--paper-sunken",
+  ink: "--ink",
+  inkSoft: "--ink-soft",
+  inkFaint: "--ink-faint",
+  line: "--line-strong",
+  accent: "--accent",
+  accentSoft: "--accent-soft",
+  approved: "--approved",
+  approvedSoft: "--approved-soft",
+  proposed: "--proposed",
+  proposedSoft: "--proposed-soft",
+  conflict: "--conflict",
+  conflictSoft: "--conflict-soft",
+  duplicate: "--duplicate",
+};
+
+function readTokens(): GraphTokens {
+  const computed = getComputedStyle(document.documentElement);
+  const tokens = { ...TOKEN_FALLBACK };
+  for (const key of Object.keys(TOKEN_VARS) as (keyof GraphTokens)[]) {
+    const value = computed.getPropertyValue(TOKEN_VARS[key]).trim();
+    if (value) tokens[key] = value;
+  }
+  return tokens;
+}
+
+const graphStyle = (t: GraphTokens): StylesheetStyle[] => [
   {
     selector: "node",
     style: {
       label: "data(label)",
-      "font-family": "IBM Plex Sans, system-ui, sans-serif",
-      "font-weight": 600,
-      "font-size": 12,
-      color: "#1b1b1d",
+      "font-family": "JetBrains Mono, monospace",
+      color: t.ink,
+      "font-size": 11,
       "text-valign": "center",
-      "text-halign": "center",
       width: "label",
-      height: 34,
-      padding: "12px",
-      "background-color": "#ececff",
+      height: 32,
+      padding: "8px",
+      "background-color": t.sheet,
       "border-width": 2,
-      "border-color": "#9370db",
+      "border-color": t.ink,
       shape: "round-rectangle",
-      "underlay-color": "#1b1b1d",
-      "underlay-opacity": 0.07,
-      "underlay-padding": 3,
-      "underlay-shape": "round-rectangle",
     },
   },
   ...Object.entries(SHAPE).map(([type, shape]) => ({
     selector: `node[req_type = "${type}"]`,
     style: { shape: shape as cytoscape.Css.NodeShape },
   })),
-  { selector: "node.state-approved, node.state-implemented", style: { "background-color": "#d9f0dc", "border-color": "#2f7a3d", "border-style": "solid" } },
-  { selector: "node.state-proposed", style: { "background-color": "#fdf0c8", "border-color": "#9a6a00", "border-style": "dashed" } },
-  { selector: "node.state-under_review", style: { "background-color": "#dbe7fd", "border-color": "#1f5bd8", "border-style": "dashed" } },
-  { selector: "node.state-rejected, node.state-deprecated", style: { "background-color": "#e7e5df", "border-color": "#8a8578", "border-style": "dotted", opacity: 0.6, color: "#4a4a4f" } },
-  { selector: "node.has-conflict", style: { "background-color": "#fcdcd2", "border-color": "#c2410c", "border-width": 3 } },
+  { selector: "node.state-approved, node.state-implemented", style: { "border-style": "solid", "border-color": t.approved, "background-color": t.approvedSoft } },
+  { selector: "node.state-proposed", style: { "border-style": "dashed", "border-color": t.proposed, "background-color": t.proposedSoft } },
+  { selector: "node.state-under_review", style: { "border-style": "dashed", "border-color": t.accent, "background-color": t.accentSoft } },
+  { selector: "node.state-rejected, node.state-deprecated", style: { "border-style": "dotted", "background-color": t.sunken, opacity: 0.5 } },
+  { selector: "node.in-conflict", style: { "border-color": t.conflict, "background-color": t.conflictSoft } },
   { selector: "node.protected", style: { "border-width": 4 } },
-  { selector: "node:selected", style: { "border-color": "#1f5bd8", "border-width": 4 } },
+  { selector: "node:selected", style: { "border-color": t.accent, "border-width": 4 } },
+  { selector: "edge", style: { width: 2, "curve-style": "bezier", "line-color": t.inkFaint, opacity: 0.8 } },
   {
-    selector: "edge",
+    selector: "edge[label]",
     style: {
-      width: 2,
-      "curve-style": "bezier",
-      "line-color": "#8a8aa0",
-      "target-arrow-shape": "triangle",
-      "target-arrow-color": "#8a8aa0",
-      "arrow-scale": 1.1,
-      opacity: 0.85,
       label: "data(label)",
+      color: t.inkSoft,
       "font-size": 10,
-      "font-family": "IBM Plex Sans, system-ui, sans-serif",
-      color: "#4a4a4f",
-      "text-background-color": "#faf8f3",
-      "text-background-opacity": 0.9,
+      "text-background-color": t.sheet,
+      "text-background-opacity": 1,
       "text-background-padding": "2px",
       "text-rotation": "autorotate",
     },
   },
   // Kind by colour AND line style (never colour alone, NFR-29); the legend says it in words.
-  { selector: "edge.kind-conflict", style: { "line-color": "#c2410c", "target-arrow-color": "#c2410c", "source-arrow-color": "#c2410c", "source-arrow-shape": "triangle", "line-style": "solid", width: 3, color: "#c2410c" } },
-  { selector: "edge.kind-duplicate", style: { "line-color": "#6d28d9", "target-arrow-shape": "none", "line-style": "dashed", color: "#6d28d9" } },
-  { selector: "edge.kind-depends_on", style: { "line-color": "#2563eb", "target-arrow-color": "#2563eb", color: "#2563eb" } },
-  { selector: "edge.kind-link", style: { "line-color": "#b9b3a6", "target-arrow-shape": "none", "line-style": "dotted" } },
+  { selector: "edge.kind-conflict", style: { "line-color": t.conflict, "line-style": "solid", width: 3 } },
+  { selector: "edge.kind-duplicate", style: { "line-color": t.duplicate, "line-style": "dashed" } },
+  {
+    selector: "edge.kind-depends_on",
+    style: { "line-color": t.inkSoft, "target-arrow-shape": "triangle", "target-arrow-color": t.inkSoft },
+  },
+  { selector: "edge.kind-link", style: { "line-color": t.line, "line-style": "dotted" } },
   { selector: "edge.high", style: { width: 5 } },
   { selector: "edge.status-confirmed", style: { opacity: 1 } },
   { selector: ".faded", style: { opacity: 0.12 } },
-  { selector: ".pulse", style: { "overlay-color": "#1f5bd8", "overlay-opacity": 0.25, "overlay-padding": 8 } },
-  { selector: "node.cluster", style: { label: "data(label)", shape: "round-rectangle", "background-color": "#e8e4dc", "background-opacity": 0.35, "border-color": "#aaa397", "border-width": 1, "border-style": "dashed", "font-size": 12, "text-valign": "top", "text-halign": "center", padding: "16px" } },
-  { selector: "node.preview-affected", style: { "border-color": "#1f5bd8", "border-width": 4 } },
-  { selector: "node.preview-removed", style: { "background-color": "#f5d6d6", "border-color": "#b42318", opacity: 0.45 } },
-  { selector: "node.preview-ghost", style: { "background-color": "#dbeafe", "border-color": "#1f5bd8", "border-style": "dashed", "border-width": 2, opacity: 0.8 } },
+  { selector: "node.hovered", style: { "border-color": t.accent, "border-width": 4, "overlay-color": t.accent, "overlay-opacity": 0.12, "overlay-padding": 6 } },
+  { selector: "node.hover-edge", style: { "border-color": t.accent, "border-width": 3 } },
+  { selector: "edge.hover-edge", style: { "line-color": t.accent, "target-arrow-color": t.accent, width: 3, opacity: 1 } },
+  { selector: ".hover-dim", style: { opacity: 0.18 } },
+  { selector: ".pulse", style: { "overlay-color": t.accent, "overlay-opacity": 0.25, "overlay-padding": 8 } },
+  { selector: "node.cluster", style: { label: "data(label)", shape: "round-rectangle", "background-color": t.sunken, "background-opacity": 0.35, "border-color": t.line, "border-width": 1, "border-style": "dashed", "font-size": 12, "text-valign": "top", "text-halign": "center", padding: "16px" } },
+  { selector: "node.preview-affected", style: { "border-color": t.accent, "border-width": 4 } },
+  { selector: "node.preview-removed", style: { "background-color": t.sunken, "border-color": t.conflict, opacity: 0.45 } },
+  { selector: "node.preview-ghost", style: { "background-color": t.approvedSoft, "border-color": t.accent, "border-style": "dashed", "border-width": 2, opacity: 0.8 } },
   { selector: "edge.preview-fade", style: { opacity: 0.12 } },
-  { selector: "edge.human-link", style: { "line-style": "dashed", "line-color": "#0f766e" } },
-  { selector: "edge.preview-ghost", style: { "line-style": "dashed", "line-color": "#1f5bd8", opacity: 0.7, width: 2 } },
+  { selector: "edge.human", style: { "line-style": "dashed", "line-color": t.duplicate } },
+  { selector: "edge.preview-ghost", style: { "line-style": "dashed", "line-color": t.accent, opacity: 0.7, width: 2 } },
 ];
 
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+const COSE = {
+  name: "cose",
+  animate: false,
+  nodeRepulsion: () => 4500,
+  idealEdgeLength: () => 70,
+  nodeOverlap: 20,
+  componentSpacing: 70,
+  gravity: 1,
+  padding: 24,
+} as const;
+
+// Below this zoom the IDs are too small to read.
+const READABLE_ZOOM = 0.75;
+
+/** Show the whole map if it fits at a readable size. */
+function openReadable(instance: Core): void {
+  instance.fit(undefined, 48);
+
+  if (instance.zoom() >= READABLE_ZOOM) return;
+
+  const linked = instance.nodes().filter(
+    (node) => node.connectedEdges().nonempty(),
+  );
+
+  instance.zoom(READABLE_ZOOM);
+  instance.center(linked.nonempty() ? linked : instance.nodes());
+}
+
+/** Arrange connected requirements together and loose requirements in a grid. */
+function layOutFresh(instance: Core): void {
+  const linked = instance.nodes().filter(
+    (node) => node.connectedEdges().nonempty(),
+  );
+
+  const loose = instance.nodes().difference(linked);
+
+  if (linked.nonempty()) {
+    linked
+      .union(linked.connectedEdges())
+      .layout({ ...COSE, randomize: true })
+      .run();
+  }
+
+  if (loose.empty()) return;
+
+  const box = linked.nonempty()
+    ? linked.boundingBox()
+    : { x1: 0, y2: -60, w: 0 };
+
+  const cols = Math.max(4, Math.floor(Math.max(box.w, 560) / 104));
+  const rows = Math.ceil(loose.length / cols);
+
+  loose
+    .sort((a, b) =>
+      String(a.data("label")).localeCompare(String(b.data("label"))),
+    )
+    .layout({
+      name: "grid",
+      animate: false,
+      cols,
+      avoidOverlap: true,
+      boundingBox: {
+        x1: box.x1,
+        y1: box.y2 + 70,
+        w: cols * 104,
+        h: rows * 50,
+      },
+    })
+    .run();
+}
 
 export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSelect, onMoved, preview = null, onHover, groupOf = null }: GraphCanvasProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -275,7 +359,7 @@ export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSele
     if (!container.current) return;
     const instance = cytoscape({
       container: container.current,
-      style: STYLE,
+      style: graphStyle(readTokens()),
       wheelSensitivity: 0.3,
       textureOnViewport: true,
       hideEdgesOnViewport: true,
@@ -285,7 +369,7 @@ export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSele
 
     instance.on("tap", "node", (event) => {
       const node = event.target;
-      if (node.id().startsWith(GHOST) || node.id().startsWith(CLUSTER)) return;
+      if (node.hasClass("preview-ghost") || node.hasClass("cluster")) return;
       callbacks.current.onSelect(node.id());
     });
 
@@ -294,19 +378,30 @@ export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSele
     });
 
     instance.on("mouseover", "node", (event) => {
-      const id = event.target.id();
-      callbacks.current.onHover?.(
-        id.startsWith(GHOST) || id.startsWith(CLUSTER) ? null : id,
-      );
+      const node = event.target;
+      if (node.hasClass("preview-ghost") || node.hasClass("cluster")) {
+        callbacks.current.onHover?.(null);
+        return;
+      }
+
+      callbacks.current.onHover?.(node.id());
+
+      instance.batch(() => {
+        instance.elements().removeClass("hovered hover-edge hover-dim");
+        node.addClass("hovered");
+        node.closedNeighborhood().addClass("hover-edge");
+        instance.elements().difference(node.closedNeighborhood()).addClass("hover-dim");
+      });
     });
 
     instance.on("mouseout", "node", () => {
       callbacks.current.onHover?.(null);
+      instance.elements().removeClass("hovered hover-edge hover-dim");
     });
 
     instance.on("dragfree", "node", (event) => {
       const node = event.target;
-      if (node.id().startsWith(GHOST) || node.id().startsWith(CLUSTER)) return;
+      if (node.hasClass("preview-ghost") || node.hasClass("cluster")) return;
       const { x, y } = node.position();
       callbacks.current.onMoved?.([{ requirement_id: node.id(), x, y }]);
     });
@@ -319,97 +414,80 @@ export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSele
   }, []);
 
   // Data: add, change and remove by id — never rebuild.
-  // Lay out only what nobody has placed: everything when the map is new, else just the new
-  // comers in a grid beside the existing layout. The result is saved so every viewer sees the same map.
   useEffect(() => {
     const instance = cy.current;
     if (!instance) return;
-
     const wanted = toElements(nodes, edges, preview, groupOf);
     const wantedIds = new Set(wanted.map((element) => String(element.data.id)));
+    const firstPaint = instance.elements().empty();
     const unplaced: string[] = [];
-
     instance.batch(() => {
       instance.elements().forEach((element) => {
         if (!wantedIds.has(element.id())) element.remove();
       });
-
       for (const element of wanted) {
         const id = String(element.data.id);
         const existing = instance.getElementById(id);
-
         if (existing.nonempty()) {
-          if (element.group === "nodes") {
-            const parent = element.data.parent;
-            if (parent !== existing.data("parent")) {
-              existing.move({ parent });
-            }
+          if (existing.isNode() && existing.data("parent") !== element.data.parent) {
+            existing.move({ parent: (element.data.parent as string | undefined) ?? null });
           }
           existing.data(element.data);
           existing.classes(element.classes ?? "");
-          if (element.position && !existing.grabbed()) {
-            existing.position(element.position);
-          }
+          if (element.position && !existing.grabbed()) existing.position(element.position);
         } else {
           instance.add(element);
-          if (
-            element.group === "nodes" &&
-            !element.position &&
-            !id.startsWith(GHOST) &&
-            !id.startsWith(CLUSTER)
-          ) {
+          const overlay = /preview-ghost|cluster/.test(String(element.classes));
+          if (element.group === "nodes" && !element.position && !overlay) {
             unplaced.push(id);
           }
         }
       }
     });
-
-    if (unplaced.length === 0) return;
-
+    const draft = preview?.ghostNode ? instance.getElementById(preview.ghostNode.id) : null;
+    if (draft && draft.nonempty()) {
+      // A draft sits beside the requirements it would touch.
+      const near = draft.neighborhood("node");
+      const box = (near.nonempty() ? near : instance.nodes()).boundingBox();
+      draft.position({ x: box.x2 + 120, y: (box.y1 + box.y2) / 2 });
+    }
+    if (unplaced.length === 0) {
+      // A saved map opens framed the same way a new one does, not at the library's default view.
+      if (firstPaint && nodes.length > 0) openReadable(instance);
+      return;
+    }
+    // Lay out only what nobody has placed: everything when the map is new, else just the newcomers
+    // in a grid beside the existing layout. The result is saved so every viewer sees the same map.
     const fresh = unplaced.length === nodes.length;
     const placing = new Set(unplaced);
     const targets = instance.nodes().filter((node) => placing.has(node.id()));
-    const box = instance.nodes().difference(targets).boundingBox();
-
-    const layout = fresh
-      ? instance.layout({
-          name: "cose",
-          animate: false,
-          randomize: true,
-          nodeRepulsion: () => 8000,
-        })
-      : targets.layout({
+    if (fresh && instance.nodes(".cluster").empty()) {
+      layOutFresh(instance);
+    } else if (fresh) {
+      instance.layout({ ...COSE, randomize: true }).run();
+    } else {
+      const box = instance.nodes().difference(targets).boundingBox();
+      targets
+        .layout({
           name: "grid",
           animate: false,
-          boundingBox: {
-            x1: box.x2 + 80,
-            y1: box.y1,
-            w: 300,
-            h: Math.max(200, box.h),
-          },
-        });
-
-    layout.run();
-
-    if (fresh) instance.fit(undefined, 40);
-
+          boundingBox: { x1: box.x2 + 80, y1: box.y1, w: 300, h: Math.max(200, box.h) },
+        })
+        .run();
+    }
+    if (fresh) openReadable(instance);
     callbacks.current.onMoved?.(
-      targets.nodes().map((node) => ({
-        requirement_id: node.id(),
-        ...node.position(),
-      })),
+      targets.nodes().map((node) => ({ requirement_id: node.id(), ...node.position() })),
     );
   }, [nodes, edges, preview, groupOf]);
 
-  // Update pulses and focus without rebuilding the graph.
+  // Pulses and focus are classes on what is already drawn.
   useEffect(() => {
     const instance = cy.current;
     if (!instance) return;
-
     instance.batch(() => {
       instance.elements().removeClass("pulse faded");
       instance.elements().filter((element) => pulsing.has(element.id())).addClass("pulse");
-
       if (focusId) {
         const focus = instance.getElementById(focusId);
         if (focus.nonempty()) {
@@ -422,12 +500,40 @@ export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSele
     });
   }, [pulsing, focusId, focusDepth, nodes, edges]);
 
+  const zoomBy = (factor: number) => {
+    const instance = cy.current;
+    if (!instance) return;
+    const level = Math.min(instance.maxZoom(), Math.max(instance.minZoom(), instance.zoom() * factor));
+    const centre = { x: instance.width() / 2, y: instance.height() / 2 };
+    if (prefersReducedMotion()) instance.zoom({ level, renderedPosition: centre });
+    else instance.animate({ zoom: { level, renderedPosition: centre } }, { duration: 180 });
+  };
+  const fitAll = () => {
+    const instance = cy.current;
+    if (!instance) return;
+    if (prefersReducedMotion()) instance.fit(undefined, 48);
+    else instance.animate({ fit: { eles: instance.elements(), padding: 48 } }, { duration: 240 });
+  };
+
   return (
-    <div
-      ref={container}
-      className="graph-canvas"
-      role="img"
-      aria-label={`Requirements map: ${nodes.length} requirements, ${edges.length} relationships. The table view lists the same data.`}
-    />
+    <div className="graph-frame">
+      <div
+        ref={container}
+        className="graph-canvas"
+        role="img"
+        aria-label={`Requirements map: ${nodes.length} requirements, ${edges.length} relationships. The table view lists the same data.`}
+      />
+      <div className="graph-controls" role="group" aria-label="Map view">
+        <button type="button" className="graph-control" aria-label="Zoom in" onClick={() => zoomBy(1.25)}>
+          <span aria-hidden="true">+</span>
+        </button>
+        <button type="button" className="graph-control" aria-label="Zoom out" onClick={() => zoomBy(0.8)}>
+          <span aria-hidden="true">−</span>
+        </button>
+        <button type="button" className="graph-control graph-control-fit" onClick={fitAll}>
+          Fit
+        </button>
+      </div>
+    </div>
   );
 }
