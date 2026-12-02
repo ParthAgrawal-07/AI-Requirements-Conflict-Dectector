@@ -1,0 +1,32 @@
+## Dependent
+
+One requirement relies on something that the other one introduces: if the other were deleted, this one would lose its
+subject or could not be satisfied. Neither restates the other, and they do not contradict each other.
+
+It is Dependent only in one of these three forms:
+
+- it uses a value or data that the other introduces ("The invoice shall show the discount code the customer applied"
+  needs "Customers shall be able to apply a discount code at checkout"; "Statements shall be posted to each customer's
+  billing address" needs "Customers shall enter a billing address when they register");
+- it acts on a state, or reacts to an event, that a specific rule in the other creates ("A suspended supplier shall be
+  reactivated when it renews its certificate" needs "A supplier shall be suspended when its certificate expires";
+  "Email the customer when a card is blocked" needs "A card shall be blocked after three declined payments");
+- it extends a message, report or feature that the other introduces, without restating it ("The order confirmation
+  shall list the estimated delivery date" adds to "The system shall send an order confirmation").
+
+Set `dependency_direction` from the requirement that relies to the requirement it relies on: `A_depends_on_B` or
+`B_depends_on_A`.
+
+Not Dependent — answer None:
+
+- a more specific case of the other: one provider, method or instance of a general capability ("support DHL as a
+  carrier" and "support third-party carriers"). Neither needs the other: that is a refinement;
+- recording, limiting or reacting to the ordinary use of a basic capability that the other introduces: "Every declined
+  payment shall be logged" and "A card shall be blocked after three declined payments" do not depend on "Customers shall
+  be able to pay by card" — the whole system assumes payments exist;
+- two requirements that react to the same event and each stand on their own ("record every declined payment" and "alert
+  the finance team after three declined payments");
+- two requirements on the same topic that use nothing from each other ("show prices in the customer's currency" and
+  "show when an order was last changed");
+- one requirement that restates the other and adds detail: it covers the other rather than relying on it;
+- a cross-reference alone ("as specified in REQ-012"), with nothing behind it.

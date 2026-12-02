@@ -2,17 +2,34 @@
 // lives in memory only (US-19), so a plain <a href> cannot fetch them: download through fetch, then
 // hand the browser a temporary object URL.
 
-import { ApiError, apiUrl, getAccessToken, type RequestOptions } from "./client";
+import {
+  ApiError,
+  apiUrl,
+  getAccessToken,
+  refreshAccessToken,
+  triggerUnauthorized,
+  type RequestOptions,
+} from "./client";
+
+function get(url: string, token: string | null): Promise<Response> {
+  return fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+}
 
 export async function apiDownload(
   path: string,
   filename: string,
   query?: RequestOptions["query"],
 ): Promise<void> {
-  const token = getAccessToken();
-  const response = await fetch(apiUrl(path, query), {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
+  const target = apiUrl(path, query);
+  const sentToken = getAccessToken();
+  let response = await get(target, sentToken);
+  if (response.status === 401 && sentToken) {
+    // The same silent re-login as apiFetch (US-19): an export started after the access token
+    // expired should not fail when the session itself is still good.
+    const token = await refreshAccessToken();
+    if (token) response = await get(target, token);
+    if (response.status === 401) triggerUnauthorized();
+  }
   if (!response.ok) {
     let message = "The download failed";
     try {

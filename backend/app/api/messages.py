@@ -106,18 +106,28 @@ def get_message(
 @router.get(
     "/messages/{message_id}/thread",
     response_model=list[MessageRead],
-    summary="A thread: its first message, then the replies, oldest first",
-    responses={**_NOT_FOUND, 409: {"model": ErrorResponse, "description": "Not a thread root"}},
+    summary="A thread: its first message, then a page of replies, oldest first",
+    responses={
+        **_NOT_FOUND,
+        400: {"model": ErrorResponse, "description": "Bad cursor"},
+        409: {"model": ErrorResponse, "description": "Not a thread root"},
+    },
 )
 def get_thread(
     message_id: uuid.UUID,
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
+    after: Annotated[str | None, Query(description="Replies after this reply's cursor")] = None,
+    limit: Annotated[int, Query(ge=1, le=message_service.THREAD_PAGE)] = (
+        message_service.THREAD_PAGE
+    ),
 ) -> list[MessageRead]:
     message, channel = message_service.get_message(db, message_id, ctx.user)
     return [
         MessageRead.from_view(view)
-        for view in message_service.get_thread(db, root=message, channel=channel)
+        for view in message_service.get_thread(
+            db, root=message, channel=channel, after=after, limit=limit
+        )
     ]
 
 

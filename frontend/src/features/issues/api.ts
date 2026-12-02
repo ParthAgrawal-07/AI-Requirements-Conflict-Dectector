@@ -7,6 +7,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { apiFetch } from "../../api/client";
 import type { Page, RequirementState, UUID } from "../../api/types";
 import type { Finding, FindingCategory } from "../findings/api";
+import type { DrillScope } from "../dashboard/drilldown";
 
 export interface UserRef {
   id: UUID;
@@ -57,6 +58,7 @@ export interface IssueFilters {
   label?: string;
   assignee?: UUID;
   requirement?: UUID;
+  auto?: boolean; // opened automatically (a dashboard card, FR-28)
   limit: number;
   offset: number;
 }
@@ -78,11 +80,12 @@ export const CLOSE_REASON_TEXT: Record<CloseReason, string> = {
   manual: "closed by hand",
 };
 
-export function useIssues(projectId: string, filters: IssueFilters) {
+/** ``scope``: only issues about requirements matching the dashboard's filters. */
+export function useIssues(projectId: string, filters: IssueFilters, scope: DrillScope = {}) {
   return useQuery({
-    queryKey: ["issues", projectId, filters],
+    queryKey: ["issues", projectId, filters, scope],
     queryFn: ({ signal }) =>
-      apiFetch<Page<Issue>>(`/projects/${projectId}/issues`, { query: { ...filters }, signal }),
+      apiFetch<Page<Issue>>(`/projects/${projectId}/issues`, { query: { ...filters, ...scope }, signal }),
     placeholderData: keepPreviousData,
   });
 }

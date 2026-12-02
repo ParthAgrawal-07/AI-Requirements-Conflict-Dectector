@@ -1,0 +1,281 @@
+{
+  "mode": "group",
+  "group_size": 10,
+  "prompt_version": "group-v1 (pair sections v2)",
+  "split": "all",
+  "similarity_threshold": 0.6,
+  "candidates": 149,
+  "llm_calls": 50,
+  "groups": 50,
+  "re_asks": 0,
+  "failed_items": 0,
+  "scores": {
+    "Conflicting": {
+      "tp": 19,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.905,
+      "recall": 1.0,
+      "f1": 0.95
+    },
+    "Duplicate": {
+      "tp": 14,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.824,
+      "f1": 0.903
+    },
+    "Dependent": {
+      "tp": 6,
+      "fp": 5,
+      "fn": 3,
+      "precision": 0.545,
+      "recall": 0.667,
+      "f1": 0.6
+    },
+    "dependent_direction_correct": "6/6",
+    "macro_f1": 0.818,
+    "confusion": {
+      "None->None": 97,
+      "Duplicate->Duplicate": 14,
+      "None->Dependent": 5,
+      "Dependent->None": 3,
+      "Duplicate->None": 3,
+      "Conflicting->Conflicting": 19,
+      "Dependent->Dependent": 6,
+      "None->Conflicting": 2
+    }
+  },
+  "scores_similarity_ge_0.70": {
+    "Conflicting": {
+      "tp": 16,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.941,
+      "recall": 1.0,
+      "f1": 0.97
+    },
+    "Duplicate": {
+      "tp": 12,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.889
+    },
+    "Dependent": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.571,
+      "f1": 0.727
+    },
+    "dependent_direction_correct": "4/4",
+    "macro_f1": 0.862,
+    "confusion": {
+      "None->None": 34,
+      "Duplicate->Duplicate": 12,
+      "Dependent->None": 3,
+      "Duplicate->None": 3,
+      "Conflicting->Conflicting": 16,
+      "Dependent->Dependent": 4,
+      "None->Conflicting": 1
+    }
+  },
+  "scores_similarity_lt_0.70": {
+    "Conflicting": {
+      "tp": 3,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.857
+    },
+    "Duplicate": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "Dependent": {
+      "tp": 2,
+      "fp": 5,
+      "fn": 0,
+      "precision": 0.286,
+      "recall": 1.0,
+      "f1": 0.444
+    },
+    "dependent_direction_correct": "2/2",
+    "macro_f1": 0.767,
+    "confusion": {
+      "None->None": 63,
+      "None->Dependent": 5,
+      "Conflicting->Conflicting": 3,
+      "Dependent->Dependent": 2,
+      "None->Conflicting": 1,
+      "Duplicate->Duplicate": 2
+    }
+  },
+  "errors": [
+    {
+      "style": "document",
+      "pair": "REQ-003/REQ-044",
+      "split": "dev",
+      "similarity": 0.6711,
+      "truth": "None",
+      "predicted": "Dependent",
+      "confidence": 0.82,
+      "direction": null,
+      "dir": "B_depends_on_A",
+      "failed": false
+    },
+    {
+      "style": "document",
+      "pair": "REQ-003/REQ-045",
+      "split": "heldout",
+      "similarity": 0.6517,
+      "truth": "None",
+      "predicted": "Dependent",
+      "confidence": 0.82,
+      "direction": null,
+      "dir": "B_depends_on_A",
+      "failed": false
+    },
+    {
+      "style": "document",
+      "pair": "REQ-031/REQ-045",
+      "split": "heldout",
+      "similarity": 0.668,
+      "truth": "None",
+      "predicted": "Dependent",
+      "confidence": 0.96,
+      "direction": null,
+      "dir": "B_depends_on_A",
+      "failed": false
+    },
+    {
+      "style": "document",
+      "pair": "REQ-031/REQ-044",
+      "split": "heldout",
+      "similarity": 0.6659,
+      "truth": "None",
+      "predicted": "Dependent",
+      "confidence": 0.95,
+      "direction": null,
+      "dir": "B_depends_on_A",
+      "failed": false
+    },
+    {
+      "style": "document",
+      "pair": "REQ-040/REQ-050",
+      "split": "dev",
+      "similarity": 0.7227,
+      "truth": "Dependent",
+      "predicted": "None",
+      "confidence": 0.95,
+      "direction": "B_depends_on_A",
+      "dir": null,
+      "failed": false
+    },
+    {
+      "style": "document",
+      "pair": "REQ-005/REQ-019",
+      "split": "dev",
+      "similarity": 0.7853,
+      "truth": "Duplicate",
+      "predicted": "None",
+      "confidence": 0.95,
+      "direction": "A_depends_on_B",
+      "dir": null,
+      "failed": false
+    },
+    {
+      "style": "document",
+      "pair": "REQ-006/REQ-008",
+      "split": "dev",
+      "similarity": 0.7218,
+      "truth": "Dependent",
+      "predicted": "None",
+      "confidence": 0.95,
+      "direction": "A_depends_on_B",
+      "dir": null,
+      "failed": false
+    },
+    {
+      "style": "post",
+      "pair": "P-32/REQ-010",
+      "split": "dev",
+      "similarity": 0.7369,
+      "truth": "Duplicate",
+      "predicted": "None",
+      "confidence": 0.95,
+      "direction": "A_depends_on_B",
+      "dir": null,
+      "failed": false
+    },
+    {
+      "style": "post",
+      "pair": "P-32/REQ-014",
+      "split": "dev",
+      "similarity": 0.756,
+      "truth": "Duplicate",
+      "predicted": "None",
+      "confidence": 0.95,
+      "direction": "A_depends_on_B",
+      "dir": null,
+      "failed": false
+    },
+    {
+      "style": "post",
+      "pair": "P-06/P-14",
+      "split": "heldout",
+      "similarity": 0.7725,
+      "truth": "None",
+      "predicted": "Conflicting",
+      "confidence": 0.96,
+      "direction": null,
+      "dir": null,
+      "failed": false
+    },
+    {
+      "style": "post",
+      "pair": "P-18/REQ-034",
+      "split": "dev",
+      "similarity": 0.7248,
+      "truth": "Dependent",
+      "predicted": "None",
+      "confidence": 0.92,
+      "direction": "A_depends_on_B",
+      "dir": null,
+      "failed": false
+    },
+    {
+      "style": "post",
+      "pair": "P-18/REQ-035",
+      "split": "dev",
+      "similarity": 0.6952,
+      "truth": "None",
+      "predicted": "Conflicting",
+      "confidence": 0.96,
+      "direction": null,
+      "dir": null,
+      "failed": false
+    },
+    {
+      "style": "post",
+      "pair": "P-10/REQ-045",
+      "split": "dev",
+      "similarity": 0.6406,
+      "truth": "None",
+      "predicted": "Dependent",
+      "confidence": 0.84,
+      "direction": null,
+      "dir": "B_depends_on_A",
+      "failed": false
+    }
+  ]
+}

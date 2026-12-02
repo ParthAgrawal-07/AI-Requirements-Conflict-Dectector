@@ -6,12 +6,20 @@ import { useAuth } from "../../app/auth";
 import { Button } from "../../components/Button";
 import { AuthLayout, AuthSwitch } from "./AuthLayout";
 
+// Only ever return to a path inside this app. "//host" and "/\host" are read as another site
+// (react-router GHSA-wrjc-x8rr-h8h6), and history state is not ours alone to write.
+function inAppPath(value: unknown): string {
+  if (typeof value !== "string") return "/";
+  const safe = value.startsWith("/") && !value.startsWith("//") && !value.includes("\\");
+  return safe ? value : "/";
+}
+
 /** Sign in (US-19). One generic message for a wrong e-mail or password, as the API gives. */
 export function LoginPage() {
   const { login, expired } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
+  const returnTo = inAppPath((location.state as { from?: unknown } | null)?.from);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +83,7 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
-      <p className="muted" style={{ marginTop: 24 }}>
+      <p className="muted auth-footnote">
         New here? You need a join code from your project manager.{" "}
         <Link to="/signup">Use a code</Link>
       </p>

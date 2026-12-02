@@ -250,6 +250,32 @@ def test_approval_waits_for_analysis_of_the_current_text(
     assert detail.json()["readiness"]["analysis_current"] is False
 
 
+def test_a_rule_pair_below_the_threshold_does_not_hold_approval_back(
+    client: TestClient,
+    db_session: Session,
+    project: Project,
+    requirement: Requirement,
+    analyst: User,
+    author: User,
+) -> None:
+    """Review B04: rule checks store pairs the AI is never asked about; they stay pending."""
+    other = make_post(db_session, project, author, "Statements are deleted after 5 years.")
+    first, second = CandidatePair.ordered(requirement.id, other.id)
+    db_session.add(
+        CandidatePair(
+            requirement_a_id=first,
+            requirement_b_id=second,
+            similarity_score=project.similarity_threshold - 0.2,
+            classification_status=ClassificationStatus.PENDING,
+        )
+    )
+    move(db_session, requirement, S.UNDER_REVIEW)
+
+    response = patch(client, requirement, analyst, state="Approved")
+
+    assert response.status_code == 200, response.text
+
+
 def test_an_open_high_finding_blocks_approval_unless_the_risk_is_accepted(
     client: TestClient, db_session: Session, requirement: Requirement, analyst: User
 ) -> None:

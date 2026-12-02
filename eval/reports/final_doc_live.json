@@ -1,0 +1,97 @@
+{
+  "style": "document",
+  "context_pack": true,
+  "prompt_version": "v2",
+  "embedder": "all-MiniLM-L6-v2",
+  "k": 10,
+  "similarity_threshold": 0.7,
+  "split": "all",
+  "requirements_analysed": 60,
+  "requirements_extracted": 60,
+  "labels": 55,
+  "candidate_pairs": 42,
+  "candidate_recall": 0.7,
+  "candidate_recall_by_category": {
+    "Conflicting": {
+      "labelled": 8,
+      "candidates": 4
+    },
+    "Duplicate": {
+      "labelled": 6,
+      "candidates": 6
+    },
+    "Dependent": {
+      "labelled": 6,
+      "candidates": 4
+    }
+  },
+  "missed_by_prefilter": [
+    "REQ-002\u2013REQ-012 (Conflicting)",
+    "REQ-008\u2013REQ-027 (Dependent)",
+    "REQ-024\u2013REQ-028 (Conflicting)",
+    "REQ-036\u2013REQ-037 (Conflicting)",
+    "REQ-038\u2013REQ-039 (Conflicting)",
+    "REQ-046\u2013REQ-047 (Dependent)"
+  ],
+  "llm_calls": 102,
+  "failed_items": 0,
+  "per_category": {
+    "Conflicting": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 4,
+      "precision": 1.0,
+      "recall": 0.5,
+      "f1": 0.6666666666666666
+    },
+    "Duplicate": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.8333333333333334,
+      "f1": 0.9090909090909091
+    },
+    "Dependent": {
+      "tp": 3,
+      "fp": 2,
+      "fn": 3,
+      "precision": 0.6,
+      "recall": 0.5,
+      "f1": 0.5454545454545454
+    },
+    "Ambiguous": {
+      "tp": 8,
+      "fp": 14,
+      "fn": 0,
+      "precision": 0.36363636363636365,
+      "recall": 1.0,
+      "f1": 0.5333333333333333
+    },
+    "Incomplete": {
+      "tp": 3,
+      "fp": 7,
+      "fn": 3,
+      "precision": 0.3,
+      "recall": 0.5,
+      "f1": 0.37499999999999994
+    }
+  },
+  "clarifications": {
+    "Conflicting": {
+      "findings": 4,
+      "questions": 4,
+      "failed": 0
+    },
+    "Ambiguous": {
+      "findings": 22,
+      "questions": 21,
+      "failed": 1
+    },
+    "Incomplete": {
+      "findings": 10,
+      "questions": 10,
+      "failed": 0
+    }
+  }
+}

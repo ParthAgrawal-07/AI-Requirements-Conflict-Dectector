@@ -9,6 +9,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import { ApiError, apiFetch } from "../../api/client";
 import type { Page, RequirementState, UUID } from "../../api/types";
 import type { BadgeTone } from "../../components/Badge";
+import type { DrillScope } from "../dashboard/drilldown";
 
 export interface UserRef {
   id: UUID;
@@ -195,15 +196,22 @@ export interface Checks {
 export interface ChangeRequestFilters {
   status?: ChangeStatus;
   requirement?: UUID;
+  /** A dashboard risk card (FR-28): open ones (open, needs update, approved) by latest risk. */
+  open?: boolean;
+  risk?: string;
   limit: number;
   offset: number;
 }
 
-export function useChangeRequests(projectId: string, filters: ChangeRequestFilters) {
+/** ``scope``: only requests about requirements matching the dashboard's filters. */
+export function useChangeRequests(projectId: string, filters: ChangeRequestFilters, scope: DrillScope = {}) {
   return useQuery({
-    queryKey: ["change-requests", projectId, filters],
+    queryKey: ["change-requests", projectId, filters, scope],
     queryFn: ({ signal }) =>
-      apiFetch<Page<ChangeRequest>>(`/projects/${projectId}/change-requests`, { query: { ...filters }, signal }),
+      apiFetch<Page<ChangeRequest>>(`/projects/${projectId}/change-requests`, {
+        query: { ...filters, ...scope },
+        signal,
+      }),
     placeholderData: keepPreviousData,
   });
 }

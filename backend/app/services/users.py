@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError
 from app.core.security import (
+    MAX_PASSWORD_LENGTH,
     dummy_password_hash,
     hash_password,
     password_needs_rehash,
@@ -74,6 +75,10 @@ def authenticate_user(db: Session, email: str, password: str) -> User | None:
     timing doesn't reveal which emails are registered. The failure reason is logged
     server-side only — callers must return one generic error to the client.
     """
+    if len(password) > MAX_PASSWORD_LENGTH:
+        # No account can have such a password (the policy caps it), and hashing megabytes of
+        # input on every guess is free work for an attacker. Says nothing about the e-mail.
+        return None
     user = get_user_by_email(db, email)
     if user is None:
         verify_password(password, dummy_password_hash())

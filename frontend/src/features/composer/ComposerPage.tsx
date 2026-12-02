@@ -28,6 +28,7 @@ import { PreviewPane } from "./PreviewPane";
 import { SlotFields } from "./SlotFields";
 
 export const AUTOSAVE_MS = 5_000; // interface design §5.2
+const MAX_RETRY_MS = 60_000;
 const SIMILAR_DEBOUNCE_MS = 800;
 const TYPES: { value: RequirementType; label: string }[] = [
   { value: "functional", label: "Functional" },
@@ -110,6 +111,9 @@ function Composer() {
   latest.current = { fields, template, saveState, save: saveDraft.mutate };
   const draftRef = useRef<string | null>(null);
   const saving = useRef(false);
+  // A failed save is retried on its own, backing off up to a minute, so work is not left unsaved
+  // until the next keystroke once the connection is back (review B10).
+  const retry = useRef({ failures: 0, notBefore: 0 });
   const saveNow = useCallback(() => {
     if (saving.current) return; // the running save leaves newer edits "dirty" for the next tick
     const { fields: current, template: chosen, save } = latest.current;
@@ -123,11 +127,17 @@ function Composer() {
       },
       {
         onSuccess: (draft) => {
+          retry.current = { failures: 0, notBefore: 0 };
           draftRef.current = draft.id;
           setDraftId(draft.id);
           setSaveState(revision.current === snapshot ? "saved" : "dirty");
         },
-        onError: () => setSaveState("error"),
+        onError: () => {
+          const failures = retry.current.failures + 1;
+          const wait = Math.min(MAX_RETRY_MS, AUTOSAVE_MS * 2 ** (failures - 1));
+          retry.current = { failures, notBefore: Date.now() + wait };
+          setSaveState("error");
+        },
         onSettled: () => {
           saving.current = false;
         },
@@ -136,7 +146,10 @@ function Composer() {
   }, []);
   useEffect(() => {
     const timer = setInterval(() => {
-      if (latest.current.saveState === "dirty") saveNow();
+      const state = latest.current.saveState;
+      if (state === "dirty" || (state === "error" && Date.now() >= retry.current.notBefore)) {
+        saveNow();
+      }
     }, AUTOSAVE_MS);
     return () => clearInterval(timer);
   }, [saveNow]);
