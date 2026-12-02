@@ -339,3 +339,19 @@ def test_a_storage_error_never_logs_the_proposal(
     assert response.status_code == 500
     assert PROPOSED not in response.text and reason not in response.text
     assert PROPOSED not in caplog.text and reason not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("value", "has_nul"),
+    [
+        ({"title": "ok", "notes": ["fine", "bad\x00"]}, True),
+        ({"bad\x00key": "x"}, True),
+        ({"nested": {"list": ["a", "b"]}, "n": 3}, False),
+        (["a", ["b"]], False),
+        (7, False),
+    ],
+)
+def test_nul_characters_are_found_anywhere_in_proposed_fields(value: object, has_nul: bool) -> None:
+    from app.api.change_requests import _has_nul
+
+    assert _has_nul(value) is has_nul

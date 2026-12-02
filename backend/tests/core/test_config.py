@@ -51,6 +51,11 @@ def test_cors_origins_parsed_from_comma_separated_string() -> None:
     assert settings.cors_allowed_origins == ["http://a.test", "https://b.test"]
 
 
+def test_cors_origins_given_as_a_list_are_kept_as_they_are() -> None:
+    settings = make(cors_allowed_origins=["http://a.test", "https://b.test"])
+    assert settings.cors_allowed_origins == ["http://a.test", "https://b.test"]
+
+
 def test_cors_origins_read_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CORS_ALLOWED_ORIGINS", "http://a.test,http://b.test")
     assert Settings(_env_file=None).cors_allowed_origins == ["http://a.test", "http://b.test"]  # type: ignore[call-arg]

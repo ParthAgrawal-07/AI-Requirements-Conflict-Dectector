@@ -441,3 +441,41 @@ def test_two_requests_at_once_share_the_live_suggestion(
         committer.join(timeout=30)
         assert (made, made_again) == (True, False)
         assert later.id == first.get_one(Suggestion, earlier.id).id
+
+
+def test_regenerate_without_a_ready_suggestion_requests_a_first_one(
+    client: TestClient,
+    db_session: Session,
+    conflict: Finding,
+    people: dict[str, User],
+    followups: list[Any],
+) -> None:
+    response = client.post(url("findings", conflict.id, "suggestions", "regenerate"),
+                           json={"instruction": "Prefer the shorter timeout"},
+                           headers=headers_for(people["riya"]))  # fmt: skip
+
+    assert response.status_code == 202
+    new = response.json()
+    assert new["status"] == "pending" and new["instruction"] == "Prefer the shorter timeout"
+    assert followups[-1] == ("suggestions.generate", [new["id"]])
+
+
+def test_regenerate_given_as_feedback_queues_the_new_suggestion(
+    client: TestClient,
+    db_session: Session,
+    conflict: Finding,
+    people: dict[str, User],
+    followups: list[Any],
+) -> None:
+    row = ready(db_session, conflict)
+
+    response = client.post(url("suggestions", row.id, "feedback"),
+                           json={"action": "regenerate", "instruction": "Shorter"},
+                           headers=headers_for(people["riya"]))  # fmt: skip
+
+    assert response.status_code == 201
+    live = db_session.scalar(
+        select(Suggestion).where(Suggestion.finding_id == conflict.id, Suggestion.id != row.id)
+    )
+    assert live is not None and live.instruction == "Shorter"
+    assert followups[-1] == ("suggestions.generate", [str(live.id)])

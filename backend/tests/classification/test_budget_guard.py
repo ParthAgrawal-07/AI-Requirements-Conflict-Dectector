@@ -3,16 +3,23 @@ counted atomically, never overspent, reset by the calendar, fail-open on a Redis
 
 import os
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import cast
 
 import pytest
 import redis
+from sqlalchemy.orm import Session
 
+from app.classification import budget as budget_module
 from app.classification.budget import (
+    ALLOWANCE_CACHE_SECONDS,
     BudgetExceededError,
     RedisBudget,
     UnlimitedBudget,
+    _ProjectAllowance,
     get_budget_guard,
 )
 from app.classification.llm_client import (
@@ -21,7 +28,9 @@ from app.classification.llm_client import (
     LLMClient,
     LLMUnavailableError,
 )
+from app.core import database
 from app.core.config import get_settings
+from app.models import Project
 
 
 @pytest.fixture
@@ -147,3 +156,32 @@ def test_the_client_names_the_model_that_answered() -> None:
     assert client.model == "gemini/gemini-2.5-flash"
     client.complete_text("s", "u")
     assert client.model == "groq/llama-3.3-70b-versatile"
+
+
+def test_the_allowance_is_the_projects_cap_reread_at_most_once_a_minute(
+    db_session: Session, project: Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    opened: list[int] = []
+
+    @contextmanager
+    def scope() -> Iterator[Session]:
+        opened.append(1)
+        yield db_session
+
+    clock = [1000.0]
+    monkeypatch.setattr(database, "session_scope", scope)
+    monkeypatch.setattr(budget_module, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    project.llm_budget_monthly_calls = 7
+    db_session.commit()
+    allowance = _ProjectAllowance()
+
+    assert allowance(None) == get_settings().llm_platform_monthly_calls  # no project: no query
+    assert allowance(project.id) == 7
+    project.llm_budget_monthly_calls = 9
+    db_session.commit()
+    clock[0] += ALLOWANCE_CACHE_SECONDS - 1
+    assert allowance(project.id) == 7  # cached
+    clock[0] += 2
+    assert allowance(project.id) == 9  # a minute later the raised cap is read
+    assert allowance(uuid.uuid4()) == 0  # a project that no longer exists has nothing
+    assert len(opened) == 3

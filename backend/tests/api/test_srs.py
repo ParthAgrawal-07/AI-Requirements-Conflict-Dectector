@@ -230,6 +230,15 @@ def test_a_clean_draft_is_published_as_v1_0_immutable_then_v1_1_compares_with_it
     baseline: list[Requirement],
 ) -> None:  # fmt: skip
     draft = start(client, project, user)
+    # The whole test runs in one transaction, where now() never moves, so v1.0 and v1.1 would share a
+    # created_at and "newest first" would be a coin toss. Outside tests they are separate requests.
+    db_session.execute(
+        text(
+            "UPDATE srs_documents SET created_at = created_at - interval '1 minute' WHERE id = :id"
+        ),
+        {"id": draft["id"]},
+    )
+    db_session.commit()
     written(db_session, draft["id"], LLMClient(FakeTransport(replies())))
     accept_all(client, draft["id"], user)
     assert client.post(url("srs", draft["id"], "fidelity"), headers=headers_for(user)).json()[
@@ -321,6 +330,55 @@ def test_one_draft_at_a_time_and_another_workspace_sees_nothing(
         == "discarded"
     )
     assert db_session.get(SrsDocument, draft["id"]) is not None
+
+
+# ── a chosen baseline and the open-items report ────────────────────────────────────────────
+def test_readiness_and_open_items_for_a_chosen_baseline(
+    client: TestClient, db_session: Session, project: Project, user: User, manager: User,
+    baseline: list[Requirement], make_project: Callable[..., Project],
+) -> None:  # fmt: skip
+    frozen = client.post(url("projects", project.id, "baselines"), json={"label": "v1.0"},
+                         headers=headers_for(manager))  # fmt: skip
+    assert frozen.status_code == 201, frozen.text
+    baseline_id = frozen.json()["id"]
+    readiness = url("projects", project.id, "srs", "readiness")
+
+    chosen = client.get(readiness, params={"baseline_id": baseline_id}, headers=headers_for(user))
+
+    assert chosen.status_code == 200
+    assert chosen.json()["baseline_id"] == baseline_id
+    assert chosen.json()["baseline_revision"] == frozen.json()["baseline_revision"]
+    assert chosen.json()["requirements"] == 3
+    unknown = client.get(readiness, params={"baseline_id": str(uuid.uuid4())},
+                         headers=headers_for(user))  # fmt: skip
+    assert unknown.status_code == 404
+    other = make_project()
+    foreign = client.get(url("projects", other.id, "srs", "readiness"),
+                         params={"baseline_id": baseline_id}, headers=headers_for(user))  # fmt: skip
+    assert foreign.status_code == 404  # a baseline of another project is not found here
+
+    draft = start(client, project, user, baseline_id=baseline_id)
+    report = url("srs", draft["id"], "open-items")
+    md = client.get(report, headers=headers_for(user))
+    assert md.status_code == 200 and md.headers["content-type"].startswith("text/markdown")
+    assert 'filename="open-items-rev' in md.headers["content-disposition"]
+    assert "v1.0" in md.text
+    as_json = client.get(report, params={"format": "json"}, headers=headers_for(user))
+    assert as_json.headers["content-type"] == "application/json"
+    assert isinstance(as_json.json(), dict)
+    pdf = client.get(report, params={"format": "pdf"}, headers=headers_for(user))
+    assert pdf.headers["content-type"] == "application/pdf" and pdf.content.startswith(b"%PDF")
+
+
+def test_the_open_items_report_of_a_draft_without_a_baseline(
+    client: TestClient, project: Project, user: User, baseline: list[Requirement]
+) -> None:
+    draft = start(client, project, user)
+
+    md = client.get(url("srs", draft["id"], "open-items"), headers=headers_for(user))
+
+    assert md.status_code == 200
+    assert md.headers["content-disposition"].endswith('open-items-rev0.md"')
 
 
 def test_discard_during_section_generation_wins(

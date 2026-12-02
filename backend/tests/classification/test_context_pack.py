@@ -24,6 +24,7 @@ from app.models import (
     ProjectStatus,
     User,
 )
+from app.models.embedding import EMBEDDING_DIM
 
 CONFIRMED = {
     "purpose": "confirmed",
@@ -157,3 +158,68 @@ def test_the_pack_is_in_every_classification_prompt() -> None:
 
     assert pair_user.startswith(pack) and single_user.startswith(pack)
     assert "project_context" not in without
+
+
+def test_glossary_terms_are_kept_one_by_one_when_the_whole_block_does_not_fit(
+    db_session: Session, project: Project, make_context: Callable[..., ProjectContext]
+) -> None:
+    make_context(
+        project,
+        summary="",
+        field_status={"glossary": "confirmed"},  # no summary, no actors: only the glossary
+        glossary=[
+            {"term": "alpha", "meaning": "x" * 20},
+            {"term": "beta", "meaning": "y" * 21},
+        ],
+    )
+
+    # 25 tokens leave 51 characters inside the tags: the heading and one term, not both terms.
+    pack = ContextPackBuilder(db_session, max_tokens=25).build(project, query_text="alpha, beta")
+
+    assert pack.text.splitlines() == [
+        '<project_context version="1">',
+        "Glossary:",
+        f"- alpha: {'x' * 20}",
+        "</project_context>",
+    ]
+    assert pack.estimated_tokens == estimate_tokens(pack.text) <= 25
+
+
+def test_a_query_vector_picks_the_nearest_embedded_sections(
+    db_session: Session,
+    project: Project,
+    user: User,
+    make_context: Callable[..., ProjectContext],
+) -> None:
+    make_context(project)
+    document = Document(
+        workspace_id=project.workspace_id,
+        project_id=project.id,
+        uploaded_by=user.id,
+        filename="srs.docx",
+        format=DocumentFormat.DOCX,
+        size_bytes=1,
+        sha256="0" * 64,
+        storage_path="x",
+    )
+    db_session.add(document)
+    db_session.flush()
+    near = [1.0] + [0.0] * (EMBEDDING_DIM - 1)
+    far = [0.0, 1.0] + [0.0] * (EMBEDDING_DIM - 2)
+    db_session.add_all(
+        [
+            DocumentSection(document_id=document.id, project_id=project.id, heading="Far",
+                            body="far body", order_index=0, embedding=far),
+            DocumentSection(document_id=document.id, project_id=project.id, heading=None,
+                            body="near body", order_index=1, embedding=near),
+            DocumentSection(document_id=document.id, project_id=project.id, heading="Unembedded",
+                            body="never chosen", order_index=2),
+        ]
+    )  # fmt: skip
+    db_session.commit()
+
+    pack = ContextPackBuilder(db_session).build(project, query_vector=near)
+
+    assert '<section heading="">\nnear body\n</section>' in pack.text
+    assert pack.text.index("near body") < pack.text.index("far body")
+    assert "never chosen" not in pack.text
