@@ -1,0 +1,18 @@
+## Conflicting
+
+A and B state incompatible behaviour for the same subject under the same conditions: one system cannot satisfy both.
+
+- Different numbers for the same subject and condition are a conflict: "Quotes shall be valid for 14 days" vs. "A quote
+  may be accepted up to 30 days after it is issued".
+- A conflict can hide behind dissimilar wording: one requirement protects or removes something and the other needs it
+  readable or kept ("Delivery addresses shall be erased once the order is delivered" vs. "Customers shall be able to
+  reorder to any address they used before").
+- A limit on one side and no limit on the other is a conflict when they measure the same thing ("A cart is emptied 24
+  hours after its last change" vs. "Items stay in the cart until the customer removes them").
+- Different subjects or conditions are not a conflict: "Wholesale orders ship within 5 days" and "Retail orders ship
+  within 2 days" can both hold. Answer None.
+- A general rule and a narrower exception are a conflict only if the text gives no way for both to hold (no "except",
+  "unless", "for X only"). A stricter rule for part of the subject is not a conflict when meeting it also meets the
+  general rule ("every order ships within 5 days" and "express orders ship within 1 day").
+- An extra step or detail that the other requirement does not mention is not a conflict when one system can do both
+  ("Closed orders shall be deleted after a year" and "A closed order shall be archived before it is deleted").

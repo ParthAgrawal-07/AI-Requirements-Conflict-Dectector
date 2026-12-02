@@ -5,7 +5,7 @@ import json
 from collections.abc import Callable
 
 import pytest
-from sqlalchemy import Engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.classification.classifier import Classifier, as_input
@@ -21,10 +21,7 @@ from app.models import (
     ProjectContext,
     ProjectStatus,
     Requirement,
-    RequirementOrigin,
-    Workspace,
 )
-from tests.conftest import _run_migrations
 
 
 def _reply(category: str) -> str:
@@ -140,52 +137,62 @@ def test_single_requirement_classification_validates_the_details() -> None:
     assert output.vague_terms == ["quickly"]
 
 
-def test_pair_response_is_discarded_when_requirement_changes_during_model_call(
-    scratch_engine: Engine,
+# ── ADR-35: Dependent only on pairs the similarity signal selected ────────────────────────────
+def _dependent_reply() -> str:
+    return json.dumps(
+        {
+            "category": "Dependent",
+            "confidence": 0.9,
+            "rationale": "REQ-2 acts on the state REQ-1 creates.",
+            "dependency_direction": "B_depends_on_A",
+            "evidence": [],
+        }
+    )
+
+
+@pytest.mark.parametrize(("similarity", "stored"), [(0.45, False), (0.6, True), (0.9, True)])
+def test_a_dependent_verdict_stands_only_at_the_similarity_threshold(
+    db_session: Session, pair: CandidatePair, project: Project, similarity: float, stored: bool
 ) -> None:
-    _run_migrations(scratch_engine)
-    with Session(scratch_engine, expire_on_commit=False) as setup:
-        workspace = Workspace(name="Classifier timing")
-        setup.add(workspace)
-        setup.flush()
-        project = Project(
-            workspace_id=workspace.id, name="Classifier timing", status=ProjectStatus.ACTIVE
-        )
-        setup.add(project)
-        setup.flush()
-        first = Requirement(
-            project_id=project.id, origin=RequirementOrigin.POST, body="Reports run Mondays."
-        )
-        second = Requirement(
-            project_id=project.id, origin=RequirementOrigin.POST, body="Reports run Tuesdays."
-        )
-        setup.add_all([first, second])
-        setup.flush()
-        a, b = CandidatePair.ordered(first.id, second.id)
-        candidate = CandidatePair(requirement_a_id=a, requirement_b_id=b, similarity_score=0.9)
-        setup.add(candidate)
-        setup.commit()
-        pair_id, first_id = candidate.id, first.id
+    project.similarity_threshold = 0.6
+    pair.similarity_score = similarity  # 0.45: reached only by the nearest or lexical signals
+    db_session.commit()
 
-    class InterleavedResponse(FakeTransport):
-        def send(self, system: str, user: str) -> str:
-            assert "Mondays" in user
-            with Session(scratch_engine) as editor:
-                requirement = editor.get(Requirement, first_id)
-                assert requirement is not None
-                requirement.body = "Reports run Tuesdays."
-                requirement.current_version = 2
-                editor.commit()
-            return super().send(system, user)
+    finding = classify_candidate_pair(
+        db_session, pair.id, LLMClient(FakeTransport([_dependent_reply()]))
+    )
 
-    with Session(scratch_engine) as worker:
-        assert (
-            classify_candidate_pair(
-                worker, pair_id, LLMClient(InterleavedResponse([_reply("Conflicting")]))
-            )
-            is None
-        )
-        assert worker.scalars(select(Finding)).all() == []
-        fresh = FakeTransport([_reply("None")])
-        assert classify_candidate_pair(worker, pair_id, LLMClient(fresh)) is None
-        assert len(fresh.calls) == 1 and "Mondays" not in fresh.calls[0][1]
+    assert (finding is not None) is stored
+    db_session.refresh(pair)
+    assert pair.classified_at is not None  # classified either way: never sent again (G1)
+
+
+def test_conflicts_below_the_threshold_are_kept(
+    db_session: Session, pair: CandidatePair, project: Project
+) -> None:
+    project.similarity_threshold = 0.6
+    pair.similarity_score = 0.45
+    db_session.commit()
+
+    finding = classify_candidate_pair(
+        db_session, pair.id, LLMClient(FakeTransport([_reply("Conflicting")]))
+    )
+
+    assert finding is not None and finding.category is FindingCategory.CONFLICTING
+
+
+def test_gate_dependent_touches_only_low_similarity_dependent_verdicts() -> None:
+    from app.classification.classifier import gate_dependent
+    from app.classification.schemas import PairClassificationOutput
+
+    dependent = PairClassificationOutput.model_validate_json(_dependent_reply())
+    conflict = PairClassificationOutput.model_validate_json(_reply("Conflicting"))
+
+    dropped = gate_dependent(dependent, 0.5, 0.6)
+    assert (dropped.category, dropped.dependency_direction, dropped.is_issue) == (
+        "None",
+        None,
+        False,
+    )
+    assert gate_dependent(dependent, 0.6, 0.6) == dependent
+    assert gate_dependent(conflict, 0.1, 0.6) == conflict

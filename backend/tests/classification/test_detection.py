@@ -80,7 +80,7 @@ class TestPrompts:
         for heading in ("## Conflicting", "## Duplicate", "## Dependent"):
             assert heading in system
         assert "## Ambiguous" not in system
-        assert PROMPT_VERSION == "v2"
+        assert PROMPT_VERSION == "v6"  # ADR-35 (eval/reports/accuracy_hybrid.md)
 
     def test_the_single_prompt_holds_ambiguous_and_incomplete_with_pattern_hints(self) -> None:
         system, user = build_single_messages(
@@ -107,7 +107,7 @@ class TestPairs:
         )
 
         assert finding is not None
-        assert finding.project_id == project.id and finding.prompt_version == "v2"
+        assert finding.project_id == project.id and finding.prompt_version == PROMPT_VERSION
         assert "different timeouts" in (finding.explanation or "")
         quotes = {span["quote"] for span in finding.evidence_spans}
         assert quotes == {"time out after 2 seconds", "up to 10 seconds"}
