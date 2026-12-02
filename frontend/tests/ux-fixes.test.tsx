@@ -150,6 +150,10 @@ describe("account page", () => {
     expect(screen.getByRole("heading", { name: "Asha Rao" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Acme Bank" })).toHaveAttribute("href", "/w/w1");
     expect(screen.getByText("Owner")).toBeInTheDocument();
+    // A member of one workspace can still join another (US-25): the code page is one click away.
+    expect(
+      screen.getByRole("link", { name: "Join another workspace or project with a code" }),
+    ).toHaveAttribute("href", "/join");
     expect(logout).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     expect(logout).toHaveBeenCalledTimes(1);
