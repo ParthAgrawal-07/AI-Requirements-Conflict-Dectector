@@ -8,7 +8,6 @@ import { useEffect, useRef } from "react";
 import cytoscape, {
   type Core,
   type ElementDefinition,
-  type NodeSingular,
   type StylesheetStyle,
 } from "cytoscape";
 import type { EdgeKind, GraphEdge, GraphNode } from "./api";

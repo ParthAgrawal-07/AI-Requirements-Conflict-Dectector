@@ -1,4 +1,3 @@
-
 """The map snapshot, built once per revision (Dhavni — US-14, NFR-02, NFR-33; CP2 report §2).
 
 At 500 nodes and 2,250 edges one ``GET /projects/{p}/graph`` costs ~50 ms of database work and

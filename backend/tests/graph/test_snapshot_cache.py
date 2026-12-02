@@ -1,4 +1,3 @@
-
 """The map snapshot cache (Dhavni — US-14, NFR-02): one build per revision, shared by viewers."""
 
 import gzip
@@ -80,9 +79,7 @@ def test_the_build_lock_is_released_even_when_building_fails() -> None:
 
     assert store.values == {}
 
-    assert gzip.decompress(
-        cache.get_or_build(KEY, Builds(b"ok"))
-    ) == b"ok"
+    assert gzip.decompress(cache.get_or_build(KEY, Builds(b"ok"))) == b"ok"
 
 
 def test_a_builder_does_not_release_another_builders_lock() -> None:

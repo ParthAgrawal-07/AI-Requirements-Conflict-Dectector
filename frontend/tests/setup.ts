@@ -8,7 +8,8 @@ const NativeRequest = globalThis.Request;
 
 globalThis.Request = class extends NativeRequest {
   constructor(input: RequestInfo | URL, init?: RequestInit) {
-    const { signal: _signal, ...compatibleInit } = init ?? {};
+    const compatibleInit: RequestInit = { ...init };
+    delete compatibleInit.signal;
     super(input, compatibleInit);
   }
 };

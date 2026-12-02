@@ -264,7 +264,6 @@ class TestRejected:
             ),
         ],
     )
-
     def test_returns_400_with_a_specific_code_and_stores_nothing(
         self,
         api: TestClient,

@@ -1,4 +1,3 @@
-
 """Map routes (Dhavni — US-14).
 
 * ``GET /projects/{p}/graph`` (``view``) — the snapshot. ``?revision=r`` answers **304** when *r*

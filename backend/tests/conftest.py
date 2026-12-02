@@ -1,4 +1,3 @@
-
 """Shared pytest configuration and fixtures (Role 5).
 
 Environment
@@ -56,9 +55,7 @@ def _resolve_test_database_url() -> str:
         base = "postgresql://" + base.removeprefix("postgres://")
 
     url = make_url(_ensure_psycopg2_driver(base))
-    return url.set(database=f"{url.database}_test").render_as_string(
-        hide_password=False
-    )
+    return url.set(database=f"{url.database}_test").render_as_string(hide_password=False)
 
 
 # Must run before anything imports app.core.config (settings are cached on first use).
