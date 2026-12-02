@@ -395,14 +395,14 @@ describe("AppShell", () => {
       workspaceId: "w1",
       projectId: "p1",
     });
-    await user.click(await screen.findByRole("button", { name: "+ New requirement" }));
+    await user.click(await screen.findByRole("button", { name: "New requirement" }));
     expect(screen.getByText("project")).toBeInTheDocument();
   });
 
   it("shows compliance to a sign-off reviewer or a protector, and hides actions from others", async () => {
     const first = renderShell("/w/w1/p/p1", ["protected.signoff"]);
     expect(await screen.findByRole("link", { name: "Compliance" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "+ New requirement" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New requirement" })).not.toBeInTheDocument();
     first.unmount();
 
     const second = renderShell("/w/w1/p/p1", ["req.protect"]);
