@@ -20,17 +20,20 @@ from pydantic import BaseModel
 
 from app.classification.schemas import (
     GroupClassificationOutput,
+    HandoffVerification,
     PairClassificationOutput,
     RequirementInput,
     SingleClassificationOutput,
 )
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
-PROMPT_VERSION = "v2"  # pair classification
-# One requirement against several others in one call (``build_group_messages``). Its category
-# sections are the active pair version's, so a pair-prompt change carries over to groups.
-GROUP_PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v6"  # pair classification (ADR-35; v2 before 22 Nov 2026)
+# One requirement against several others in one call (``build_group_messages``).
+GROUP_PROMPT_VERSION = "v3"  # ADR-35; v1 before 22 Nov 2026
 GROUP_PROMPT_LABEL = f"group-{GROUP_PROMPT_VERSION}"  # stored as findings.prompt_version
+# Which pair version's category sections each group version composes. Pinned, so a recorded group
+# run replays exactly whatever pair version is active.
+GROUP_PAIR_SECTIONS = {"v1": "v2", "v2": "v5", "v3": "v6"}
 # Per-section overrides for pair prompt versions: v3 only rewrites the Dependent section
 # (presupposition), so Conflicting and Duplicate — precision 1.00 in the live run — keep their v1
 # text. Switched on only once it is measured.
@@ -38,11 +41,24 @@ PAIR_SECTION_OVERRIDES: dict[str, tuple[tuple[str, str], ...]] = {
     "v3": (("dependent", "v2"),),
     # v4: v3 plus no dependence on basic capabilities or on a more general requirement
     "v4": (("dependent", "v3"),),
+    # v5 (ADR-35): every section follows the labelling guide's coverage test, plus a decision
+    # order in the system prompt. Conflicting: an extra step is not a conflict, a limit against
+    # no limit is; Duplicate: the same capability stated where it is used; Dependent: v3's
+    # presupposition with data / state / feature, complementary reactions excluded.
+    "v5": (("conflict", "v2"), ("duplicate", "v2"), ("dependent", "v4")),
+    # v6: v5 measured on dev (eval/reports/accuracy_hybrid.md). Conflicting keeps v1's rules with
+    # examples from another domain (v1's were benchmark sentences; v2's extra bullets lost a conflict
+    # and fixed none); Duplicate v2 kept; Dependent only in three forms, never on a basic
+    # capability or a more specific case.
+    "v6": (("conflict", "v3"), ("duplicate", "v2"), ("dependent", "v5")),
 }
 # Single-requirement checks (Ambiguous / Incomplete) are versioned on their own. v3 rewrites their
 # category sections after the first live run; it beat v2 on the dev split (macro F1 0.517 -> 0.926)
 # and on the held-out split, read once (0.353 -> 0.695): eval/reports/s6_live_classification.md.
 SINGLE_PROMPT_VERSION = "v3"
+# The hand-off check (``build_handoff_messages``): does A use what B establishes?
+HANDOFF_PROMPT_VERSION = "v1"
+HANDOFF_PROMPT_LABEL = f"handoff-{HANDOFF_PROMPT_VERSION}"  # stored as findings.prompt_version
 
 # Sprint 2 (US-05): one section per category in prompts/<category>_v1.txt, composed into the v2
 # system prompts — the pair prompt holds the three pair categories, the single prompt the two
@@ -51,7 +67,9 @@ PAIR_SECTIONS = ("conflict", "duplicate", "dependent")
 SINGLE_SECTIONS = ("ambiguous", "incomplete")
 SECTION_VERSION = "v1"
 # Which version of the per-category sections each single-requirement prompt version composes.
-SINGLE_SECTION_VERSIONS = {"v1": "v1", "v2": "v1", "v3": "v2"}
+# v4 (measured before it is switched on): a checkable state is not vague; one item of a known kind is
+# a design choice, not a missing fact.
+SINGLE_SECTION_VERSIONS = {"v1": "v1", "v2": "v1", "v3": "v2", "v4": "v3"}
 LINT_CATALOGUE = Path(__file__).parents[1] / "lint" / "catalogue.json"
 MAX_PATTERN_MATCHES = 8
 
@@ -157,26 +175,55 @@ def build_pair_messages(
     return system, user
 
 
+def build_handoff_messages(
+    consumer: RequirementInput,
+    producer: RequirementInput,
+    hint: str,
+    *,
+    context_pack: str = "",
+    version: str | None = None,
+) -> tuple[str, str]:
+    """Does ``consumer`` (A) use what ``producer`` (B) establishes? ``hint`` names the matched
+    thing (``app.embeddings.handoff``); it is data, escaped like the requirements."""
+    version = version or HANDOFF_PROMPT_VERSION
+    system = load_prompt("handoff_system", version).substitute(
+        output_schema=_schema_json(HandoffVerification)
+    )
+    user = load_prompt("handoff_user", version).substitute(
+        context_pack=_pack(context_pack),
+        a_id=_as_data(consumer.id),
+        a_text=_as_data(consumer.text),
+        b_id=_as_data(producer.id),
+        b_text=_as_data(producer.text),
+        hint=_as_data(hint),
+    )
+    return system, user
+
+
 def build_group_messages(
     anchor: RequirementInput,
     others: list[RequirementInput],
     *,
     context_pack: str = "",
     note: str = "",
+    version: str | None = None,
 ) -> tuple[str, str]:
     """One focus requirement (A) against every requirement in ``others`` (each a B), for one
-    call. ``note`` is appended when a reply is re-asked (what was wrong, which IDs are left)."""
-    system = load_prompt("group_system", GROUP_PROMPT_VERSION).substitute(
+    call. ``note`` is appended when a reply is re-asked (what was wrong, which IDs are left).
+    ``version`` defaults to :data:`GROUP_PROMPT_VERSION`."""
+    version = version or GROUP_PROMPT_VERSION
+    pair_version = GROUP_PAIR_SECTIONS[version]
+    system = load_prompt("group_system", version).substitute(
         output_schema=_schema_json(GroupClassificationOutput),
         category_guidance=category_guidance(
-            PAIR_SECTIONS, SECTION_VERSION, PAIR_SECTION_OVERRIDES.get(PROMPT_VERSION, ())
+            PAIR_SECTIONS, SECTION_VERSION, PAIR_SECTION_OVERRIDES.get(pair_version, ())
         ),
     )
     listed = "\n\n".join(
         f'<requirement label="B" id="{_as_data(other.id)}">\n{_as_data(other.text)}\n</requirement>'
         for other in others
     )
-    user = load_prompt("group_user", GROUP_PROMPT_VERSION).substitute(
+    user = load_prompt("group_user", version).substitute(
         context_pack=_pack(context_pack),
         count=len(others),
         a_id=_as_data(anchor.id),

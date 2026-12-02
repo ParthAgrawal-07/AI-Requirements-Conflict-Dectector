@@ -135,7 +135,7 @@ def test_a_clean_result_says_analysis_can_miss_conflicts_and_mentions_nobody(
 ) -> None:
     run = post(db_session, channel, user, "Invoices are exported as PDF files every month.")
 
-    # Nearest-floor (ADR-35) pairs the post with `approved` even below the similarity threshold.
+    # ADR-35: the post is still compared with its nearest neighbour, which finds nothing
     analyse(db_session, run, LLMClient(FakeTransport([pair_reply("None"), single_reply()])))
 
     (card,) = cards(db_session)

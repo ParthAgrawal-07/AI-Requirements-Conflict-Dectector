@@ -34,12 +34,14 @@ from app.classification.llm_client import (
 )
 from app.classification.prompting import (
     build_group_messages,
+    build_handoff_messages,
     build_pair_messages,
     build_single_messages,
 )
 from app.classification.schemas import (
     GroupPairResult,
     GroupReply,
+    HandoffVerification,
     PairClassificationOutput,
     RequirementInput,
     SingleClassificationOutput,
@@ -48,6 +50,7 @@ from app.core.config import get_settings
 from app.models import Requirement
 
 EMPTY_PACK = ContextPack(context_version=None, text="")
+HANDOFF_MIN_CONFIDENCE = 0.70  # the prompt asks for "uses: false" below this; enforced here too
 MAX_PROBLEMS = 5  # validation problems quoted back in a re-ask
 
 
@@ -91,6 +94,39 @@ def _explain(error: ValidationError) -> str:
     return "; ".join(parts)[:200]
 
 
+def gate_dependent(
+    output: PairClassificationOutput, similarity: float, threshold: float
+) -> PairClassificationOutput:
+    """ADR-35: a Dependent verdict stands only on a pair the similarity signal selected
+    (cosine ≥ the project's ``similarity_threshold``); on a pair only the nearest or lexical
+    signals reached it becomes None.
+
+    Those signals exist to reach conflicts and duplicates worded differently, and they do: on
+    benchmark v2 (dev) the classifier found 7 conflicts below 0.70 similarity. Its Dependent
+    verdicts there were 0 right in 7 (group v3) and 1 in 7 (group v2): a dependency on a pair that
+    barely shares a topic is the model over-reaching (eval/reports/accuracy_hybrid.md)."""
+    if output.category != "Dependent" or similarity >= threshold:
+        return output
+    return output.model_copy(update={"category": "None", "dependency_direction": None})
+
+
+def handoff_dependency(
+    verdict: HandoffVerification, *, consumer_is_a: bool
+) -> PairClassificationOutput | None:
+    """A confirmed hand-off as a pair verdict oriented A = the pair's first requirement: Dependent,
+    with the consumer depending on the producer. ``None`` unless the check said ``uses`` with at
+    least :data:`HANDOFF_MIN_CONFIDENCE`."""
+    if not verdict.uses or verdict.confidence < HANDOFF_MIN_CONFIDENCE:
+        return None
+    return PairClassificationOutput(
+        category="Dependent",
+        dependency_direction="A_depends_on_B" if consumer_is_a else "B_depends_on_A",
+        confidence=verdict.confidence,
+        rationale=verdict.rationale,
+        evidence=verdict.evidence,
+    )
+
+
 def as_input(requirement: Requirement) -> RequirementInput:
     """The requirement as the model sees it: its printed ID, or a short stable stand-in."""
     label = requirement.source_req_id or f"item-{str(requirement.id)[:8]}"
@@ -103,16 +139,18 @@ class Classifier:
         llm: LLMClient,
         *,
         retries: int | None = None,
-        pair_version: str | None = None,
         single_version: str | None = None,
+        pair_version: str | None = None,
+        group_version: str | None = None,
     ) -> None:
-        """``pair_version`` and ``single_version`` pick the pair and single-requirement prompts (the
-        benchmark compares them); by default :data:`~app.classification.prompting.PROMPT_VERSION`
-        and :data:`~app.classification.prompting.SINGLE_PROMPT_VERSION`."""
+        """``single_version``, ``pair_version`` and ``group_version`` pick prompt versions (the
+        benchmark compares them); by default ``SINGLE_PROMPT_VERSION``, ``PROMPT_VERSION`` and
+        ``GROUP_PROMPT_VERSION``."""
         self._llm = llm
         self._retries = get_settings().llm_output_retries if retries is None else retries
-        self._pair_version = pair_version
         self._single_version = single_version
+        self._pair_version = pair_version
+        self._group_version = group_version
 
     def classify_pair(
         self,
@@ -164,7 +202,9 @@ class Classifier:
             listed = [
                 RequirementInput(id=labels[i], text=others[i].text) for i in outcome.unanswered
             ]
-            system, user = build_group_messages(anchor, listed, context_pack=pack.text, note=note)
+            system, user = build_group_messages(
+                anchor, listed, context_pack=pack.text, note=note, version=self._group_version
+            )
             try:
                 reply = self._llm.complete_json(
                     system, user, GroupReply, project_id=project_id, retries=0
@@ -211,6 +251,22 @@ class Classifier:
             )
             outcome.unanswered.remove(index)
         return problems[:MAX_PROBLEMS]
+
+    def verify_handoff(
+        self,
+        consumer: RequirementInput,
+        producer: RequirementInput,
+        hint: str,
+        *,
+        pack: ContextPack = EMPTY_PACK,
+        project_id: uuid.UUID | None = None,
+    ) -> HandoffVerification:
+        """Does ``consumer`` use what ``producer`` establishes (``app.embeddings.handoff``)? One
+        directed call, asked only for a pair the classifier called None."""
+        system, user = build_handoff_messages(consumer, producer, hint, context_pack=pack.text)
+        return self._llm.complete_json(
+            system, user, HandoffVerification, project_id=project_id, retries=self._retries
+        )
 
     def classify_single(
         self,

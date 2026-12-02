@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from app.classification import severity
 from app.classification.budget import BudgetExceededError
-from app.classification.classifier import Classifier, as_input
+from app.classification.classifier import Classifier, as_input, gate_dependent, handoff_dependency
 from app.classification.context_pack import ContextPack, ContextPackBuilder
 from app.classification.explain import Subject, explain_pair, explain_single
 from app.classification.llm_client import (
@@ -44,14 +44,17 @@ from app.classification.llm_client import (
 )
 from app.classification.prompting import (
     GROUP_PROMPT_LABEL,
+    HANDOFF_PROMPT_LABEL,
     PROMPT_VERSION,
     SINGLE_PROMPT_VERSION,
 )
 from app.classification.schemas import PairClassificationOutput
 from app.context import service as context_service
 from app.core.celery_app import celery_app
+from app.core.config import get_settings
 from app.core.database import session_scope
 from app.core.errors import AppError
+from app.embeddings.handoff import handoffs
 from app.models import (
     CandidatePair,
     ClassificationStatus,
@@ -143,6 +146,37 @@ def _already_classified(
     return False, live
 
 
+def _verified_handoff(
+    a: Requirement, b: Requirement, *, project: Project, pack: ContextPack, llm: LLMClient
+) -> tuple[PairClassificationOutput, str] | None:
+    """For a pair the classifier called None: when one requirement uses what the other
+    establishes (``app.embeddings.handoff``), ask the directed hand-off check. On benchmark v2
+    every labelled dependency the classifier missed was such a pair (eval/reports/handoff.md).
+
+    Returns the Dependent verdict and the hint it confirmed, or ``None``. The check is an extra:
+    a refusal, invalid output, an outage or an exhausted budget leaves the pair's None verdict
+    as it was rather than failing a pair that was classified."""
+    if not get_settings().llm_handoff_verifier:
+        return None
+    for found in handoffs({a.id: a.body, b.id: b.body}):
+        consumer, producer = (a, b) if found.consumer == a.id else (b, a)
+        try:
+            verdict = Classifier(llm).verify_handoff(
+                as_input(consumer),
+                as_input(producer),
+                found.what,
+                pack=pack,
+                project_id=project.id,
+            )
+        except (LLMError, BudgetExceededError) as error:
+            logger.warning("Hand-off check skipped: %s", type(error).__name__)
+            return None
+        output = handoff_dependency(verdict, consumer_is_a=consumer.id == a.id)
+        if output is not None:
+            return output, found.what
+    return None
+
+
 def _store_pair_result(
     db: Session,
     pair: CandidatePair,
@@ -163,8 +197,15 @@ def _store_pair_result(
     if live is not None:
         live.is_stale = True  # repair old findings written after their requirement was edited
     _finish(pair, a, b)
+    output = gate_dependent(output, pair.similarity_score, project.similarity_threshold)
     if not output.is_issue:
-        return None
+        verified = _verified_handoff(a, b, project=project, pack=pack, llm=llm)
+        if verified is None:
+            return None
+        output, hint = verified
+        prompt_version = HANDOFF_PROMPT_LABEL
+        # FR-20: the first verdict was None; the finding comes from the directed check
+        extra = {**(extra or {}), "first_verdict": "None", "handoff_hint": hint}
     explanation = explain_pair(output, _subject(a), _subject(b))
     finding = Finding(
         project_id=project.id,

@@ -126,6 +126,40 @@ class GroupReply(BaseModel):
     results: list[Any]
 
 
+class HandoffVerification(BaseModel):
+    """What the LLM returns when asked whether requirement A uses something B establishes (the
+    hand-off check, ``prompts/handoff_v1``). ``uses`` true becomes a Dependent verdict, A on B."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    uses: bool = Field(
+        description=(
+            "True only if A cannot be implemented or tested without the value, state, capability "
+            "or artifact that B establishes"
+        )
+    )
+    provided: str = Field(
+        min_length=1,
+        max_length=200,
+        description="What B establishes that A uses, in a few words; 'nothing' when uses is false",
+    )
+    confidence: float = Field(
+        ge=0.0, le=1.0, description="How confident you are in your answer, from 0 to 1"
+    )
+    rationale: str = Field(
+        min_length=1,
+        max_length=1000,
+        description=(
+            "1-2 plain-language sentences for a business analyst. Refer to requirements by their IDs."
+        ),
+    )
+    evidence: list[str] = Field(
+        default_factory=list,
+        max_length=4,
+        description="Short verbatim quotes: where B establishes it and where A uses it",
+    )
+
+
 class SingleClassificationOutput(_ClassificationOutput):
     """What the LLM returns for a single requirement."""
 
