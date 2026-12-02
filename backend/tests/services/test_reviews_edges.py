@@ -145,5 +145,7 @@ def test_an_inline_comment_past_the_proposal_is_refused(
     with pytest.raises(BadRequestError) as error:
         reviews.review(db_session, ctx_for(db_session, people.owner, project), change_request,
                        decision="comment",
+                       proposal_revision=change_request.proposal_revision,
+                       base_version=change_request.base_version,
                        inline=[{"start_offset": 0, "end_offset": 99, "body": "x"}])  # fmt: skip
     assert error.value.code == "bad_offsets"

@@ -16,6 +16,7 @@ import pytest
 from pydantic import SecretStr
 
 from app.classification.llm_client import (
+    DEFAULT_THINKING_HEADROOM,
     MAX_OUTPUT_TOKENS,
     FakeTransport,
     FallbackTransport,
@@ -23,6 +24,7 @@ from app.classification.llm_client import (
     GroqTransport,
     LLMClient,
     LLMError,
+    LLMOutputError,
     LLMRefusedError,
     LLMUnavailableError,
     get_llm_client,
@@ -36,7 +38,9 @@ pytestmark = pytest.mark.unit
 
 
 class GenaiClientError(Exception):
-    pass
+    def __init__(self, message: str, code: int | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class GenaiServerError(Exception):
@@ -59,13 +63,16 @@ def genai(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 
     genai_module = types.ModuleType("google.genai")
 
-    def client(*, api_key: str) -> SimpleNamespace:
+    def client(*, api_key: str, http_options: dict[str, object]) -> SimpleNamespace:
         state.keys.append(api_key)
         return SimpleNamespace(models=state.models)
 
     genai_module.Client = client  # type: ignore[attr-defined]
     types_module = types.ModuleType("google.genai.types")
     types_module.GenerateContentConfig = lambda **kw: kw  # type: ignore[attr-defined]
+    types_module.HttpOptions = lambda **kw: kw  # type: ignore[attr-defined]
+    types_module.HttpRetryOptions = lambda **kw: kw  # type: ignore[attr-defined]
+    types_module.ThinkingConfig = lambda **kw: kw  # type: ignore[attr-defined]
     errors_module = types.ModuleType("google.genai.errors")
     errors_module.ClientError = GenaiClientError  # type: ignore[attr-defined]
     errors_module.ServerError = GenaiServerError  # type: ignore[attr-defined]
@@ -105,13 +112,15 @@ class TestGeminiTransport:
         assert call["model"] == "gemini-x" and call["contents"] == "usr"
         assert call["config"] == {
             "system_instruction": "sys",
-            "max_output_tokens": MAX_OUTPUT_TOKENS,
+            "max_output_tokens": MAX_OUTPUT_TOKENS + DEFAULT_THINKING_HEADROOM,
+            "thinking_config": None,
+            "response_mime_type": None,
         }
 
     @pytest.mark.parametrize(
         ("error", "expected"),
         [
-            (GenaiClientError("429 Too Many Requests"), LLMUnavailableError),
+            (GenaiClientError("Too Many Requests", code=429), LLMUnavailableError),
             (GenaiClientError("RESOURCE_EXHAUSTED quota"), LLMUnavailableError),
             (GenaiClientError("400 invalid argument"), LLMError),
             (GenaiServerError("503"), LLMUnavailableError),
@@ -139,9 +148,9 @@ class TestGeminiTransport:
         genai.models.outcome = lambda: SimpleNamespace(candidates=[SimpleNamespace()], text="ok")
         assert GeminiTransport(api_key="k").send("s", "u") == "ok"
 
-    def test_an_empty_reply_is_a_refusal(self, genai: SimpleNamespace) -> None:
+    def test_an_empty_reply_is_an_output_error(self, genai: SimpleNamespace) -> None:
         genai.models.outcome = lambda: SimpleNamespace(text=None)
-        with pytest.raises(LLMRefusedError, match="empty"):
+        with pytest.raises(LLMOutputError, match="returned no text"):
             GeminiTransport(api_key="k").send("s", "u")
 
 
@@ -198,9 +207,10 @@ class TestGroqTransport:
             {"role": "user", "content": "usr"},
         ]
 
-    def test_no_content_is_an_empty_string(self, groq: SimpleNamespace) -> None:
+    def test_no_content_is_an_output_error(self, groq: SimpleNamespace) -> None:
         groq.outcome = _groq_reply(None)
-        assert GroqTransport(api_key="g").send("s", "u") == ""
+        with pytest.raises(LLMOutputError, match="returned no text"):
+            GroqTransport(api_key="g").send("s", "u")
 
     def test_a_refusal_is_not_failed_over(self, groq: SimpleNamespace) -> None:
         groq.outcome = _groq_reply("no", finish_reason="refusal")

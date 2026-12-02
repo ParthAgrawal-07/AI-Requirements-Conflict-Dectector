@@ -27,6 +27,7 @@ from app.api import (
 )
 from app.core.errors import NotFoundError
 from app.models import Baseline, ChangeRequest, Clarification
+from app.services.analytics import Filters
 
 pytestmark = pytest.mark.unit
 
@@ -83,7 +84,7 @@ GUARDS: list[tuple[str, Callable[[], object]]] = [
     ("severity.set_severity", lambda: severity.set_severity(ID, None, CTX, DB)),  # type: ignore[arg-type]
     ("ai_feedback._project", lambda: ai_feedback._project(DB, ID)),  # type: ignore[arg-type]
     ("timeline.get_timeline", lambda: timeline.get_timeline(ID, CTX, DB)),  # type: ignore[arg-type]
-    ("findings.list_findings", lambda: findings.list_findings(ID, CTX, DB)),  # type: ignore[arg-type]
+    ("findings.list_findings", lambda: findings.list_findings(ID, CTX, DB, Filters())),  # type: ignore[arg-type]
     ("requirements._detail", lambda: requirements._detail(DB, CTX, ID)),  # type: ignore[arg-type]
     (
         "context.draft_context",

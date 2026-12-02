@@ -78,7 +78,7 @@ class _FakeSession:
     def scalar(self, _statement: object) -> Any:
         return self._scalars.pop(0)
 
-    def get(self, model: type, _id: uuid.UUID) -> Any:
+    def get(self, model: type, _id: uuid.UUID, **_options: Any) -> Any:
         return self._rows.get(model)
 
 
@@ -114,8 +114,12 @@ class TestPairEdges:
             requirement_a_id=uuid.uuid4(),
             requirement_b_id=uuid.uuid4(),
             classification_status=ClassificationStatus.PENDING,
+            a_version=None,
+            b_version=None,
         )
-        requirement = SimpleNamespace(project_id=uuid.uuid4(), current_version=1)
+        requirement = SimpleNamespace(
+            project_id=uuid.uuid4(), current_version=1, state=RequirementState.PROPOSED
+        )
         db = _FakeSession([pair, None], {Requirement: requirement})
         transport = FakeTransport([])
 

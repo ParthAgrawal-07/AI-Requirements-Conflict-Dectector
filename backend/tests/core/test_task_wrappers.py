@@ -46,7 +46,7 @@ class FakeSession:
     def commit(self) -> None:
         self.commits += 1
 
-    def get(self, _model: type, _id: uuid.UUID) -> Any:
+    def get(self, _model: type, _id: uuid.UUID, **_options: Any) -> Any:
         return self.pair
 
 
@@ -63,12 +63,15 @@ def db(monkeypatch: pytest.MonkeyPatch) -> FakeSession:
 
 
 @pytest.fixture
-def recorded(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str]]:
-    calls: list[tuple[str, str, str]] = []
+def recorded(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str, str, str]]:
+    calls: list[tuple[str, str, str, str]] = []
+    monkeypatch.setattr(orchestrator, "work_pending", lambda _db, _run, _kind, _subject: True)
     monkeypatch.setattr(
         orchestrator,
         "record",
-        lambda _db, run_id, kind, outcome: calls.append((str(run_id), kind, outcome)),
+        lambda _db, run_id, kind, subject, outcome: calls.append(
+            (str(run_id), kind, str(subject), outcome)
+        ),
     )
     monkeypatch.setattr(orchestrator, "pair_outcome", lambda _db, _id: "done")
     monkeypatch.setattr(orchestrator, "check_outcome", lambda _db, _id: "done")
@@ -202,7 +205,7 @@ class TestClassifyPair:
         )
         assert tasks.classify_pair_in_run_task.run(RUN, PAIR) == "done"
         assert called == [uuid.UUID(PAIR)]
-        assert recorded == [(RUN, "pair", "done")]
+        assert recorded == [(RUN, "pair", PAIR, "done")]
 
     def test_without_an_llm_the_pair_is_only_counted(
         self, db: FakeSession, monkeypatch: pytest.MonkeyPatch, recorded: list[Any]
@@ -238,7 +241,11 @@ class TestClassifyPair:
         recorded: list[Any],
         pair_exists: bool,
     ) -> None:
-        pair = SimpleNamespace(classification_status=None, last_error=None) if pair_exists else None
+        pair = (
+            SimpleNamespace(classification_status=ClassificationStatus.PENDING, last_error=None)
+            if pair_exists
+            else None
+        )
         db.pair = pair
         _llm(monkeypatch, configured=True)
         monkeypatch.setattr(
@@ -256,7 +263,7 @@ class TestClassifyPair:
             assert db.commits == 1
         else:
             assert db.commits == 0
-        assert recorded == [(RUN, "pair", "done")]
+        assert recorded == [(RUN, "pair", PAIR, "done")]
 
     @pytest.mark.parametrize("error", [BudgetExceededError(None), ConflictError("setup")])
     def test_budget_and_app_errors_roll_back_and_still_count(
@@ -270,7 +277,7 @@ class TestClassifyPair:
         monkeypatch.setattr(classification_tasks, "classify_candidate_pair", _raise(error))
         assert tasks.classify_pair_in_run_task.run(RUN, PAIR) == "done"
         assert db.rollbacks == 1
-        assert recorded == [(RUN, "pair", "done")]
+        assert recorded == [(RUN, "pair", PAIR, "done")]
 
 
 class TestCheckRequirement:
@@ -286,7 +293,7 @@ class TestCheckRequirement:
         )
         assert tasks.check_requirement_in_run_task.run(RUN, REQ) == "done"
         assert called == [uuid.UUID(REQ)]
-        assert recorded == [(RUN, "check", "done")]
+        assert recorded == [(RUN, "check", REQ, "done")]
 
     def test_without_an_llm_the_requirement_is_only_counted(
         self, db: FakeSession, monkeypatch: pytest.MonkeyPatch, recorded: list[Any]
@@ -332,7 +339,7 @@ class TestCheckRequirement:
             classification_tasks, "classify_requirement", _raise(BudgetExceededError(None))
         )
         assert tasks.check_requirement_in_run_task.run(RUN, REQ) == "budget"
-        assert recorded == [(RUN, "check", "budget")]
+        assert recorded == [(RUN, "check", REQ, "budget")]
 
     def test_an_app_error_rolls_back(
         self, db: FakeSession, monkeypatch: pytest.MonkeyPatch, recorded: list[Any]

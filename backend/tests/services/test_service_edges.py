@@ -156,7 +156,9 @@ def test_a_failure_while_saving_requirements_fails_the_document_at_persistence(
     assert "bad row" not in document.error_message
 
 
-def test_failing_a_document_that_is_gone_still_reports_failure(db_session: Session) -> None:
-    outcome = processing._fail(db_session, uuid.uuid4(), Stage.EXTRACTION, "unreadable")
+def test_failing_a_document_that_is_gone_skips_the_missing_claim(db_session: Session) -> None:
+    outcome = processing._fail(
+        db_session, uuid.uuid4(), uuid.uuid4(), Stage.EXTRACTION, "unreadable"
+    )
 
-    assert outcome is ProcessingOutcome.FAILED
+    assert outcome is ProcessingOutcome.SKIPPED

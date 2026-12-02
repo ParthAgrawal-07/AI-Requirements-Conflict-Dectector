@@ -13,7 +13,8 @@ from typing import Any
 import pytest
 
 from app.classification.budget import BudgetExceededError
-from app.classification.llm_client import LLMOutputError, LLMRefusedError, LLMUnavailableError
+from app.classification.classifier import GroupOutcome
+from app.classification.llm_client import LLMUnavailableError
 from app.consequences import checks
 from app.consequences.checks import Check, Outcome, Probe
 from app.consequences.impact import Affected, Impact
@@ -129,17 +130,18 @@ def _output(category: str | None, confidence: float = 0.8) -> Any:
 
 
 class FakeClassifier:
-    def __init__(self, pairs: list[Any], single: Any) -> None:
-        self.pairs = list(pairs)
+    def __init__(self, group: GroupOutcome, single: Any) -> None:
+        self.group = group
         self.single = single
-        self.seen: list[tuple[str, str]] = []
+        self.calls = 0
+        self.seen: list[tuple[str, list[str]]] = []
 
-    def classify_pair(self, a: Any, b: Any, *, pack: Any, project_id: uuid.UUID) -> Any:
-        self.seen.append((a.id, b.id))
-        result = self.pairs.pop(0)
-        if isinstance(result, Exception):
-            raise result
-        return result
+    def classify_against(
+        self, anchor: Any, targets: list[Any], *, pack: Any, project_id: uuid.UUID
+    ) -> GroupOutcome:
+        self.seen.append((anchor.id, [target.id for target in targets]))
+        self.calls += int(bool(targets))
+        return self.group
 
     def classify_single(self, a: Any, *, pack: Any, project_id: uuid.UUID) -> Any:
         if isinstance(self.single, Exception):
@@ -180,43 +182,36 @@ def test_without_a_model_every_comparison_is_unavailable(wire: Any) -> None:
     assert result.single == Outcome(None, None, "unavailable") and result.llm_calls == 0
 
 
-def test_answers_failures_and_a_spent_budget_are_each_recorded(
-    wire: Any, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize("budget_spent", [False, True], ids=["failed", "budget"])
+def test_valid_and_unanswered_group_verdicts_are_each_recorded(
+    wire: Any, caplog: pytest.LogCaptureFixture, budget_spent: bool
 ) -> None:
-    targets = [_req(f"REQ-00{i}") for i in range(2, 8)]
-    classifier = FakeClassifier(
-        [
-            _output("Conflicting", 0.9),
-            _output(None, 0.6),
-            LLMOutputError("bad"),
-            LLMRefusedError("no"),
-            BudgetExceededError("spent"),
-        ],
-        _output("Ambiguous"),
+    targets = [_req("REQ-002"), _req("REQ-003"), _req("REQ-004")]
+    group = GroupOutcome(
+        results={0: _output("Conflicting", 0.9), 1: _output(None, 0.6)},
+        unanswered=[2],
+        stopped=BudgetExceededError("spent") if budget_spent else None,
     )
+    classifier = FakeClassifier(group, _output("Ambiguous"))
     wire(targets, classifier)
 
-    result = checks.probe(FakeDb(), _cr(), _req("REQ-001"), None, object(), None)  # type: ignore[arg-type]
+    result = checks.probe(FakeDb(), _cr(), _req("REQ-001"), None, classifier, None)  # type: ignore[arg-type]
 
     assert [(o.label, o.state, o.category, o.confidence) for o in result.pairs] == [
         ("REQ-002", "done", "Conflicting", 0.9),
         ("REQ-003", "done", None, 0.6),
-        ("REQ-004", "failed", None, None),
-        ("REQ-005", "failed", None, None),
-        ("REQ-006", "budget", None, None),
-        ("REQ-007", "budget", None, None),  # not asked once the budget ran out
+        ("REQ-004", "budget" if budget_spent else "failed", None, None),
     ]
-    assert len(classifier.seen) == 5 and classifier.seen[0] == ("REQ-001", "REQ-002")
-    assert result.single == Outcome(None, None, "budget")
-    assert result.llm_calls == 4
-    assert "LLMOutputError" in caplog.text and "LLMRefusedError" in caplog.text
-    assert [o.label for o in result.incomplete] == [
-        "REQ-004",
-        "REQ-005",
-        "REQ-006",
-        "REQ-007",
-        None,
-    ]
+    assert classifier.seen == [("REQ-001", ["REQ-002", "REQ-003", "REQ-004"])]
+    if budget_spent:
+        assert result.single == Outcome(None, None, "budget")
+        assert result.llm_calls == 1
+        assert [o.label for o in result.incomplete] == ["REQ-004", None]
+    else:
+        assert result.single == Outcome(None, None, "done", "Ambiguous", 0.8)
+        assert result.llm_calls == 2
+        assert "1 of 3 comparisons failed" in caplog.text
+        assert [o.label for o in result.incomplete] == ["REQ-004"]
     assert result.outcome_for(targets[0].id) is result.pairs[0]
     assert result.outcome_for(uuid.uuid4()) is None
 
@@ -232,9 +227,10 @@ def test_answers_failures_and_a_spent_budget_are_each_recorded(
     ids=["issue", "clean", "budget", "failed"],
 )
 def test_the_wording_probe(wire: Any, single: Any, expected: Outcome, calls: int) -> None:
-    wire([], FakeClassifier([], single))
+    classifier = FakeClassifier(GroupOutcome(), single)
+    wire([], classifier)
 
-    result = checks.probe(FakeDb(), _cr(), _req("REQ-001"), None, object(), None)  # type: ignore[arg-type]
+    result = checks.probe(FakeDb(), _cr(), _req("REQ-001"), None, classifier, None)  # type: ignore[arg-type]
 
     assert result.pairs == [] and result.single == expected and result.llm_calls == calls
 

@@ -131,20 +131,20 @@ def test_an_unchecked_requirement_counts_as_a_failed_check(
 
 
 def test_counting_on_a_missing_run_is_a_no_op(db_session: Session, followups: Sent) -> None:
-    orchestrator.record(db_session, uuid.uuid4(), "pair", "done")
+    orchestrator.record(db_session, uuid.uuid4(), "pair", uuid.uuid4(), "done")
 
     assert followups == []
 
 
-def test_a_fully_counted_run_that_is_not_running_is_not_closed(
+def test_counting_on_a_queued_run_is_a_no_op(
     db_session: Session, project: Project, followups: Sent
 ) -> None:
     run = _run(db_session, project, status=AnalysisRunStatus.QUEUED, pairs_total=1)
 
-    orchestrator.record(db_session, run.id, "pair", "done")
+    orchestrator.record(db_session, run.id, "pair", uuid.uuid4(), "done")
 
     db_session.refresh(run)
-    assert run.status is AnalysisRunStatus.QUEUED and run.pairs_done == 1
+    assert run.status is AnalysisRunStatus.QUEUED and run.pairs_done == 0
     assert run.finished_at is None and followups == []
 
 

@@ -36,6 +36,7 @@ from app.api import (
 from app.core.errors import NotFoundError
 from app.lint import api as lint_api
 from app.search import thresholds
+from app.services.analytics import Filters
 
 pytestmark = pytest.mark.unit
 
@@ -105,7 +106,7 @@ GUARDS: list[tuple[str, Callable[[], object]]] = [
     ),
     ("concerns.raise_concern", lambda: concerns.raise_concern(ID, None, CTX, DB)),
     ("channels.create_channel", lambda: channels.create_channel(ID, None, None, CTX, DB)),
-    ("analytics.project_analytics", lambda: analytics.project_analytics(ID, CTX, DB)),
+    ("analytics.project_analytics", lambda: analytics.project_analytics(ID, CTX, DB, Filters())),
     ("suggestions._finding", lambda: suggestions._finding(DB, ID)),
     ("suggestions._suggestion", lambda: suggestions._suggestion(DB, ID)),
     ("suggestions.get_stats", lambda: suggestions.get_stats(ID, CTX, DB)),
