@@ -1,356 +1,289 @@
-<p align="center">
-  <img src="frontend/public/brand/coherespace-logo.png" alt="CohereSpace" width="420" />
-</p>
+<div align="center">
 
-# CohereSpace
+<img src="frontend/public/brand/coherespace-logo.png" alt="CohereSpace" width="420">
 
-> A collaborative requirements workspace that detects **conflicting**, **duplicate**, **ambiguous**, **incomplete**, and **dependent** requirements, flagging issues before they cost weeks of rework, and leaves every decision to your team.
+### Every requirement your team writes, checked against everything you already agreed.
 
-**Live demo:** https://rcd-demo.indiasouthcentral.cloudapp.azure.com
+CohereSpace is a shared workspace for software requirements. Your team writes requirements together,
+and each new or changed one is checked against the agreed set for conflicts, duplicates and gaps
+before it causes rework. People make every decision. The analysis only points things out.
 
-CohereSpace was developed under the working name **AI Requirements Conflict Detector (RCD)**. The planning documents,
-story and requirement IDs (US-xx, FR-xx…), the repository name and internal identifiers (storage keys, queue and
-channel names) still use that name; only the product's visible name and logo changed.
+[**Live demo**](https://rcd-demo.indiasouthcentral.cloudapp.azure.com/) ·
+[How it works](#how-it-works) ·
+[Run it locally](#run-it-locally) ·
+[Documentation](docs/engineering/INDEX.md) ·
+[Team](docs/engineering/project-status.md#4-team-and-areas-of-ownership)
 
-Built as a semester project for **IT314 — Software Engineering** (Autumn 2026–27), designed to double as a placement-ready, resume-worthy engineering artifact rather than a toy CRUD app.
+[![Backend CI](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/backend-ci.yml)
+[![Frontend CI](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/frontend-ci.yml)
+[![E2E](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/e2e.yml/badge.svg)](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/e2e.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-6B0AFF.svg)](LICENSE)
 
----
-
-## Table of Contents
-
-- [Overview](#overview)
-- [Brand](#brand)
-- [Core Features](#core-features)
-- [Tech Stack](#tech-stack)
-- [Architecture](#architecture)
-- [Repository Structure](#repository-structure)
-- [Getting Started](#getting-started)
-- [Environment Variables](#environment-variables)
-- [Team & Roles](#team--roles)
-- [Project Status](#project-status)
-- [Documentation](#documentation)
-- [License](#license)
+</div>
 
 ---
 
-## Overview
+## The problem
 
-Requirements documents (SRS) are typically written by multiple stakeholders over time, which introduces recurring, well-known problems in requirements engineering:
+Requirements rarely sit in one tidy document. They come up in meetings and chats, they change after
+sign-off, and different people own different parts. Sooner or later two of them disagree:
 
-- **Conflicting** — two requirements contradict each other
-- **Duplicate** — the same requirement restated in different words
-- **Ambiguous** — a statement vague enough to be interpreted multiple ways
-- **Incomplete** — a requirement missing information needed to implement or verify it
-- **Dependent** — one requirement secretly relies on another
+> **REQ-014** (approved) A signed-in session shall stay open for **30 minutes** without activity.
+>
+> **REQ-031** (proposed) The app shall sign the user out after **5 minutes** of inactivity.
 
-Finding these manually doesn't scale past a few dozen requirements. This project automates the process: upload an SRS document, and the system extracts individual requirements, filters candidate pairs using vector similarity, classifies issues with an LLM, generates clarification questions, and surfaces everything on a dashboard with full traceability back to the source document.
+Nobody notices until a developer builds one and a tester checks the other. Comparing every pair by
+hand doesn't scale: 200 requirements make almost 20,000 pairs.
 
-This isn't just an LLM wrapper — the system encodes real requirements-engineering discipline (see the domain requirements DR-01–DR-25 in [`docs/engineering/requirements-spec.md`](docs/engineering/requirements-spec.md)): human review always takes precedence over AI suggestions, compliance-critical requirements are protected from auto-resolution, and semantic similarity is treated as a retrieval signal, never as proof of conflict on its own.
+CohereSpace catches REQ-031 the moment it is written, links it to REQ-014, tells both owners, and
+gives them a place to settle it. That place is an issue, then a reviewed change request, and in the
+end a new baseline.
 
----
+## What you can do with it
 
-## Brand
-
-| Asset | File |
+| Area | What CohereSpace gives you |
 |---|---|
-| Full logo (cropped, for documents and slides) | [`frontend/public/brand/coherespace-logo.png`](frontend/public/brand/coherespace-logo.png) |
-| App icon, 32 / 64 / 180 / 192 / 512 px, transparent corners | `frontend/public/brand/coherespace-icon-<size>.png` |
-| Original artwork | `frontend/public/CohereSpace full logo.png`, `frontend/public/CohereSpace icon.png` |
+| **Write requirements well** | A composer built on [EARS](https://alistairmavin.com/ears/) patterns (*When…, While…, If…then…*) with live wording hints, similar existing requirements, a dry-run pre-flight check and an optional AI rewording. |
+| **Catch problems as they appear** | Each new or edited requirement is compared with the baseline and open proposals. Findings come in five categories (**conflicting, duplicate, ambiguous, incomplete, dependent**) with severity, confidence and a plain-language reason. |
+| **See the whole picture** | A live map of every requirement and how they relate. It updates for everyone at once, has a time slider back through earlier revisions, and shows what a proposed change would add or remove before it is merged. |
+| **Settle disagreements like code review** | Findings turn into issues assigned to the people involved. A fix goes through a change request with a word-level diff, consequence checks, reviews and a merge gate. AI-suggested fixes can be accepted, edited or rejected. |
+| **Talk where the work is** | Project channels with threads and mentions. A requirement posted in a channel gets its analysis result attached. |
+| **Keep a clean record** | Frozen baselines you can compare and export (DOCX, PDF, Markdown), an open-items report, per-requirement version history, and an updated SRS drafted from the approved baseline. |
+| **Control who does what** | Workspaces, projects and invite-only joining with codes. Nine default roles (Owner, Project Manager, Business Analyst, Developer, QA, Compliance Reviewer and others) plus custom roles. Protected requirements need a compliance sign-off. |
 
-The app uses the icon in the top bar, on the sign-in screens and as the browser icon; the name is written next to it in
-text, so it reads in both light and dark themes.
+### Key screens and design specs
 
----
+| Screen | What it covers | Specification & wireframes |
+|---|---|---|
+| **Live map** | Requirements graph, colour-coded states, deltas, time slider and preview layer | [Feature deep-dive §6](docs/engineering/feature-deep-dive.md#6-us-14--live-requirements-map) · [Interface design §9](docs/planning/v5/IT314_RCD_Interface_Design_v5.md#9-the-live-requirements-map-us-14-us-50-us-55-fr-84-fr-85-fr-95-fr-96) |
+| **Composer** | EARS templates, live wording hints, similar requirements and pre-flight check | [Interface design §5](docs/planning/v5/IT314_RCD_Interface_Design_v5.md#5-the-requirement-composer-us-30-us-51-fr-55-fr-81-to-fr-83-fr-93) · [Upload wireframe (PDF)](docs/wireframes/upload-screen.pdf) |
+| **Findings** | Category, severity, confidence and provenance (`AI`, `Rule` or `Person`) | [Feature deep-dive §4](docs/engineering/feature-deep-dive.md#4-us-05--detect-requirement-issues-5-category-classification) · [Findings wireframe (PDF)](docs/wireframes/Findings%20List-screen.pdf) · [Conflict review (PDF)](docs/wireframes/Conflict%20Review-screen.pdf) |
+| **Change requests** | Word diff, consequence checks, reviews, clarifications and merge gate | [Feature deep-dive §7](docs/engineering/feature-deep-dive.md#7-us-34--consequence-checks-for-a-change-request) · [Interface design §7](docs/planning/v5/IT314_RCD_Interface_Design_v5.md#7-changing-a-requirement-change-editor-and-change-request-page-us-33-us-34-us-35-us-52-fr-62-to-fr-66-fr-88-fr-89) · [Clarification wireframe (PDF)](docs/wireframes/Clarification-screen.pdf) |
+| **Updated SRS** | Drafted from approved baseline, fidelity check and DOCX/PDF/MD export | [Feature deep-dive §10](docs/engineering/feature-deep-dive.md#10-us-61--generate-the-updated-srs-with-the-llm-and-review-it) · [Interface design §8d](docs/planning/v5/IT314_RCD_Interface_Design_v5.md#8d-updated-srs-revision-5-us-61-us-41-us-59-fr-106-fr-107) |
 
-## Core Features
+## How it works
 
-- 📄 **Multi-format ingestion** — PDF, DOCX, plain text, ReqIF
-- 🔍 **Vector similarity pre-filter** — pgvector + Sentence-Transformers reduce LLM calls by ~70% vs. brute-force all-pairs comparison
-- 🤖 **LLM-based classification** — 5-category issue detection with confidence scoring and natural-language rationale
-- 💬 **Auto-generated clarification questions** — for every ambiguous, incomplete, or conflicting requirement
-- 🔄 **Change-impact analysis** — see what breaks when a requirement is edited, before you save
-- 📊 **Dashboard & relationship graph** — drill down from summary counts to individual flagged requirements
-- 🔐 **Compliance-critical protection** — tagged requirements are never auto-merged or removed without manual sign-off
-- 🧾 **Full audit trail** — every finding, override, and sign-off is logged and traceable
+### The life of a requirement
 
-Full feature list: [`docs/planning/v5/IT314_RCD_Requirements_Spec_v5.md`](docs/planning/v5/IT314_RCD_Requirements_Spec_v5.md) (FR-01–FR-107) and [`docs/planning/v5/IT314_RCD_Product_Backlog_v5.md`](docs/planning/v5/IT314_RCD_Product_Backlog_v5.md) (user stories US-01–US-61).
-
----
-
-## Tech Stack
-
-**Frontend**
-- React (Vite) + TypeScript
-- Tailwind CSS + shadcn/ui
-- React Flow — requirement dependency/conflict graph
-- TanStack Query (React Query)
-
-**Backend**
-- FastAPI (Python)
-- Pydantic — request/response validation & structured LLM output
-- SQLAlchemy / SQLModel — ORM
-- Celery + Redis — background job queue for async document processing
-
-**AI / NLP Core**
-- Google Gemini API (primary) and Groq API (backup) — classification, clarification, suggestions, brief drafting
-- Sentence-Transformers (`BAAI/bge-small-en-v1.5`, run locally) — requirement embeddings
-- pgvector (PostgreSQL extension) — vector similarity search / candidate-pair pre-filtering
-
-**Document Ingestion**
-- PyMuPDF (`fitz`) — PDF text extraction
-- python-docx — Word document extraction
-- spaCy — sentence segmentation & NLP preprocessing
-
-**Database & Infra**
-- PostgreSQL (+ pgvector)
-- Redis
-- Docker Compose (local dev)
-- One Azure VM: Docker Compose production stack with Caddy (TLS), deployed by GitHub Actions on every push to `main`
-- GitHub Actions (CI/CD)
-
-**Testing**
-- Pytest (backend)
-- Vitest + React Testing Library (frontend)
-
----
-
-## Architecture
-
-```
-                     ┌─────────────────┐
-   SRS Document ───▶ │  Ingestion &     │
-   (PDF/DOCX/ReqIF)  │  Extraction      │
-                     └────────┬─────────┘
-                              ▼
-                     ┌─────────────────┐
-                     │  Embedding &     │  ← Sentence-Transformers + pgvector
-                     │  Similarity      │     (candidate pair pre-filter)
-                     │  Pre-Filter      │
-                     └────────┬─────────┘
-                              ▼
-                     ┌─────────────────┐
-                     │  LLM             │  ← Conflicting / Duplicate /
-                     │  Classification  │     Ambiguous / Incomplete / Dependent
-                     └────────┬─────────┘
-                              ▼
-              ┌───────────────┴───────────────┐
-              ▼                                ▼
-     ┌─────────────────┐            ┌─────────────────────┐
-     │  Clarification & │            │  Dashboard, Graph &  │
-     │  Impact Analysis │            │  Reporting            │
-     └─────────────────┘            └─────────────────────┘
+```mermaid
+flowchart LR
+    A["Written in the composer<br/>or extracted from an SRS"] --> B["Analysed against the<br/>baseline and open proposals"]
+    B --> C{"Anything found?"}
+    C -- "no" --> D["Reviewed and approved"]
+    C -- "yes" --> E["Finding, with a<br/>clarification question"]
+    E --> F["Issue assigned to<br/>the owners involved"]
+    F --> G["Change request:<br/>diff, checks, reviews"]
+    G --> D
+    D --> H["Baseline, exports<br/>and updated SRS"]
 ```
 
-Each stage runs as an independently maintainable module (ingestion, embedding, classification, presentation), connected via an async job queue so large documents don't block the API.
+Every step after the analysis is a human decision, and each one is recorded. The analysis never
+deletes, merges or rewrites a requirement on its own.
 
----
+### How problems are found
 
-## Repository Structure
+Asking a language model about every possible pair is slow and expensive, and a similarity filter
+alone misses contradictions that are worded differently. CohereSpace runs three layers:
 
-```
-ai-requirements-conflict-detector/
-├── .github/
-│   └── workflows/
-│       ├── backend-ci.yml
-│       └── frontend-ci.yml
-├── backend/
-│   ├── app/
-│   │   ├── api/                  # FastAPI route handlers
-│   │   │   ├── auth.py
-│   │   │   ├── documents.py
-│   │   │   ├── requirements.py
-│   │   │   ├── findings.py
-│   │   │   └── reports.py
-│   │   ├── ingestion/             # Role 1 — document parsing & extraction
-│   │   │   ├── pdf_parser.py
-│   │   │   ├── docx_parser.py
-│   │   │   └── segmenter.py
-│   │   ├── embeddings/            # Role 2 — embedding & similarity search
-│   │   │   ├── embed.py
-│   │   │   ├── vector_store.py
-│   │   │   └── candidates.py
-│   │   ├── classification/        # Role 3 — LLM classification pipeline
-│   │   │   ├── prompts/
-│   │   │   ├── classifier.py
-│   │   │   └── schemas.py         # Pydantic models for structured LLM output
-│   │   ├── clarification/         # Role 4 — clarification & impact analysis
-│   │   │   ├── question_gen.py
-│   │   │   └── impact_analysis.py
-│   │   ├── core/                  # Role 5 — orchestration, auth, config
-│   │   │   ├── auth.py
-│   │   │   ├── config.py
-│   │   │   ├── celery_app.py
-│   │   │   └── database.py
-│   │   ├── models/                # SQLAlchemy / SQLModel ORM models
-│   │   └── main.py
-│   ├── tests/
-│   ├── alembic/                   # DB migrations
-│   ├── requirements.txt
-│   └── Dockerfile
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── upload/            # Role 6 — core UI
-│   │   │   ├── requirements-list/
-│   │   │   ├── findings-panel/
-│   │   │   └── graph/             # Role 7 — React Flow visualization
-│   │   ├── pages/
-│   │   ├── hooks/
-│   │   ├── lib/                   # API client, React Query setup
-│   │   └── App.tsx
-│   ├── tests/
-│   ├── package.json
-│   └── Dockerfile
-├── docs/
-│   ├── planning/v5/               # Requirements spec, backlog, epics, sprint plan, design (revision 5)
-│   ├── engineering/               # Status, design, API, data model, tests, ADRs (start at INDEX.md)
-│   ├── contracts/                 # Interface contracts between owners
-│   ├── wireframes/ usability/ spikes/ qa/
-├── e2e/                           # Playwright end-to-end tests
-├── load/                          # Load tests and reports
-├── eval/                          # Accuracy benchmark and reports
-├── sample_docs/
-├── docker-compose.yml
-├── .env.example
-├── .gitignore
-└── README.md
+```mermaid
+flowchart TD
+    R["New or changed requirement"] --> E["Embedding<br/>(all-MiniLM-L6-v2, runs locally)"]
+    E --> N["Nearest neighbours in pgvector<br/>(similarity ≥ 0.60, top 10)"]
+    R --> X["Attribute extraction<br/>(subject, metric, limit, condition, actor)"]
+    X --> RC["Rule checks, whatever the similarity:<br/>different limits, shall vs shall not,<br/>exclusive actors, unbounded vs bounded"]
+    N --> P["LLM classifies each candidate pair"]
+    R --> S["LLM checks the requirement alone<br/>(ambiguous, incomplete)"]
+    P --> F["Findings"]
+    S --> F
+    RC --> F
+    H["A person raises a concern"] --> F
 ```
 
----
+- **Similarity is a hint, never a verdict.** A high score only decides which pairs the model looks at.
+- **Rules catch what similarity misses.** *"Statements are kept for 7 years"* and *"Statements are
+  deleted after 5 years"* barely look alike, but the numeric-limit rule flags them.
+- **Every finding says where it came from** (AI, rule or person). AI output is marked differently
+  in the interface from anything a human approved.
+- **The model sees the project.** Each prompt carries a bounded context pack: the project brief,
+  glossary and the related requirements.
+- **Two providers.** Google Gemini first, Groq if Gemini is unavailable. Replies are validated
+  against a schema, and each project has a monthly call budget. Without an API key the app still
+  runs embeddings, candidates and rule checks.
 
-## Getting Started
+### Architecture
 
-### Prerequisites
-- Docker & Docker Compose
-- Node.js 18+ (for local frontend dev outside Docker)
-- Python 3.11+ (for local backend dev outside Docker)
-- A Google Gemini API key (and optionally a Groq API key for failover)
+```mermaid
+flowchart LR
+    B["Browser<br/>React SPA"] -- "HTTPS / WebSocket" --> C["Caddy<br/>TLS, static files"]
+    C --> A["FastAPI<br/>REST + WebSocket"]
+    A --> PG[("PostgreSQL 16<br/>+ pgvector")]
+    A -- "jobs" --> RD[("Redis 7")]
+    RD --> W["Celery worker<br/>parsing, embeddings,<br/>analysis, SRS drafts"]
+    BT["Celery beat<br/>scheduled resumes"] --> RD
+    W --> PG
+    W --> L["Gemini / Groq"]
+    W -- "events" --> RD
+    RD -- "pub/sub" --> A
+```
 
-### Quick Start (Docker Compose)
+REST is the only way to change data. The WebSocket only pushes events (new messages, analysis
+results, map changes), fanned out through Redis so several API processes stay in sync. Heavy work
+runs in Celery, so uploading a 100-page SRS never blocks the API.
 
-Requires **Docker Compose v2** (the `docker compose` plugin bundled with current Docker
-Desktop / Docker Engine — not the legacy standalone `docker-compose` v1 binary).
+More detail: [system design](docs/engineering/system-design.md) ·
+[conflict detection strategy](docs/engineering/conflict-detection-strategy.md) ·
+[AI providers](docs/engineering/ai-providers.md) · [data model](docs/engineering/data-model.md)
+
+## Results
+
+We measured on a benchmark of our own: an SRS of 60 requirements with conflicts planted on purpose,
+40 chat-style posts and 24 reworded pairs. Full method and raw numbers are in
+[`eval/reports/`](eval/reports/) and [`load/reports/`](load/reports/).
+
+| What | Result |
+|---|---|
+| Requirements extracted from the planted SRS (PDF/DOCX) | **60 / 60**, every printed ID kept |
+| Conflicts found among pairs the model was shown¹ | **4 / 4** (document), **12 / 12** (chat posts), one false alarm in total |
+| Duplicates found (F1)¹ | **0.91** (document), **0.80** (posts) |
+| Rule checks | **16 / 16** reworded conflicts caught; **0** false alarms across 1,770 non-conflicting pairs |
+| Updated SRS: approved requirements quoted exactly once and word for word | **60 / 60** |
+| Chat message delivered to 50 members | p95 **28 ms** |
+| Live map update reaching 50 open maps | p95 **34 ms** |
+| Map with 500 requirements and 2,250 links | no frame slower than 100 ms |
+
+<sub>¹ Groq `gpt-oss-120b`, project context on. Gemini runs are still to be measured. Load tests ran on one laptop (i5, 8 GB).</sub>
+
+Where it is weaker, honestly: the similarity filter lets through only about half of the
+differently-worded conflicts, which is why the rule layer exists. *Dependent* is the weakest
+category. The model flags *ambiguous* too eagerly. And opening the 500-requirement map in 50
+browsers at the same moment is slow (p95 16 s). Each of these is written up with its cause in the
+reports above.
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Frontend | React 18, TypeScript, Vite, TanStack Query, Cytoscape.js (map), hand-written CSS with design tokens |
+| Backend | Python 3.11, FastAPI, Pydantic, SQLAlchemy 2, Alembic |
+| Background work | Celery + Redis, Redis pub/sub for real-time events |
+| AI and NLP | Google Gemini (primary), Groq (backup), Sentence-Transformers, pgvector, spaCy |
+| Documents | PyMuPDF and python-docx (reading SRS files); DOCX, PDF and Markdown export |
+| Data | PostgreSQL 16 with pgvector |
+| Testing | pytest, Vitest + React Testing Library, Playwright, k6 load tests |
+| Delivery | Docker Compose, GitHub Actions, Caddy (automatic HTTPS), one Azure VM |
+
+## Run it locally
+
+You need **Docker** with Compose v2. A Gemini or Groq API key is optional. Without one, everything
+except the AI classification and suggestions still works.
 
 ```bash
-# Clone the repo
-git clone https://github.com/<org>/ai-requirements-conflict-detector.git
-cd ai-requirements-conflict-detector
-
-# Copy and fill in environment variables
-cp .env.example .env
-
-# Start every service: Postgres+pgvector, Redis, a one-shot migration step,
-# the FastAPI backend, the Celery worker, and the frontend dev server.
-docker compose up --build
-# (equivalently: `make up`, then `make logs` to follow output — see `make help`)
+git clone https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector.git
+cd AI-Requirements-Conflict-Detector
+cp .env.example .env            # add GEMINI_API_KEY and/or GROQ_API_KEY if you have them
+docker compose up --build       # or: make up
 ```
 
-- Frontend: `http://localhost:5173`
-- Backend API docs (Swagger): `http://localhost:8000/docs`
-- Backend health check: `http://localhost:8000/health/ready`
+| Service | Address |
+|---|---|
+| Web app | http://localhost:5173 |
+| API docs (Swagger) | http://localhost:8000/docs |
+| Health check | http://localhost:8000/health/ready |
 
-By default there is no *open* sign-up: an account is created only together with a valid
-**join code** (`POST /api/v1/auth/signup`), so people can only join a workspace they were invited to.
-A public deployment serving many organisations can set `OPEN_SIGNUP_ENABLED=true`: the sign-in screen then
-offers **Create account**: the person confirms their e-mail through a link we send, then gets an account and a new
-workspace they own (ADR-37). This needs outgoing mail (`SMTP_*` settings, see `docs/engineering/devops-guide.md`).
-The very first account is a **platform administrator**, who creates a workspace (and becomes its
-Owner), then issues join codes. Create it, or seed a demo workspace:
+Sign-up is invite-only: an account is created together with a join code. Start with one of these:
 
 ```bash
-make create-admin email=you@example.com name="Your Name"   # prompts for the password
-# or, development only:
-make seed-demo        # "Demo Workspace" with one member per default role (owner@demo.local,
-                       # admin@demo.local, project.manager@demo.local, ...), prints the password
+make seed-demo                                        # demo workspace, one member per role (prints the password)
+make create-admin email=you@example.com name="You"    # or a fresh platform admin who creates a workspace
 ```
 
-Then log in at `POST /api/v1/auth/login` (Swagger's "Authorize" button works directly,
-since it's a standard OAuth2 password-flow form) to get a bearer token for `/api/v1/auth/me`
-and every other `/api/v1/*` route.
-
-### Running Tests
+<details>
+<summary><b>Running the tests</b></summary>
 
 ```bash
-# Backend — spins up nothing itself; needs the db/redis containers running (`make up` first)
-cd backend && pytest
-# or, fully inside Docker:
-make test
-
-# Frontend
-cd frontend && npm run test
+make check                                  # backend: ruff, mypy and pytest inside Docker (what CI runs)
+cd frontend && npm install && npm run test:run   # frontend unit and component tests
+cd e2e && npm install && npx playwright test     # end-to-end, needs the stack running
 ```
 
-Backend tests that touch the database are marked `integration` and auto-skip (rather than
-fail) if Postgres isn't reachable — set `REQUIRE_DB=1` (CI does) to make that a hard failure
-instead. See `backend/tests/conftest.py`.
+Database tests skip themselves when Postgres isn't reachable; set `REQUIRE_DB=1` to make that a
+failure, as CI does. Tests that call a real model are marked `llm` and excluded by default.
 
----
+</details>
 
-## Environment Variables
+<details>
+<summary><b>Main settings in <code>.env</code></b></summary>
 
-See [`.env.example`](.env.example) for the full, commented list. Key variables:
-
-| Variable | Description |
+| Variable | What it does |
 |---|---|
-| `ENVIRONMENT` | `development` / `test` / `staging` / `production` — the latter two enforce a strong `JWT_SECRET` and an explicit CORS origin list at startup |
-| `DATABASE_URL` | PostgreSQL connection string (with pgvector extension enabled) |
-| `REDIS_URL` | Redis connection string for Celery job queue |
-| `LLM_PROVIDER` / `LLM_FALLBACK_PROVIDER` | `gemini` / `groq` — see `docs/engineering/ai-providers.md` |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Google Gemini API key and model |
-| `GROQ_API_KEY`, `GROQ_MODEL` | Groq API key and model (backup) |
-| `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` |
-| `JWT_SECRET` | Secret for signing auth tokens |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | JWT lifetime in minutes (default 60) |
-| `MAX_UPLOAD_SIZE_MB` | Upload size cap enforced by the API (default 25) |
-| `SIMILARITY_THRESHOLD_DEFAULT` | Default cosine similarity threshold for candidate-pair filtering (per-workspace override lives in the database, not here) |
+| `LLM_PROVIDER`, `LLM_FALLBACK_PROVIDER` | `gemini` and `groq` by default |
+| `GEMINI_API_KEY`, `GROQ_API_KEY` | Model keys; leave empty to run without AI classification |
+| `SIMILARITY_THRESHOLD_DEFAULT`, `CANDIDATE_TOP_K` | How many neighbours each requirement is compared with (0.60, 10) |
+| `LLM_PLATFORM_MONTHLY_CALLS` | Monthly model-call budget |
+| `JWT_SECRET`, `JOIN_CODE_PEPPER` | Must be changed for any shared deployment |
+| `MAX_UPLOAD_SIZE_MB` | Upload limit (25 MB) |
 
----
+Every variable is explained in [`.env.example`](.env.example). Production setup is in the
+[DevOps guide](docs/engineering/devops-guide.md).
 
-## Team & Roles
+</details>
 
-| Role | Responsibility |
-|---|---|
-| Document Ingestion | PDF/Word parsing, sentence segmentation |
-| Embedding & Similarity Search | Vector embeddings, pgvector, candidate-pair filtering |
-| LLM Classification Pipeline | Prompt design, classification, structured output validation |
-| Clarification & Impact Analysis | Clarification questions, change-impact analysis |
-| Backend API & Orchestration | FastAPI, Celery/Redis, auth, end-to-end wiring |
-| Frontend — Core UI | Upload flow, requirements list, findings UI |
-| Frontend — Visualization + DevOps | Dependency graph (React Flow), Docker, CI/CD, deployment |
+## Repository layout
 
-These were the seven Week 0 roles. From Sprint 3 the 10 members own features end to end (backend, UI and tests): see
-[Team and Areas of Ownership](docs/engineering/project-status.md#4-team-and-areas-of-ownership) and the
-[Sprint Plan](docs/planning/v5/IT314_RCD_Sprint_Plan_v5.md).
+```
+backend/
+  app/
+    api/             HTTP routes: validate, check permissions, call a service
+    services/        business logic
+    ingestion/       PDF and DOCX parsing, requirement segmentation
+    embeddings/      embeddings, pgvector search, candidate pairs
+    search/          rule-based cross-checks, similar requirements
+    classification/  LLM client, versioned prompts, classifiers
+    clarification/   clarification questions, change impact
+    consequences/    checks run on a change request
+    lint/, intake/   wording hints and EARS templates for the composer
+    graph/           live map snapshots, deltas and the written change log
+    srs/, export/    updated SRS generation, fidelity check, DOCX/PDF/MD export
+    realtime/        WebSocket gateway and Redis event bus
+  alembic/           database migrations
+  tests/             about 2,200 test functions, mirroring app/
+frontend/
+  public/brand/      CohereSpace logo and transparent app icons (32–512 px; source PNGs in frontend/public/)
+  src/features/      one folder per screen: composer, findings, map, changes, issues, srs, ...
+e2e/                 Playwright journeys (join and upload, collaboration, change request, a11y)
+eval/                accuracy benchmark, scripts and reports
+load/                k6 load tests and reports
+docs/                design, API, data model, decisions, planning (start at docs/engineering/INDEX.md and docs/README.md)
+```
 
----
+## Brand assets
 
-## Project Status
-
-**Sprint 7 (release week)** — IT314 Autumn 2026–27. Checked against `main` on 30 Nov 2026; detail in
-[`docs/engineering/project-status.md`](docs/engineering/project-status.md).
-
-- [x] Requirements (FR-01–FR-107, NFR-01–NFR-39, DR-01–DR-25), 61-story backlog, sprint plan (revision 5)
-- [x] Sprint 0–1: tenancy, roles and permissions, join codes, project context, upload, extraction
-- [x] Sprint 2: issue detection (embeddings, candidates, LLM classification), channels and real-time messaging, custom roles
-- [x] Sprint 3 (Checkpoint 1): composer with EARS templates, live analysis, live requirements map, finding review
-- [x] Sprint 4: issues, raise a concern, PR-style change requests with consequence checks, review and merge, version history
-- [x] Sprint 5 (Checkpoint 2): AI suggestions with feedback, decision rules, rule-based cross-checks, notifications, dashboard, baselines
-- [x] Sprint 6: LLM-generated updated SRS with fidelity check, DOCX/PDF/Markdown export, open-items report, compliance protection, severity, timeline, change log, map preview and time slider, discussion and votes
-- [x] Deployment: Azure VM, deploy on push to `main`
-- [ ] Final demo (Week 14)
-
----
+| Asset | Source file | Used for |
+|---|---|---|
+| Full horizontal logo (cropped) | [`frontend/public/brand/coherespace-logo.png`](frontend/public/brand/coherespace-logo.png) | README banner and documents |
+| App mark (64 px, transparent corners) | [`frontend/public/brand/coherespace-icon-64.png`](frontend/public/brand/coherespace-icon-64.png) | Navigation bar and sign-in screens (`BrandMark`) |
+| Browser & PWA icons (32, 180, 192, 512 px) | [`coherespace-icon-32.png`](frontend/public/brand/coherespace-icon-32.png), [`coherespace-icon-180.png`](frontend/public/brand/coherespace-icon-180.png), [`coherespace-icon-192.png`](frontend/public/brand/coherespace-icon-192.png), [`coherespace-icon-512.png`](frontend/public/brand/coherespace-icon-512.png) | Favicon and touch/app icons (`frontend/index.html`) |
+| Uncropped source artwork | [`frontend/public/CohereSpace full logo.png`](frontend/public/CohereSpace%20full%20logo.png), [`frontend/public/CohereSpace icon.png`](frontend/public/CohereSpace%20icon.png) | Original full-resolution PNGs |
 
 ## Documentation
 
-- [Documentation index](docs/engineering/INDEX.md) — every engineering document and what it covers
-- [Planning documents, revision 5](docs/planning/v5/) — requirements spec, product backlog, epics, sprint plan, design
-- [Project status](docs/engineering/project-status.md) · [Feature catalog](docs/engineering/feature-catalog.md) · [History of merged PRs](docs/engineering/history.md)
-- [System design](docs/engineering/system-design.md) · [Object design](docs/engineering/object-design.md) · [Diagrams](docs/engineering/diagrams.md) · [API reference](docs/engineering/api-reference.md)
-- [Test plan](docs/engineering/test-plan.md) · [DevOps guide](docs/engineering/devops-guide.md) · [Decision log](docs/engineering/decision-log.md)
+Start at **[docs/engineering/INDEX.md](docs/engineering/INDEX.md)** (engineering catalogue and change-impact matrix) or **[docs/README.md](docs/README.md)** (planning documents index).
+The most useful ones:
 
----
+- [Product overview](docs/engineering/overview.md) and the [feature catalogue](docs/engineering/feature-catalog.md)
+- [System design](docs/engineering/system-design.md), [API reference](docs/engineering/api-reference.md), [data model](docs/engineering/data-model.md)
+- [Roles and permissions](docs/engineering/roles-and-access.md) and [UI wireframes](docs/wireframes/README.md)
+- [Design decisions](docs/engineering/decision-log.md): 30+ short records of what we chose and why
+- [Test plan](docs/engineering/test-plan.md) and [DevOps guide](docs/engineering/devops-guide.md)
+
+## About the project
+
+CohereSpace was built by a team of ten for **IT314 Software Engineering** at
+Dhirubhai Ambani University (Autumn 2026). It started as a tool that checks one uploaded SRS and
+grew over one semester of two-week sprints into a workspace for writing, reviewing and approving requirements together.
+
+Who built what is in **[Team and areas of ownership](docs/engineering/project-status.md#4-team-and-areas-of-ownership)** (and [CODEOWNERS](.github/CODEOWNERS)).
 
 ## License
 
-This project is developed for academic purposes as part of IT314 — Software Engineering coursework. License to be finalized by the team (MIT recommended for a portfolio-facing project).
+Released under the [MIT License](LICENSE).
