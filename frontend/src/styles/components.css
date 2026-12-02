@@ -652,7 +652,7 @@
   }
 }
 @keyframes link-draw { from { transform: scaleY(0); } }
-@keyframes verdict-in { from { opacity: 0; transform: translateX(-6px); } }
+@keyframes verdict-in { from { transform: translateX(-6px); } }
 
 @media (max-width: 860px) {
   .auth-layout { grid-template-columns: minmax(0, 1fr); }
