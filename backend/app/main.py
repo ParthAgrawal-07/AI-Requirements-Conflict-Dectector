@@ -49,7 +49,7 @@ def create_app() -> FastAPI:
     configure_logging(settings)
 
     app = FastAPI(
-        title="AI Requirements Conflict Detector API",
+        title="CohereSpace API",
         version="0.1.0",
         lifespan=lifespan,
         # Interactive docs are handy in development but are attack surface in production.

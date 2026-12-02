@@ -1,18 +1,13 @@
-/** The product mark: two requirements, offset, joined by the link the analysis found. */
+/** The CohereSpace mark (stacked layers). Decorative: the name always appears next to it. */
 export function BrandMark({ size = 24 }: { size?: number }) {
   return (
-    <svg
+    <img
       className="brand-mark"
+      src="/brand/coherespace-icon-64.png"
       width={size}
       height={size}
-      viewBox="0 0 24 24"
-      fill="none"
+      alt=""
       aria-hidden="true"
-      focusable="false"
-    >
-      <rect x="2.5" y="3" width="11" height="7" rx="2" stroke="currentColor" strokeWidth="1.8" />
-      <rect x="10.5" y="14" width="11" height="7" rx="2" stroke="currentColor" strokeWidth="1.8" />
-      <path className="brand-link" d="M7 10v4.5a2 2 0 0 0 2 2h1.5" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
+    />
   );
 }

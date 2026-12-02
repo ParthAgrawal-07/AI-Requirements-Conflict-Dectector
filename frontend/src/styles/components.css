@@ -272,8 +272,7 @@
   flex: none;
 }
 .logo:hover { background: var(--hover); text-decoration: none; }
-.brand-mark { flex: none; color: var(--ink); }
-.brand-mark .brand-link { stroke: var(--conflict); }
+.brand-mark { flex: none; display: block; }
 .topbar-spacer { flex: 1; }
 .topbar-user { font-size: 14px; color: var(--ink-soft); white-space: nowrap; }
 

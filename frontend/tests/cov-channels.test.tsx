@@ -373,7 +373,7 @@ describe("MessageItem (US-29)", () => {
       </>,
     );
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("article", { name: "Message from the app" })[0]).toHaveTextContent("RCD");
+    expect(screen.getAllByRole("article", { name: "Message from the app" })[0]).toHaveTextContent("CohereSpace");
     expect(screen.getByRole("region", { name: "Analysis result" })).toHaveTextContent("card text");
   });
 });

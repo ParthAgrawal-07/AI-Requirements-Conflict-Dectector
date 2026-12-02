@@ -68,7 +68,7 @@ def render(markdown: str, *, title: str) -> bytes:
         writer.end_page()
     writer.close()
     document = pymupdf.open(stream=buffer.getvalue(), filetype="pdf")
-    document.set_metadata({"title": title, "creator": "AI Requirements Conflict Detector"})
+    document.set_metadata({"title": title, "creator": "CohereSpace"})
     for number in range(document.page_count):
         page = document.load_page(number)
         page.insert_text(

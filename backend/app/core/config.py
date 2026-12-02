@@ -87,7 +87,7 @@ class Settings(BaseSettings):
     smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
     smtp_username: str | None = None
     smtp_password: SecretStr | None = None
-    mail_from: str = "Requirements Conflict Detector <no-reply@localhost>"
+    mail_from: str = "CohereSpace <no-reply@localhost>"
     smtp_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     # NFR-35: sign-up attempts (with a code or open) are limited per IP and per e-mail address.
     signup_attempts_per_minute: int = Field(default=5, ge=1, le=1000)

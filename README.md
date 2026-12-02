@@ -1,6 +1,16 @@
-# AI Requirements Conflict Detector
+<p align="center">
+  <img src="frontend/public/brand/coherespace-logo.png" alt="CohereSpace" width="420" />
+</p>
 
-> Automatically detects **conflicting**, **duplicate**, **ambiguous**, **incomplete**, and **dependent** requirements in an SRS document — flagging issues before they cost weeks of rework.
+# CohereSpace
+
+> A collaborative requirements workspace that detects **conflicting**, **duplicate**, **ambiguous**, **incomplete**, and **dependent** requirements, flagging issues before they cost weeks of rework, and leaves every decision to your team.
+
+**Live demo:** https://rcd-demo.indiasouthcentral.cloudapp.azure.com
+
+CohereSpace was developed under the working name **AI Requirements Conflict Detector (RCD)**. The planning documents,
+story and requirement IDs (US-xx, FR-xx…), the repository name and internal identifiers (storage keys, queue and
+channel names) still use that name; only the product's visible name and logo changed.
 
 Built as a semester project for **IT314 — Software Engineering** (Autumn 2026–27), designed to double as a placement-ready, resume-worthy engineering artifact rather than a toy CRUD app.
 
@@ -9,6 +19,7 @@ Built as a semester project for **IT314 — Software Engineering** (Autumn 2026�
 ## Table of Contents
 
 - [Overview](#overview)
+- [Brand](#brand)
 - [Core Features](#core-features)
 - [Tech Stack](#tech-stack)
 - [Architecture](#architecture)
@@ -35,6 +46,19 @@ Requirements documents (SRS) are typically written by multiple stakeholders over
 Finding these manually doesn't scale past a few dozen requirements. This project automates the process: upload an SRS document, and the system extracts individual requirements, filters candidate pairs using vector similarity, classifies issues with an LLM, generates clarification questions, and surfaces everything on a dashboard with full traceability back to the source document.
 
 This isn't just an LLM wrapper — the system encodes real requirements-engineering discipline (see the domain requirements DR-01–DR-25 in [`docs/engineering/requirements-spec.md`](docs/engineering/requirements-spec.md)): human review always takes precedence over AI suggestions, compliance-critical requirements are protected from auto-resolution, and semantic similarity is treated as a retrieval signal, never as proof of conflict on its own.
+
+---
+
+## Brand
+
+| Asset | File |
+|---|---|
+| Full logo (cropped, for documents and slides) | [`frontend/public/brand/coherespace-logo.png`](frontend/public/brand/coherespace-logo.png) |
+| App icon, 32 / 64 / 180 / 192 / 512 px, transparent corners | `frontend/public/brand/coherespace-icon-<size>.png` |
+| Original artwork | `frontend/public/CohereSpace full logo.png`, `frontend/public/CohereSpace icon.png` |
+
+The app uses the icon in the top bar, on the sign-in screens and as the browser icon; the name is written next to it in
+text, so it reads in both light and dark themes.
 
 ---
 
