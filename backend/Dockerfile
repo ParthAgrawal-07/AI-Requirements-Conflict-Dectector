@@ -21,14 +21,19 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
 WORKDIR /build
-COPY requirements.txt .
+COPY requirements.txt requirements-dev.txt ./
+
+# INSTALL_DEV=1 adds pytest, ruff and mypy (requirements-dev.txt) for `make test/lint/typecheck`,
+# which run inside the compose `backend` container. Production builds leave it at 0.
+ARG INSTALL_DEV=0
 
 # sentence-transformers (Role 2) pulls PyTorch as a transitive dependency, which defaults to
 # the CUDA build (~2 GB of nvidia-* packages) on Linux even though this service has no GPU.
 # Installing the CPU-only build from PyTorch's own index first satisfies that dependency;
 # `pip install -r requirements.txt` then sees it already fulfilled and leaves it alone.
 RUN pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.2,<3" \
-    && pip install -r requirements.txt
+    && pip install -r requirements.txt \
+    && if [ "$INSTALL_DEV" = "1" ]; then pip install -r requirements-dev.txt; fi
 
 
 FROM python:3.11-slim AS runtime
@@ -54,6 +59,7 @@ VOLUME ["/data/uploads"]
 
 USER app
 
+# The API's check. Services that serve no HTTP (worker, beat) override it in docker-compose.yml.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD python -c "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=3)" || exit 1
 
