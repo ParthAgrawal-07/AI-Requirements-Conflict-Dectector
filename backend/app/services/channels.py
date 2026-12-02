@@ -146,6 +146,9 @@ def list_channels(
     read_at = (
         select(ChannelRead.last_read_at)
         .where(ChannelRead.channel_id == Channel.id, ChannelRead.user_id == user.id)
+        # Nested inside ``unread``, so auto-correlation would only see ``messages`` and add a
+        # second ``channels`` to this FROM: one row per read channel, a 500 once there are two.
+        .correlate(Channel)
         .scalar_subquery()
     )
     floor = func.coalesce(read_at, since) if since is not None else read_at
