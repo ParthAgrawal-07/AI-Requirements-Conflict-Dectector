@@ -6,7 +6,7 @@ import { act, render } from "@testing-library/react";
 import type { Core, CytoscapeOptions, NodeSingular } from "cytoscape";
 import type { GraphEdge, GraphNode } from "../src/features/map/api";
 import { GraphCanvas, toElements, type GraphCanvasProps } from "../src/features/map/GraphCanvas";
-import type { PreviewOverlay } from "../src/features/map/history";
+import { DRAFT_NODE_ID, type PreviewOverlay } from "../src/features/map/history";
 
 const created = vi.hoisted(() => ({ cy: null as Core | null }));
 vi.mock("cytoscape", async (original) => {
@@ -98,50 +98,38 @@ describe("toElements", () => {
     expect(byId.get("cluster:Ops")?.classes).toBe("cluster");
     expect(byId.get("a")?.data).toMatchObject({ label: "—", req_type: "", parent: "cluster:Ops" });
     expect(byId.get("a")?.classes).toBe("state-approved protected posted preview-affected");
-    expect(byId.get("b")?.classes).toBe("state-under_review preview-removed");
+    expect(byId.get("b")?.classes).toBe("state-under_review in-conflict preview-removed");
     expect(byId.get("b")?.data.parent).toBeUndefined();
     expect(byId.get("c")?.data.label).toBe("C ? …");
-    expect(byId.get("e1")?.classes).toBe("kind-link status-flagged human-link");
+    expect(byId.get("e1")?.classes).toBe("kind-link status-flagged human link-refines");
     expect(byId.get("e2")?.classes).toBe("kind-conflict status-flagged high preview-fade");
     expect(byId.has("e3")).toBe(false);
     expect(byId.has("e4")).toBe(false);
   });
 
-  it("places a draft beside the requirements it affects", () => {
+  it("creates a draft and includes only valid preview edges", () => {
     const elements = toElements(
       [node("a", { x: 0, y: 0 }), node("b", { x: 100, y: 50 }), node("c", { x: null, y: null })],
       [],
       overlay({
         affectedNodeIds: new Set(["a", "b", "c"]),
-        ghostNode: { id: "draft", label: "Draft" },
+        ghostNode: { id: DRAFT_NODE_ID, label: "Draft" },
         ghostEdges: [
-          { source: "a", target: "b", kind: "conflict", labels: ["Draft", "REQ-1"], reason: "x" },
+          { source: DRAFT_NODE_ID, target: "b", kind: "conflict", labels: ["Draft", "REQ-1"], reason: "x" },
           { source: "a", target: "a", kind: "conflict", labels: [], reason: "self" },
           { source: "zz", target: "a", kind: "conflict", labels: [], reason: "unknown source" },
           { source: "a", target: "zz", kind: "conflict", labels: [], reason: "unknown target" },
         ],
       }),
     );
-    const ghost = elements.find((e) => e.data.id === "ghost-draft");
-    expect(ghost?.position).toEqual({ x: 50, y: 25 });
-    const ghostEdges = elements.filter((e) => String(e.data.id).startsWith("ghost-edge"));
+    const ghost = elements.find((element) => element.data.id === DRAFT_NODE_ID);
+    expect(ghost).toMatchObject({ data: { label: "Draft" }, classes: "preview-ghost" });
+    const ghostEdges = elements.filter((element) => element.group === "edges");
     expect(ghostEdges).toHaveLength(1);
-    expect(ghostEdges[0].data).toMatchObject({ id: "ghost-edge-0-a-b", label: "Draft, REQ-1" });
-  });
-
-  it("falls back to the map centre, then to a fixed spot, for a draft", () => {
-    const centre = toElements(
-      [node("a", { x: 0, y: 0 }), node("b", { x: 20, y: 40 })],
-      [],
-      overlay({ ghostNode: { id: "d", label: "Draft" } }),
-    );
-    expect(centre.find((e) => e.data.id === "ghost-d")?.position).toEqual({ x: 10, y: 20 });
-    const nowhere = toElements(
-      [node("a", { x: null, y: null })],
-      [],
-      overlay({ ghostNode: { id: "d", label: "Draft" } }),
-    );
-    expect(nowhere.find((e) => e.data.id === "ghost-d")?.position).toEqual({ x: 80, y: 80 });
+    expect(ghostEdges[0]).toMatchObject({
+      data: { source: DRAFT_NODE_ID, target: "b" },
+      classes: "kind-conflict preview-ghost",
+    });
   });
 });
 
@@ -224,11 +212,19 @@ describe("GraphCanvas", () => {
           nodes: [{ ...a, group: "Sales" }, b, c],
           groupOf,
           onMoved,
-          preview: overlay({ ghostNode: { id: "d", label: "Draft" }, affectedNodeIds: new Set(["a"]) }),
+          preview: overlay({
+            ghostNode: { id: DRAFT_NODE_ID, label: "Draft" },
+            affectedNodeIds: new Set(["a"]),
+            ghostEdges: [
+              { source: DRAFT_NODE_ID, target: "a", kind: "conflict", labels: [], reason: "preview" },
+            ],
+          }),
         })}
       />,
     );
-    expect(cy().getElementById("ghost-d").nonempty()).toBe(true);
+    const draft = cy().getElementById(DRAFT_NODE_ID);
+    expect(draft.hasClass("preview-ghost")).toBe(true);
+    expect(draft.position("x")).toBeGreaterThan(cy().getElementById("a").position("x"));
     expect(onMoved).not.toHaveBeenCalled();
   });
 
@@ -241,7 +237,7 @@ describe("GraphCanvas", () => {
         {...props({
           nodes: [node("a", { group: "Ops" })],
           groupOf: (n) => n.group,
-          preview: overlay({ ghostNode: { id: "d", label: "Draft" } }),
+          preview: overlay({ ghostNode: { id: DRAFT_NODE_ID, label: "Draft" } }),
           onSelect,
           onMoved,
           onHover,
@@ -251,7 +247,7 @@ describe("GraphCanvas", () => {
     const a = cy().getElementById("a");
     act(() => {
       a.emit("tap");
-      cy().getElementById("ghost-d").emit("tap");
+      cy().getElementById(DRAFT_NODE_ID).emit("tap");
       cy().getElementById("cluster:Ops").emit("tap");
       cy().emit("tap");
     });
@@ -259,7 +255,7 @@ describe("GraphCanvas", () => {
 
     act(() => {
       a.emit("mouseover");
-      cy().getElementById("ghost-d").emit("mouseover");
+      cy().getElementById(DRAFT_NODE_ID).emit("mouseover");
       cy().getElementById("cluster:Ops").emit("mouseover");
       a.emit("mouseout");
     });
@@ -268,7 +264,7 @@ describe("GraphCanvas", () => {
     act(() => {
       a.position({ x: 42, y: 24 });
       a.emit("dragfree");
-      cy().getElementById("ghost-d").emit("dragfree");
+      cy().getElementById(DRAFT_NODE_ID).emit("dragfree");
       cy().getElementById("cluster:Ops").emit("dragfree");
     });
     expect(onMoved).toHaveBeenCalledOnce();

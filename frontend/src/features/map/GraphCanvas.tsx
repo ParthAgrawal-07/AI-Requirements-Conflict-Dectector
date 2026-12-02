@@ -67,7 +67,13 @@ export function toElements(
   const ids = new Set(nodes.map((n) => n.id));
   const inConflict = new Set<string>();
   for (const edge of edges) {
-    if (edge.kind === "conflict" && edge.source !== edge.target && OPEN.has(edge.status)) {
+    if (
+      edge.kind === "conflict" &&
+      edge.source !== edge.target &&
+      ids.has(edge.source) &&
+      ids.has(edge.target) &&
+      OPEN.has(edge.status)
+    ) {
       inConflict.add(edge.source).add(edge.target);
     }
   }
@@ -293,7 +299,7 @@ export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSele
 
     instance.on("tap", "node", (event) => {
       const node = event.target;
-      if (node.id().startsWith(GHOST) || node.id().startsWith(CLUSTER)) return;
+      if (node.hasClass("preview-ghost") || node.hasClass("cluster")) return;
       callbacks.current.onSelect(node.id());
     });
 
@@ -301,35 +307,31 @@ export function GraphCanvas({ nodes, edges, pulsing, focusId, focusDepth, onSele
       if (event.target === instance) callbacks.current.onSelect(null);
     });
 
-   instance.on("mouseover", "node", (event) => {
-    const node = event.target;
-    const id = node.id();
+    instance.on("mouseover", "node", (event) => {
+      const node = event.target;
+      if (node.hasClass("preview-ghost") || node.hasClass("cluster")) {
+        callbacks.current.onHover?.(null);
+        return;
+      }
 
-  if (id.startsWith(GHOST) || id.startsWith(CLUSTER)) {
-    callbacks.current.onHover?.(null);
-    return;
-  }
+      callbacks.current.onHover?.(node.id());
 
-  callbacks.current.onHover?.(id);
-
-  instance.batch(() => {
-    instance.elements().removeClass("hovered hover-edge hover-dim");
-    node.addClass("hovered");
-    node.closedNeighborhood().addClass("hover-edge");
-    instance.elements()
-      .difference(node.closedNeighborhood())
-      .addClass("hover-dim");
+      instance.batch(() => {
+        instance.elements().removeClass("hovered hover-edge hover-dim");
+        node.addClass("hovered");
+        node.closedNeighborhood().addClass("hover-edge");
+        instance.elements().difference(node.closedNeighborhood()).addClass("hover-dim");
+      });
     });
-  });
 
-  instance.on("mouseout", "node", () => {
-    callbacks.current.onHover?.(null);
-    instance.elements().removeClass("hovered hover-edge hover-dim");
-  });
+    instance.on("mouseout", "node", () => {
+      callbacks.current.onHover?.(null);
+      instance.elements().removeClass("hovered hover-edge hover-dim");
+    });
 
     instance.on("dragfree", "node", (event) => {
       const node = event.target;
-      if (node.id().startsWith(GHOST) || node.id().startsWith(CLUSTER)) return;
+      if (node.hasClass("preview-ghost") || node.hasClass("cluster")) return;
       const { x, y } = node.position();
       callbacks.current.onMoved?.([{ requirement_id: node.id(), x, y }]);
     });
