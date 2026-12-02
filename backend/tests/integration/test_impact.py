@@ -48,7 +48,19 @@ class OracleTransport:
                     "missing_information": [],
                 }
             )
-        other = partner.group(1)
+        verdicts = [self._verdict(other) for other in _B.findall(user)]
+        if "listed requirements" in user:  # NFR-28: one call for every comparison
+            return json.dumps(
+                {
+                    "results": [
+                        {"id": other, **v}
+                        for other, v in zip(_B.findall(user), verdicts, strict=True)
+                    ]
+                }
+            )
+        return json.dumps(verdicts[0])
+
+    def _verdict(self, other: str) -> dict[str, Any]:
         if other in self.request["expected_new_conflicts"]:
             category = "Conflicting"
         elif other in self.request.get("expected_new_duplicates", []):
@@ -57,15 +69,13 @@ class OracleTransport:
             category = "None"
         else:
             category = self.planted.category_between(self.request["target_req_id"], other) or "None"
-        return json.dumps(
-            {
-                "category": category,
-                "confidence": 0.9,
-                "rationale": "As scripted.",
-                "dependency_direction": "A_depends_on_B" if category == "Dependent" else None,
-                "evidence": [],
-            }
-        )
+        return {
+            "category": category,
+            "confidence": 0.9,
+            "rationale": "As scripted.",
+            "dependency_direction": "A_depends_on_B" if category == "Dependent" else None,
+            "evidence": [],
+        }
 
 
 @pytest.fixture

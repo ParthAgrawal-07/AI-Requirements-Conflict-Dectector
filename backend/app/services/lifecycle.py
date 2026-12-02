@@ -51,12 +51,14 @@ from app.models import (
     ClassificationStatus,
     Finding,
     FindingStatus,
+    Project,
     Requirement,
     RequirementState,
     RequirementTransition,
     Severity,
 )
 from app.services.access import AccessContext
+from app.services.baselines import IN_BASELINE, advance_revision
 
 S = RequirementState
 MIN_REASON = 3
@@ -92,9 +94,16 @@ class Readiness:
 
 def readiness(db: Session, requirement: Requirement) -> Readiness:
     version = requirement.current_version
+    project = db.get(Project, requirement.project_id)
+    threshold = project.similarity_threshold if project is not None else 0.0
     behind = db.scalar(
         select(CandidatePair.id)
         .where(
+            CandidatePair.is_active,
+            # Only pairs analysis schedules for the AI. The rule checks also store pairs below the
+            # threshold (left pending, never queued); waiting on those would block approval for
+            # good, even after their findings are dismissed (review B04).
+            CandidatePair.similarity_score >= threshold,
             or_(
                 (CandidatePair.requirement_a_id == requirement.id)
                 & (
@@ -106,7 +115,7 @@ def readiness(db: Session, requirement: Requirement) -> Readiness:
                     (CandidatePair.classification_status != ClassificationStatus.DONE)
                     | CandidatePair.b_version.is_distinct_from(version)
                 ),
-            )
+            ),
         )
         .limit(1)
     )
@@ -171,7 +180,10 @@ def transition(
 ) -> RequirementTransition:
     """Move a requirement to ``target``, or raise (403 not allowed, 409 not now, 400 bad input)."""
     requirement = db.scalar(
-        select(Requirement).where(Requirement.id == requirement_id).with_for_update()
+        select(Requirement)
+        .where(Requirement.id == requirement_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if requirement is None:  # the access layer resolved it a moment ago; defensive
         raise ConflictError("The requirement no longer exists", code="gone")
@@ -233,6 +245,8 @@ def transition(
         created_at=func.clock_timestamp(),
     )
     requirement.state = target
+    if source in IN_BASELINE or target in IN_BASELINE:
+        advance_revision(db, requirement.project_id)
     db.add(record)
     db.add(
         AuditLog(
@@ -270,7 +284,10 @@ def sign_off(
 ) -> Requirement:
     """A compliance reviewer signs off the current text of a protected requirement (FR-21)."""
     requirement = db.scalar(
-        select(Requirement).where(Requirement.id == requirement_id).with_for_update()
+        select(Requirement)
+        .where(Requirement.id == requirement_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if requirement is None:
         raise ConflictError("The requirement no longer exists", code="gone")

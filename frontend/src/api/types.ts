@@ -57,6 +57,17 @@ export interface SignupResponse extends TokenResponse {
   workspace_id: UUID | null;
 }
 
+/** POST /auth/register (ADR-37): the same answer whether or not the address has an account. */
+export interface RegistrationStarted {
+  status: "verification_sent";
+  expires_in_hours: number;
+}
+
+/** GET /auth/signup-options: whether open sign-up (ADR-37) is on. Join codes always work. */
+export interface SignupOptions {
+  open_signup: boolean;
+}
+
 export interface WorkspaceMembership {
   id: UUID;
   name: string;

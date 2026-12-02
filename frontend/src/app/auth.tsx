@@ -16,13 +16,21 @@ import {
   setAccessToken,
   setUnauthorizedHandler,
 } from "../api/client";
-import type { Me, SignupResponse, TokenResponse } from "../api/types";
+import type { Me, RegistrationStarted, SignupResponse, TokenResponse } from "../api/types";
 
 export interface SignupInput {
   email: string;
   password: string;
   full_name: string;
   code: string;
+}
+
+/** Open sign-up (ADR-37): the account, once its e-mail is verified, comes with a new workspace it owns. */
+export interface RegisterInput {
+  email: string;
+  password: string;
+  full_name: string;
+  workspace_name: string;
 }
 
 interface AuthState {
@@ -36,6 +44,10 @@ interface AuthState {
   expired: boolean;
   login: (email: string, password: string) => Promise<void>;
   signup: (input: SignupInput) => Promise<SignupResponse>;
+  /** Step 1: e-mails a verification link. Nobody is signed in yet. */
+  register: (input: RegisterInput) => Promise<RegistrationStarted>;
+  /** Step 2: the link's token creates the account and workspace and signs in. */
+  verifyEmail: (token: string) => Promise<SignupResponse>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -128,13 +140,55 @@ export function AuthProvider({ children, restoreSession = true }: AuthProviderPr
     [start],
   );
 
+  const register = useCallback(
+    (input: RegisterInput) =>
+      apiFetch<RegistrationStarted>("/auth/register", { method: "POST", json: input }),
+    [],
+  );
+
+  const verifyEmail = useCallback(
+    async (token: string) => {
+      const response = await apiFetch<SignupResponse>("/auth/register/verify", {
+        method: "POST",
+        json: { token },
+      });
+      await start(response.access_token);
+      return response;
+    },
+    [start],
+  );
+
   const refreshUser = useCallback(async () => {
     setUser(await apiFetch<Me>("/auth/me"));
   }, []);
 
   const value = useMemo<AuthState>(
-    () => ({ token, user, loading, restoring, expired, login, signup, logout, refreshUser }),
-    [token, user, loading, restoring, expired, login, signup, logout, refreshUser],
+    () => ({
+      token,
+      user,
+      loading,
+      restoring,
+      expired,
+      login,
+      signup,
+      register,
+      verifyEmail,
+      logout,
+      refreshUser,
+    }),
+    [
+      token,
+      user,
+      loading,
+      restoring,
+      expired,
+      login,
+      signup,
+      register,
+      verifyEmail,
+      logout,
+      refreshUser,
+    ],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

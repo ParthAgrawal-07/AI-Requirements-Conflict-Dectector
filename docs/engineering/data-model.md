@@ -45,7 +45,7 @@ columns are gone. See `roles-and-access.md` for how they are used.
 | name / description | varchar(120) / text | |
 | status | `setup` / `active` / `archived` | New projects start in `setup` (FR-103); no analysis until `active` |
 | context_version | int, default 0 | Current confirmed context version (written by the context service, US-60). *Created here rather than in 0011 — see the migration docstring* |
-| similarity_threshold, confidence_threshold | float 0–1 | Defaults 0.75 / 0.5 (team-tunable, US-06) |
+| similarity_threshold, confidence_threshold | float 0–1 | Defaults 0.60 / 0.5 (team-tunable, US-06; similarity 0.60 since migration `0012c`, ADR-34) |
 | llm_budget_monthly_calls | int ≥ 0 | Default 2000 |
 | chat_detection_enabled | bool, default false | Chat text reaches the LLM only if a manager enables it (SX-04) |
 | required_approvals | int 1–3 | Default 1 |
@@ -148,6 +148,7 @@ No context is backfilled: projects that `0004` created as `active` keep `context
 | filename | varchar | Original uploaded filename |
 | format | varchar | pdf / docx / txt / reqif — FR-01 |
 | status | varchar | queued / processing / done / failed — FR-02, US-03 |
+| processing_token, processing_lease_until | UUID, timestamp with time zone, nullable | Identifies the worker claim allowed to commit extraction progress and output (0013) |
 | workspace_id | UUID (FK) | Access scoping — FR-38 |
 | uploaded_by | UUID (FK -> users) | Provenance — FR-05 |
 | uploaded_at | timestamp | |
@@ -193,6 +194,15 @@ No context is backfilled: projects that `0004` created as `active` keep `context
 | requirement_b_id | UUID (FK) | |
 | similarity_score | float | Above configurable threshold — FR-09, FR-10 |
 | generated_at | timestamp | |
+| is_active | boolean | Whether the pair is still part of analysis. Retired pairs keep their finding references (0013). |
+
+### analysis_work_items
+
+| Column | Type | Notes |
+|---|---|---|
+| run_id, kind, subject_id | UUID, varchar, UUID (composite PK) | One item per pair or single check in an analysis run (0013) |
+| outcome | varchar, nullable | done or failed. NULL while pending, including when the run is waiting for budget. |
+| next_dispatch_at | timestamp with time zone, nullable | Expiration of a delivery lease. NULL means the item is ready to dispatch. |
 
 ### findings
 
@@ -225,6 +235,23 @@ No context is backfilled: projects that `0004` created as `active` keep `context
 | at | timestamp | |
 
 *An 8th planned table, `clarifications` (finding_id, question, resolution — FR-22/FR-23), is intentionally kept 1:1 with findings and is described inline in the class diagram in `diagrams.md` rather than repeated here.*
+
+### pending_registrations (migration 0013b, ADR-37)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID (PK) | |
+| email | varchar(320), indexed | Normalised like `users.email`; **not unique** — several attempts may wait for one address |
+| full_name | varchar(200) | |
+| hashed_password | varchar(255) | Argon2, as on `users` |
+| workspace_name | varchar(120) | The workspace created on verification |
+| token_hash | varchar(64), unique | SHA-256 of the single-use link token; the token exists only in the e-mail |
+| expires_at | timestamptz | `EMAIL_VERIFICATION_TTL_HOURS` (default 24) after the request |
+| created_at | timestamptz | |
+
+Open sign-up stores the request here and e-mails a link; no `users` row exists until the link is used. Verifying
+creates the user, a workspace and the Owner membership in one transaction and deletes every row for that address.
+Expired rows are deleted on the next registration. Nothing references this table.
 
 ## 3. Indexing Notes
 

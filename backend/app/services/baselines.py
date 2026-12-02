@@ -18,7 +18,7 @@ Requirements are matched by id, so a renumbered requirement is "changed", not re
 import uuid
 from dataclasses import dataclass, field
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -28,6 +28,15 @@ from app.models import AuditAction, AuditLog, Project, Requirement, RequirementS
 from app.models.baseline import Baseline, BaselineItem
 
 IN_BASELINE = (RequirementState.APPROVED, RequirementState.IMPLEMENTED)
+
+
+def advance_revision(db: Session, project_id: uuid.UUID) -> None:
+    """Advance the FR-64 freshness marker in the transaction that changed the baseline."""
+    db.execute(
+        update(Project)
+        .where(Project.id == project_id)
+        .values(baseline_revision=Project.baseline_revision + 1)
+    )
 
 
 @dataclass(frozen=True)

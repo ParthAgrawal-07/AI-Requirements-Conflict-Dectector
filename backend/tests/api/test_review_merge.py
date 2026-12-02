@@ -78,7 +78,12 @@ class World:
     ) -> Any:
         return self.client.post(
             f"/api/v1/change-requests/{cr['id']}/reviews",
-            json={"decision": decision, **extra},
+            json={
+                "decision": decision,
+                "proposal_revision": cr["proposal_revision"],
+                "base_version": cr["base_version"],
+                **extra,
+            },
             headers=headers_for(user),
         )
 
@@ -227,6 +232,9 @@ def test_editing_the_proposal_dismisses_earlier_approvals(w: World) -> None:
     )
 
     assert edited.json()["proposal_revision"] == 2 and edited.json()["status"] == "open"
+    stale_review = w.review(cr, w.owner)
+    assert stale_review.status_code == 409
+    assert stale_review.json()["error"]["code"] == "review_revision_changed"
     assert by_other.status_code == 403
     reviews = w.client.get(
         f"/api/v1/change-requests/{cr['id']}/reviews", headers=headers_for(w.dev)
@@ -379,6 +387,37 @@ def test_a_merged_deprecation_deprecates(w: World) -> None:
     assert transition is not None and transition.to_state is RequirementState.DEPRECATED
 
 
+def test_an_edit_cannot_bring_back_an_unfilled_placeholder(w: World) -> None:
+    """Review B12: creation refuses ``[TBD — confirm]``; a later edit must too."""
+    cr = w.propose()
+    edited = w.client.patch(
+        f"/api/v1/change-requests/{cr['id']}",
+        json={"proposed_body": "Sessions shall expire after [TBD — confirm] of inactivity."},
+        headers=headers_for(w.dev),
+    )
+    assert (edited.status_code, edited.json()["error"]["code"]) == (400, "tbd_unfilled")
+
+
+def test_a_deprecation_leaves_competing_changes_unmergeable(w: World) -> None:
+    """Review B05: deprecating keeps the version number, so the competing modification must not
+    turn approved again on its refresh, nor merge into the deprecated requirement."""
+    competing = w.propose(w.other, proposed_body="Sessions end after 12 minutes.")
+    w.checks(competing)
+    w.review(competing, w.owner)
+    deprecation = w.propose(kind="deprecate", proposed_body=None, reason="Replaced by REQ-090")
+    w.checks(deprecation)
+    w.review(deprecation, w.owner)
+    assert w.merge(deprecation).status_code == 200
+
+    refreshed = w.client.get(
+        f"/api/v1/change-requests/{competing['id']}", headers=headers_for(w.owner)
+    ).json()
+    merged = w.merge(competing)
+
+    assert refreshed["status"] == "needs_update"
+    assert merged.status_code == 409 and merged.json()["error"]["code"] == "target_retired"
+
+
 def test_withdraw_and_close(w: World) -> None:
     mine, theirs = w.propose(), w.propose(w.other, proposed_body="Sessions end after 12 minutes.")
     not_mine = w.client.post(
@@ -426,3 +465,24 @@ def test_version_history_is_for_members_only(w: World, make_user: Callable[..., 
     url = f"/api/v1/requirements/{w.req.id}/versions"
     assert w.client.get(url, headers=headers_for(w.dev)).status_code == 200
     assert w.client.get(url, headers=headers_for(outsider)).status_code == 404
+
+
+def test_direct_approval_makes_existing_consequence_checks_stale(
+    w: World,
+    make_requirement: Callable[..., Requirement],
+) -> None:
+    change = w.propose()
+    w.checks(change)
+    assert "checks_pending" not in w.agreement(change)
+    requirement = make_requirement(
+        "Reports shall include a timestamp.",
+        state=RequirementState.UNDER_REVIEW,
+        single_checked_version=1,
+    )
+    approved = w.client.patch(
+        f"/api/v1/requirements/{requirement.id}",
+        headers=headers_for(w.owner),
+        json={"state": "Approved", "version": 1},
+    )
+    assert approved.status_code == 200, approved.text
+    assert "checks_pending" in w.agreement(change)

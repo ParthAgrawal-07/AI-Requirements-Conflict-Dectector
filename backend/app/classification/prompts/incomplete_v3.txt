@@ -1,0 +1,27 @@
+## Incomplete
+
+The words are clear, but the requirement leaves open a fact that decides what to build or how to test it, and
+nothing in the requirement or the project context supplies it.
+
+The missing fact is one of the requirement's *own* parameters:
+
+- who: the recipient, the actor or the approver ("send a reminder about the invoice" — to whom?);
+- when: the trigger, the deadline or the period ("archive old orders" — older than what?);
+- which: the members of a set the requirement names but does not list ("accept several payment methods");
+- how much or how often: a limit, unit, interval or measurement window ("resend unconfirmed orders" — how often?);
+- a rule the requirement points to but never states ("discounts follow the pricing policy" — which policy?).
+
+List each one in `missing_information`, as a short noun phrase a person can answer ("the recipient of the reminder").
+
+**Not missing** — these belong to design and later documents, so they never make a requirement Incomplete:
+
+- which fields a record or report contains, where it is kept, its format or retention, unless the requirement itself
+  raises that question;
+- how a named feature or standard is implemented: its flows, protocols, options, screens or layout;
+- the choice of *one* item of a well-known kind ("invoices shall be downloadable as a spreadsheet file", "each
+  receipt shall carry a scannable code"): any reasonable choice satisfies the requirement and can be tested. A *set*
+  the requirement names but does not list ("several payment methods") is still missing its members;
+- error handling, edge cases and rationale that the requirement is right to leave to a later stage.
+
+A capability stated at the usual level of an SRS ("the system shall support barcode scanning", "every cancelled order
+shall be recorded") is complete. If a vague word causes the problem, the category is Ambiguous instead.

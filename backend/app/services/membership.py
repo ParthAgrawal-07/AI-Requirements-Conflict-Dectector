@@ -450,6 +450,10 @@ def set_project_role(
         if not WORKSPACE_LEVEL_ONLY_PERMISSIONS.isdisjoint(role.permission_names):
             raise ConflictError("Ownership cannot be granted for a single project")
         _ensure_may_assign(ctx, role)
+    elif member is not None and member.role_override_id is not None:
+        # Clearing an override hands back the workspace role, which is a grant like any other:
+        # otherwise an Admin limited to Project Manager here could clear their own override.
+        _ensure_may_assign(ctx, membership.role)
 
     new_override = role.id if role else None
     if member is None:

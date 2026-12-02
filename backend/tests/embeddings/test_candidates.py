@@ -1,5 +1,6 @@
-"""Candidate pairs (Heet — US-05, FR-09, FR-10): top-k neighbours above the threshold, stored once,
-never re-classified for unchanged versions, and never across projects."""
+"""Candidate pairs (Heet — US-05, FR-09, FR-10; ADR-35): top-k neighbours above the threshold plus
+the nearest-neighbour and lexical signals, stored once, never re-classified for unchanged versions,
+and never across projects."""
 
 import threading
 import time
@@ -11,7 +12,12 @@ from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
 from app.core.celery_app import celery_app
-from app.embeddings.candidates import _insert_new_pairs, generate_candidates
+from app.embeddings.candidates import (
+    SIMILARITY_ONLY,
+    Signals,
+    _insert_new_pairs,
+    generate_candidates,
+)
 from app.embeddings.model import HashingEmbedder
 from app.embeddings.store import embed_document
 from app.embeddings.tasks import generate_candidates_task
@@ -70,7 +76,7 @@ def test_similar_requirements_become_one_canonical_pending_pair(
 ) -> None:
     a, b, _ = add_document(project, TIMEOUT_A, TIMEOUT_B, UNRELATED)
 
-    result = generate_candidates(db_session, project.id, threshold=0.3)
+    result = generate_candidates(db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY)
 
     (pair,) = pairs(db_session)
     assert (pair.requirement_a_id, pair.requirement_b_id) == CandidatePair.ordered(a.id, b.id)
@@ -84,9 +90,10 @@ def test_the_threshold_and_k_limit_the_pairs(
 ) -> None:
     add_document(project, TIMEOUT_A, TIMEOUT_B, UNRELATED)
 
-    assert generate_candidates(db_session, project.id, threshold=0.99).pending == []
+    strict = generate_candidates(db_session, project.id, threshold=0.99, signals=SIMILARITY_ONLY)
+    assert strict.pending == []
     assert pairs(db_session) == []
-    loose = generate_candidates(db_session, project.id, threshold=-1, k=1)
+    loose = generate_candidates(db_session, project.id, threshold=-1, k=1, signals=SIMILARITY_ONLY)
     assert 1 <= len(loose.pending) <= 3  # every requirement keeps only its best neighbour
 
 
@@ -94,18 +101,18 @@ def test_an_unchanged_classified_pair_is_not_sent_again_but_an_edited_one_is(
     db_session: Session, project: Project, add_document: Callable[..., list[Requirement]]
 ) -> None:
     a, b, _ = add_document(project, TIMEOUT_A, TIMEOUT_B, UNRELATED)
-    generate_candidates(db_session, project.id, threshold=0.3)
+    generate_candidates(db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY)
     (pair,) = pairs(db_session)
     pair.classification_status = ClassificationStatus.DONE
     pair.a_version, pair.b_version = 1, 1
     db_session.commit()
 
-    again = generate_candidates(db_session, project.id, threshold=0.3)
+    again = generate_candidates(db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY)
     assert again.pending == [] and again.unchanged == 1
 
     b.current_version = 2  # the text changed through a merged change request (S4)
     db_session.commit()
-    edited = generate_candidates(db_session, project.id, threshold=0.3)
+    edited = generate_candidates(db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY)
     assert edited.pending == [pair.id] and edited.reopened == 1
     db_session.refresh(pair)
     assert pair.classification_status is ClassificationStatus.PENDING
@@ -292,3 +299,144 @@ def test_a_pair_still_waiting_to_be_classified_stays_pending_without_a_reopen(
 
     assert again.pending == first.pending
     assert again.created == 0 and again.reopened == 0
+
+
+def test_edited_pair_below_threshold_no_longer_blocks_approval(
+    db_session: Session,
+    project: Project,
+    add_document: Callable[..., list[Requirement]],
+) -> None:
+    from app.services.lifecycle import readiness
+
+    a, _ = add_document(project, TIMEOUT_A, TIMEOUT_B)
+    # Readiness only waits on pairs at or above the project's threshold (review B04).
+    project.similarity_threshold = 0.3
+    generate_candidates(db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY)
+    (pair,) = pairs(db_session)
+    pair.classification_status = ClassificationStatus.DONE
+    pair.a_version = pair.b_version = 1
+    a.current_version = a.single_checked_version = 2
+    db_session.commit()
+    assert not readiness(db_session, a).analysis_current
+
+    result = generate_candidates(
+        db_session, project.id, requirement_ids=[a.id], threshold=1.0, signals=SIMILARITY_ONLY
+    )
+
+    assert not result.pending
+    assert not pair.is_active and db_session.get(CandidatePair, pair.id) is not None
+    assert readiness(db_session, a).analysis_current
+    assert generate_candidates(
+        db_session, project.id, threshold=0.3, signals=SIMILARITY_ONLY
+    ).pending == [pair.id]
+    assert pair.is_active
+
+
+# ── ADR-35: signals beyond similarity ────────────────────────────────────────────────────────
+LOCK = "The system shall lock an account after five failed login attempts."
+LOCK_EMAIL = "When an account is locked, the system shall email the account owner."
+ENCRYPTED = "Card numbers shall be encrypted at rest."
+PLAINTEXT = "Card numbers shall be kept in plaintext for refunds."
+PLAINTEXT_ELSEWHERE = "Log files shall be readable in plaintext."
+NOTHING_ELSE = Signals(nearest_floor=0, lexical_top=0, lexical_min_shared=1, opposed_concepts=False)
+
+
+def ids_of(db: Session) -> set[tuple[uuid.UUID, uuid.UUID]]:
+    return {(p.requirement_a_id, p.requirement_b_id) for p in pairs(db)}
+
+
+def test_defaults_come_from_the_candidate_settings() -> None:
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    assert Signals.from_settings() == Signals(
+        nearest_floor=settings.candidate_nearest_floor,
+        lexical_top=settings.candidate_lexical_top,
+        lexical_min_shared=settings.candidate_lexical_min_shared,
+        opposed_concepts=settings.candidate_opposed_concepts,
+        handoff=settings.candidate_handoff,
+    )
+
+
+def test_the_nearest_floor_pairs_neighbours_below_the_threshold(
+    db_session: Session, project: Project, add_document: Callable[..., list[Requirement]]
+) -> None:
+    a, b, c = add_document(project, TIMEOUT_A, TIMEOUT_B, UNRELATED)
+    floor = Signals(nearest_floor=1, lexical_top=0, lexical_min_shared=1, opposed_concepts=False)
+
+    generate_candidates(db_session, project.id, threshold=0.99, signals=floor)
+
+    found = ids_of(db_session)
+    assert CandidatePair.ordered(a.id, b.id) in found  # each other's nearest
+    assert all(c.id in pair for pair in found - {CandidatePair.ordered(a.id, b.id)})
+    assert all(-1 <= p.similarity_score <= 1 for p in pairs(db_session))
+
+
+def test_shared_rare_terms_pair_what_the_threshold_misses(
+    db_session: Session, project: Project, add_document: Callable[..., list[Requirement]]
+) -> None:
+    lock, email, _ = add_document(project, LOCK, LOCK_EMAIL, UNRELATED)
+    terms = Signals(nearest_floor=0, lexical_top=1, lexical_min_shared=2, opposed_concepts=False)
+
+    assert (
+        generate_candidates(db_session, project.id, threshold=0.99, signals=NOTHING_ELSE).pending
+        == []
+    )
+    generate_candidates(db_session, project.id, threshold=0.99, signals=terms)
+
+    (pair,) = pairs(db_session)  # "account" and "lock" shared; the invoice text shares nothing
+    assert (pair.requirement_a_id, pair.requirement_b_id) == CandidatePair.ordered(
+        lock.id, email.id
+    )
+    assert pair.similarity_score < 0.99  # the cosine is stored even though it did not select
+
+
+def test_opposed_concepts_about_a_shared_term_are_paired(
+    db_session: Session, project: Project, add_document: Callable[..., list[Requirement]]
+) -> None:
+    encrypted, plaintext, _ = add_document(project, ENCRYPTED, PLAINTEXT, PLAINTEXT_ELSEWHERE)
+    opposed = Signals(nearest_floor=0, lexical_top=0, lexical_min_shared=1, opposed_concepts=True)
+
+    generate_candidates(db_session, project.id, threshold=0.99, signals=opposed)
+
+    assert ids_of(db_session) == {CandidatePair.ordered(encrypted.id, plaintext.id)}
+
+
+def test_a_hand_off_pairs_a_requirement_with_what_it_uses(
+    db_session: Session, project: Project, add_document: Callable[..., list[Requirement]]
+) -> None:
+    store, send, _ = add_document(
+        project,
+        "The shop shall store a delivery email address for every customer.",
+        "The shop shall email a dispatch notice to the customer.",
+        UNRELATED,
+    )
+    handoff = Signals(
+        nearest_floor=0, lexical_top=0, lexical_min_shared=1, opposed_concepts=False, handoff=True
+    )
+
+    assert (
+        generate_candidates(db_session, project.id, threshold=0.99, signals=NOTHING_ELSE).pending
+        == []
+    )
+    generate_candidates(db_session, project.id, threshold=0.99, signals=handoff)
+
+    assert ids_of(db_session) == {CandidatePair.ordered(store.id, send.id)}
+
+
+def test_lexical_pairs_skip_rejected_requirements_and_other_projects(
+    db_session: Session,
+    make_project: Callable[..., Project],
+    add_document: Callable[..., list[Requirement]],
+) -> None:
+    first, second = make_project(), make_project()
+    (lock,) = add_document(first, LOCK)
+    (rejected,) = add_document(first, LOCK_EMAIL)
+    rejected.state = RequirementState.REJECTED
+    add_document(second, LOCK_EMAIL)
+    db_session.commit()
+    every = Signals(nearest_floor=5, lexical_top=5, lexical_min_shared=1, opposed_concepts=True)
+
+    assert generate_candidates(db_session, first.id, threshold=-1, signals=every).pending == []
+    assert pairs(db_session) == []
+    assert lock.id  # the only live requirement of its project has nobody to pair with

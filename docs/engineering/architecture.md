@@ -32,6 +32,8 @@ Analysis runs as asynchronous jobs (Celery + Redis) so no HTTP request blocks on
 14. Audit entry (IDs and actions, never text)               [FR-36, NFR-13]
 ```
 
+Document extraction uses a lease and a claim token to prevent concurrent deliveries from replacing the same output. Analysis persists each pair or single check in PostgreSQL before dispatch. Celery Beat retries missing deliveries, and the run counts each item once.
+
 ### 1.2 Collaboration path
 
 ```
@@ -45,6 +47,8 @@ Composer (EARS, live lint, similar hints, pre-flight)   [FR-81–FR-83]
   → reviewers from decision rules; merge by agreement   [FR-65, FR-98, FR-100]
   → new version, baseline revision +1, map updated, owners notified
 ```
+
+Reviews carry the proposal revision and base version displayed to the reviewer. Baseline imports, approvals, implementation transitions and merges advance the project revision, which invalidates consequence reports computed against an earlier baseline.
 
 ### 1.3 Updated SRS
 
@@ -117,4 +121,4 @@ Full list in `decision-log.md`.
 - NFR-01, NFR-04, NFR-25, NFR-26 (analysis time and concurrency) drive the async job queue, with live analysis on a separate high-priority queue.
 - NFR-24 and NFR-32 (messages within 1 s, map deltas within 2 s at p95) drive WebSocket push with Redis pub/sub and 250 ms delta batching.
 - NFR-11, NFR-27, NFR-35 (membership-checked access on every request and subscription, socket closure on removal, hashed rate-limited join codes) keep authorisation inside `app/core/` and `app/services/access.py`.
-- NFR-28 and NFR-38 (LLM budget, SRS generation cost) drive the `BudgetGuard`, the result cache and one LLM call per narrative section.
+- NFR-28 and NFR-38 (LLM budget, SRS generation cost) drive the `BudgetGuard`, the result cache, one LLM call per narrative section and one call per group of candidate pairs sharing a requirement (one vs many, ADR-34).

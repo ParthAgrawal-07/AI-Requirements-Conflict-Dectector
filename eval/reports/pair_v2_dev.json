@@ -1,0 +1,104 @@
+{
+  "prompt_version": "v2",
+  "split": "dev",
+  "similarity_threshold": 0.7,
+  "candidates": 46,
+  "llm_calls": 46,
+  "failed_items": 0,
+  "scores": {
+    "Conflicting": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "Duplicate": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 2,
+      "precision": 1.0,
+      "recall": 0.818,
+      "f1": 0.9
+    },
+    "Dependent": {
+      "tp": 3,
+      "fp": 3,
+      "fn": 3,
+      "precision": 0.5,
+      "recall": 0.5,
+      "f1": 0.5
+    },
+    "dependent_direction_correct": "2/3",
+    "macro_f1": 0.8,
+    "confusion": {
+      "None->None": 19,
+      "None->Dependent": 2,
+      "Duplicate->Duplicate": 9,
+      "Conflicting->Conflicting": 8,
+      "Duplicate->Dependent": 1,
+      "Dependent->Dependent": 3,
+      "Dependent->None": 3,
+      "Duplicate->None": 1
+    }
+  },
+  "errors": [
+    {
+      "style": "document",
+      "pair": "REQ-001/REQ-010",
+      "truth": "None",
+      "predicted": "Dependent",
+      "direction": null,
+      "dir": "B_depends_on_A"
+    },
+    {
+      "style": "document",
+      "pair": "REQ-005/REQ-019",
+      "truth": "Duplicate",
+      "predicted": "Dependent",
+      "direction": "A_depends_on_B",
+      "dir": "B_depends_on_A"
+    },
+    {
+      "style": "document",
+      "pair": "REQ-040/REQ-050",
+      "truth": "Dependent",
+      "predicted": "None",
+      "direction": "B_depends_on_A",
+      "dir": null
+    },
+    {
+      "style": "post",
+      "pair": "P-02/P-18",
+      "truth": "None",
+      "predicted": "Dependent",
+      "direction": null,
+      "dir": "B_depends_on_A"
+    },
+    {
+      "style": "post",
+      "pair": "P-09/P-32",
+      "truth": "Duplicate",
+      "predicted": "None",
+      "direction": "B_depends_on_A",
+      "dir": null
+    },
+    {
+      "style": "post",
+      "pair": "P-16/REQ-019",
+      "truth": "Dependent",
+      "predicted": "None",
+      "direction": "A_depends_on_B",
+      "dir": null
+    },
+    {
+      "style": "post",
+      "pair": "P-18/REQ-034",
+      "truth": "Dependent",
+      "predicted": "None",
+      "direction": "A_depends_on_B",
+      "dir": null
+    }
+  ]
+}

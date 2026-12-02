@@ -4,7 +4,8 @@
 touches: every *directly* affected requirement (``app.consequences.impact``) plus the nearest
 neighbours of the proposed text by embedding, at most ``MAX_PROBES`` in all, and once on its own
 for ambiguous or missing wording. It uses Keval's pure ``Classifier`` with the project's context
-pack, so each comparison is one LLM call counted against the project's budget. Without a model,
+pack: all the comparisons go in **one** LLM call (``classify_against``, NFR-28) and the wording
+check in a second, both counted against the project's budget. Without a model,
 over budget, or when a reply stays invalid, the comparison is recorded as not done and the delta
 lists it under *must re-run*: a check never pretends to have run.
 
@@ -31,7 +32,7 @@ from typing import Literal
 from sqlalchemy.orm import Session
 
 from app.classification.budget import BudgetExceededError
-from app.classification.classifier import Classifier
+from app.classification.classifier import Classifier, GroupOutcome
 from app.classification.context_pack import ContextPackBuilder
 from app.classification.llm_client import (
     LLMClient,
@@ -140,37 +141,35 @@ def probe(
     pack = ContextPackBuilder(db).build(project, query_text=text)
     classifier = Classifier(llm)
     proposed = RequirementInput(id=label(requirement), text=text)
-    out_of_budget = False
-    for target in targets:
-        if out_of_budget:
-            result.pairs.append(Outcome(target.id, label(target), "budget"))
+    before = llm.calls
+    try:  # NFR-28: the proposed text against every target in one call
+        group = classifier.classify_against(
+            proposed,
+            [RequirementInput(id=label(t), text=t.body) for t in targets],
+            pack=pack,
+            project_id=project.id,
+        )
+    except (BudgetExceededError, LLMRefusedError) as error:
+        group = GroupOutcome(unanswered=list(range(len(targets))), stopped=error)
+    # Unavailable too: the unanswered comparisons are saved as failed, saying to re-run, instead of
+    # the task dying with no report and the Checks tab waiting forever.
+    if group.unanswered and not isinstance(group.stopped, BudgetExceededError):
+        logger.warning(
+            "Probe of %s: %d of %d comparisons failed",
+            change_request.id,
+            len(group.unanswered),
+            len(targets),
+        )
+    out_of_budget = isinstance(group.stopped, BudgetExceededError)
+    for index, target in enumerate(targets):
+        output = group.results.get(index)
+        if output is None:
+            state: ProbeState = "budget" if out_of_budget else "failed"
+            result.pairs.append(Outcome(target.id, label(target), state))
             continue
-        try:
-            output = classifier.classify_pair(
-                proposed,
-                RequirementInput(id=label(target), text=target.body),
-                pack=pack,
-                project_id=project.id,
-            )
-        except BudgetExceededError:
-            out_of_budget = True
-            result.pairs.append(Outcome(target.id, label(target), "budget"))
-            continue
-        except (LLMOutputError, LLMRefusedError, LLMUnavailableError) as error:
-            # Unavailable too: the report is still saved, saying to re-run, instead of the task
-            # dying with no report and the Checks tab waiting forever.
-            logger.warning(
-                "Probe of %s against %s failed: %s",
-                change_request.id,
-                target.id,
-                type(error).__name__,
-            )
-            result.llm_calls += 1
-            result.pairs.append(Outcome(target.id, label(target), "failed"))
-            continue
-        result.llm_calls += 1
         category = output.category if output.is_issue else None
         result.pairs.append(Outcome(target.id, label(target), "done", category, output.confidence))
+    result.llm_calls += llm.calls - before
     if out_of_budget:
         result.single = Outcome(None, None, "budget")
         return result

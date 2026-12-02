@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Base path** | `/api/v1` |
-| **Auth** | Bearer JWT (FR-37) on every endpoint except `/auth/login`, `/auth/signup`, `/auth/refresh` and `/auth/logout`. Every route also declares the **permission** it needs (`roles-and-access.md`) |
+| **Auth** | Bearer JWT (FR-37) on every endpoint except `/auth/login`, `/auth/signup`, `/auth/register`, `/auth/register/verify`, `/auth/signup-options`, `/auth/refresh` and `/auth/logout`. Every route also declares the **permission** it needs (`roles-and-access.md`) |
 | **Status** | 183 HTTP operations and the `/ws` WebSocket are implemented on `main` (`57d7906`); the full list is generated in [Appendix A](#appendix-a--every-implemented-operation). Section 0 details the Sprint 0–1 endpoints; sections 1+ are the original design and may differ from the code, which wins. The live schema is at `/docs` on a running backend |
 
 ---
@@ -19,6 +19,9 @@
 |---|---|---|---|
 | `POST /auth/login` | public | Authenticate, issue JWT | US-19 |
 | `POST /auth/signup` | public (+ a join code) | Create an account **with a join code**; rate-limited | US-19 |
+| `POST /auth/register` | public (404 unless `OPEN_SIGNUP_ENABLED`) | Open sign-up, step 1: e-mail a verification link; rate-limited | ADR-37, FR-43 |
+| `POST /auth/register/verify` | public (the e-mailed token; 404 unless `OPEN_SIGNUP_ENABLED`) | Step 2: create the account and a **new workspace it owns**, sign in | ADR-37, FR-43 |
+| `GET /auth/signup-options` | public | `{ "open_signup": bool }` — whether the sign-in screen offers "Create account" | ADR-37 |
 | `POST /auth/refresh` | refresh cookie | Silent re-login: a new access token, and a rotated cookie | US-19 |
 | `POST /auth/logout` | refresh cookie (optional) | Revoke this browser's session and clear the cookie | US-19 |
 | `GET /auth/me` | signed in | The user and every workspace they belong to, with their role in each | US-19, US-24 |
@@ -40,6 +43,14 @@
 no longer exist; documents belong to a project, and requirements are listed per project
 (`GET /projects/{p}/requirements?document_id=`). `GET /documents/{id}` is unchanged apart from new fields.
 
+### `POST /auth/login`  *(US-19)*
+
+OAuth2 password form (`username` = e-mail). One answer, `401 invalid_credentials`, for an unknown e-mail, a wrong
+password and a deactivated account. `429 too_many_requests` with `Retry-After` after 10 attempts per minute per e-mail
+(`LOGIN_ATTEMPTS_PER_MINUTE`) or 30 per client address (`LOGIN_IP_ATTEMPTS_PER_MINUTE`, NFR-35); attempts are counted
+before the password is checked, so a correct password past the limit is refused too. A password longer than 128
+characters is refused without being hashed.
+
 ### `POST /auth/signup`  *(US-19)*
 
 ```
@@ -58,6 +69,34 @@ endpoint cannot be used to find out which e-mails are registered (existing users
 instead); `429 too_many_requests` with `Retry-After` (5 attempts per minute per client address and per e-mail —
 `SIGNUP_ATTEMPTS_PER_MINUTE`; behind a reverse proxy set `TRUSTED_PROXY_HOPS`). If Redis is unreachable the limit
 falls back to a per-process counter instead of failing sign-up.
+
+### Open sign-up with e-mail verification: `POST /auth/register`, `POST /auth/register/verify`  *(ADR-37, FR-43)*
+
+Both answer **`404 not_found`** unless the deployment sets `OPEN_SIGNUP_ENABLED=true`.
+
+```
+POST /auth/register
+Request:  { "email", "password" /* >= 12 chars */, "full_name", "workspace_name" /* 1-120 chars */ }
+Response 202: { "status": "verification_sent", "expires_in_hours": 24 }
+
+POST /auth/register/verify
+Request:  { "token" }            /* from the link {APP_BASE_URL}/verify-email?token=... */
+Response 201: same shape as POST /auth/signup, with "join_status": "joined" and the new "workspace_id"
+              + Set-Cookie: rcd_refresh (signed in)
+```
+
+`/register` creates **no account**. It stores a pending registration and e-mails a single-use link valid for
+`EMAIL_VERIFICATION_TTL_HOURS` (default 24). The answer is the same `202` whether or not the address already has an
+account; an existing address is e-mailed a "sign in instead" note, not a link. Errors: `400 weak_password`, `422` for a
+blank name, `429 too_many_requests` (shares the per-address and per-e-mail budget of `POST /auth/signup`).
+
+`/register/verify` creates the user, the workspace and the user's **Owner** membership in one transaction (audited as
+`workspace_created`); the user is never a platform admin and never joins an existing workspace. Errors:
+`400 verification_invalid` (unknown, used or expired link: one answer for all three), `400 signup_refused` if the
+address got an account another way in the meantime, `429` per client address (`LOGIN_IP_ATTEMPTS_PER_MINUTE`).
+
+`GET /auth/signup-options` → `{ "open_signup": true | false }` (public): the SPA shows the "Create account" tab only
+when it is true. Join codes work either way.
 
 ### Refresh cookie: `POST /auth/refresh`, `POST /auth/logout`  *(US-19)*
 
@@ -179,12 +218,12 @@ from the baseline (`deprecate`). It records `base_version`, the version the prop
 
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `PATCH /change-requests/{id}` | `rcr.open`, proposer only | `{proposed_body?, reason?, rebase?, open?}`: a new proposal revision (earlier approvals are dismissed), write it against the current version, or open a draft |
+| `PATCH /change-requests/{id}` | `rcr.open`, proposer only | `{proposed_body?, reason?, rebase?, open?}`: a new proposal revision (earlier approvals are dismissed), write it against the current version, or open a draft. An unfilled `[TBD — confirm]` returns 400 `tbd_unfilled` |
 | `GET /change-requests/{id}/reviews` | `view` | `{requests, reviews}`: who was asked and why, every review with its inline comments, `dismissed` when given on an earlier revision or base |
-| `POST /change-requests/{id}/reviews` | `rcr.review` | `{decision: approve\|request_changes\|comment, rationale?, comments?}`; `request_changes` needs a rationale, and a proposer cannot approve their own request (403) |
+| `POST /change-requests/{id}/reviews` | `rcr.review` | `{decision: approve\|request_changes\|comment, proposal_revision, base_version, rationale?, comments?}`; `request_changes` needs a rationale, and a proposer cannot approve their own request (403). A changed proposal or base returns 409 `review_revision_changed`. |
 | `POST /change-requests/{id}/reviewers` | `rcr.open`; the proposer, or a holder of `rcr.merge` | `{reviewer_id}`: ask another member |
 | `GET /change-requests/{id}/agreement` | `view` | `{mergeable, unmet: [{code, message}]}`: the merge box |
-| `POST /change-requests/{id}/merge` | `rcr.merge` | `{accepted_risk_reason?}`; `409 merge_blocked` with the unmet conditions in `details` |
+| `POST /change-requests/{id}/merge` | `rcr.merge` | `{accepted_risk_reason?}`; `409 merge_blocked` with the unmet conditions in `details`; `409 target_retired` when the requirement was deprecated or rejected since |
 | `POST /change-requests/{id}/close` | `rcr.merge` | `{reason}`: closed without merging |
 | `POST /change-requests/{id}/withdraw` | proposer only | Withdrawn by its author |
 
@@ -299,6 +338,13 @@ default 50), `offset`. Response: `{ "items": [...], "total", "limit", "offset" }
   "state", "origin", "owner_id" /* null = unassigned */, "owner_name" }
 ```
 
+**Dashboard filters on the lists (FR-28, code review B16).** This list and `…/findings`, `…/change-requests` and
+`…/issues` also accept the dashboard's requirement filters — `req_type`, `group`, `owner`, `state` (requirement
+state), `priority` — applied with the same queries as `GET /projects/{p}/analytics`, so a dashboard number and the
+list it opens hold the same rows. Findings also take `include_dismissed=true` (the dashboard counts dismissed
+findings); change requests take `open=true` (open, needs update, approved) and `risk=low|medium|high|unknown` (their
+latest consequence report); issues take `auto=true`.
+
 An empty list is a normal response: check the document's `status` / `error_message` to explain it. The "issue
 badges" of the US-04 card arrive with the issues tables (Sprint 4).
 
@@ -341,6 +387,12 @@ Response 403: finding involves a protected requirement and the caller lacks
               `protected.signoff` (DR-05)
 ```
 
+### Change request edits and merges  *(implemented — US-33, FR-98)*
+
+Editing a request (`PATCH /change-requests/{id}`) refuses an unfilled `[TBD — confirm]` with 400 `tbd_unfilled`, as
+creation does; merging checks it again (B12). `POST /change-requests/{id}/merge` answers 409 `target_retired` when the
+requirement was deprecated or rejected in the meantime, and such requests stay `needs_update` (B05).
+
 ## 3. Deferred (Post-MVP) API Surface
 
 US-20 calls for a documented, versioned, public REST API for third-party consumers with configurable per-consumer rate limits (FR-40). This is explicitly deferred beyond the semester MVP — the 10 endpoints above are for the product's own frontend only, not a public integration surface.
@@ -350,6 +402,13 @@ US-20 calls for a documented, versioned, public REST API for third-party consume
 - All endpoints return a consistent `{ "error": { "code", "message", "request_id" } }` body on failure (`details` is added on 422). `request_id` matches the `X-Request-ID` response header — quote it when reporting a problem.
 - LLM classification failures retry up to 3x with exponential backoff (NFR-07) before the finding is marked failed rather than silently dropped.
 - Validation errors (Pydantic) return 422 with per-field detail.
+- Responses over 1 KiB are gzip-compressed when the client sends `Accept-Encoding: gzip`.
+- `GET /projects/{p}/graph` is built once per `graph_revision` and served from Redis to every viewer (ADR-32).
+- Any request body other than a document upload is capped at 2 MiB: `413 payload_too_large`.
+- Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`
+  and a `Content-Security-Policy` that allows nothing (the API never serves pages; `/docs` is exempt in development).
+  `/api/*` responses are `Cache-Control: no-store` unless the route sets its own policy. Staging and production add
+  `Strict-Transport-Security`.
 
 ## Appendix A — Every Implemented Operation
 

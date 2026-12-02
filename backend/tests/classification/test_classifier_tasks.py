@@ -135,3 +135,64 @@ def test_single_requirement_classification_validates_the_details() -> None:
     )
 
     assert output.vague_terms == ["quickly"]
+
+
+# ── ADR-35: Dependent only on pairs the similarity signal selected ────────────────────────────
+def _dependent_reply() -> str:
+    return json.dumps(
+        {
+            "category": "Dependent",
+            "confidence": 0.9,
+            "rationale": "REQ-2 acts on the state REQ-1 creates.",
+            "dependency_direction": "B_depends_on_A",
+            "evidence": [],
+        }
+    )
+
+
+@pytest.mark.parametrize(("similarity", "stored"), [(0.45, False), (0.6, True), (0.9, True)])
+def test_a_dependent_verdict_stands_only_at_the_similarity_threshold(
+    db_session: Session, pair: CandidatePair, project: Project, similarity: float, stored: bool
+) -> None:
+    project.similarity_threshold = 0.6
+    pair.similarity_score = similarity  # 0.45: reached only by the nearest or lexical signals
+    db_session.commit()
+
+    finding = classify_candidate_pair(
+        db_session, pair.id, LLMClient(FakeTransport([_dependent_reply()]))
+    )
+
+    assert (finding is not None) is stored
+    db_session.refresh(pair)
+    assert pair.classified_at is not None  # classified either way: never sent again (G1)
+
+
+def test_conflicts_below_the_threshold_are_kept(
+    db_session: Session, pair: CandidatePair, project: Project
+) -> None:
+    project.similarity_threshold = 0.6
+    pair.similarity_score = 0.45
+    db_session.commit()
+
+    finding = classify_candidate_pair(
+        db_session, pair.id, LLMClient(FakeTransport([_reply("Conflicting")]))
+    )
+
+    assert finding is not None and finding.category is FindingCategory.CONFLICTING
+
+
+def test_gate_dependent_touches_only_low_similarity_dependent_verdicts() -> None:
+    from app.classification.classifier import gate_dependent
+    from app.classification.schemas import PairClassificationOutput
+
+    dependent = PairClassificationOutput.model_validate_json(_dependent_reply())
+    conflict = PairClassificationOutput.model_validate_json(_reply("Conflicting"))
+
+    dropped = gate_dependent(dependent, 0.5, 0.6)
+    assert (dropped.category, dropped.dependency_direction, dropped.is_issue) == (
+        "None",
+        None,
+        False,
+    )
+    assert gate_dependent(dependent, 0.6, 0.6) == dependent
+    assert gate_dependent(conflict, 0.1, 0.6) == conflict

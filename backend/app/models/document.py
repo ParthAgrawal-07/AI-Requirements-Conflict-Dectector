@@ -64,6 +64,9 @@ class Document(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # Where the API stored the file for the worker to read (shared volume / object store key).
     storage_path: Mapped[str] = mapped_column(String(1024))
 
+    processing_token: Mapped[uuid.UUID | None]
+    processing_lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     status: Mapped[DocumentStatus] = mapped_column(
         enum_column(DocumentStatus, "document_status"),
         default=DocumentStatus.QUEUED,

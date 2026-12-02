@@ -6,9 +6,10 @@
 // refreshes all of it with one prefix (app/socket.ts).
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { apiFetch } from "../../api/client";
+import { ApiError, apiFetch } from "../../api/client";
 import type { Page, RequirementState, UUID } from "../../api/types";
 import type { BadgeTone } from "../../components/Badge";
+import type { DrillScope } from "../dashboard/drilldown";
 
 export interface UserRef {
   id: UUID;
@@ -195,15 +196,22 @@ export interface Checks {
 export interface ChangeRequestFilters {
   status?: ChangeStatus;
   requirement?: UUID;
+  /** A dashboard risk card (FR-28): open ones (open, needs update, approved) by latest risk. */
+  open?: boolean;
+  risk?: string;
   limit: number;
   offset: number;
 }
 
-export function useChangeRequests(projectId: string, filters: ChangeRequestFilters) {
+/** ``scope``: only requests about requirements matching the dashboard's filters. */
+export function useChangeRequests(projectId: string, filters: ChangeRequestFilters, scope: DrillScope = {}) {
   return useQuery({
-    queryKey: ["change-requests", projectId, filters],
+    queryKey: ["change-requests", projectId, filters, scope],
     queryFn: ({ signal }) =>
-      apiFetch<Page<ChangeRequest>>(`/projects/${projectId}/change-requests`, { query: { ...filters }, signal }),
+      apiFetch<Page<ChangeRequest>>(`/projects/${projectId}/change-requests`, {
+        query: { ...filters, ...scope },
+        signal,
+      }),
     placeholderData: keepPreviousData,
   });
 }
@@ -291,6 +299,8 @@ export function useUpdateChangeRequest(id: string) {
 
 export interface ReviewInput {
   decision: ReviewDecision;
+  proposal_revision: number;
+  base_version: number;
   rationale?: string;
   comments: InlineComment[];
 }
@@ -300,6 +310,11 @@ export function useSubmitReview(id: string) {
   return useMutation({
     mutationFn: (input: ReviewInput) =>
       apiFetch<ChangeRequest>(`/change-requests/${id}/reviews`, { method: "POST", json: input }),
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "review_revision_changed") {
+        void queryClient.invalidateQueries({ queryKey: ["change-request", id] });
+      }
+    },
     onSuccess: (change) => settle(queryClient, change),
   });
 }

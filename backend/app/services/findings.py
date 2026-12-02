@@ -27,6 +27,7 @@ from app.models import (
     Severity,
     User,
 )
+from app.services import analytics
 from app.services.access import AccessContext, Scope, register_scope_resolver
 
 
@@ -110,6 +111,7 @@ def list_findings(
     sources: list[str] | None = None,
     severity: Severity | None = None,
     include_dismissed: bool = False,
+    about: analytics.Filters | None = None,
     sort: str = "confidence",
     limit: int = 50,
     offset: int = 0,
@@ -126,6 +128,10 @@ def list_findings(
         conditions.append(Finding.status != FindingStatus.DISMISSED)
     if severity is not None:  # US-13 drill-down
         conditions.append(Finding.severity == severity)
+    if about is not None and about.any:  # a filtered dashboard card's drill-down (B16)
+        conditions.append(
+            analytics.findings_about(analytics.matching_requirements(project.id, about))
+        )
     if low_confidence is True:
         conditions.append(Finding.confidence < project.confidence_threshold)
     elif low_confidence is False:

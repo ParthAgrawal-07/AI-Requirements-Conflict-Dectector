@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.analytics import RequirementFilters
 from app.api.deps import DbSession, requires, requires_any
 from app.core.errors import BadRequestError, NotFoundError
 from app.intake import ownership
@@ -35,7 +36,6 @@ from app.models import (
     ChangeRequest,
     Requirement,
     RequirementOrigin,
-    RequirementState,
     User,
 )
 from app.schemas.common import ErrorResponse, Page
@@ -65,14 +65,12 @@ def list_requirements(
     project_id: uuid.UUID,
     ctx: Annotated[AccessContext, requires("view")],
     db: DbSession,
+    # state, owner, req_type, group, priority: as on the dashboard, whose cards link here (B16)
+    match: RequirementFilters,
     q: Annotated[
         str | None, Query(max_length=200, description="Case-insensitive search in ID and text")
     ] = None,
-    state: Annotated[
-        RequirementState | None, Query(description="Filter by lifecycle state")
-    ] = None,
     origin: Annotated[RequirementOrigin | None, Query(description="Filter by origin")] = None,
-    owner: Annotated[uuid.UUID | None, Query(description="Filter by owner user id")] = None,
     document_id: Annotated[uuid.UUID | None, Query(description="Only this document's")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -81,9 +79,8 @@ def list_requirements(
         db,
         project_id,
         query=q,
-        state=state,
         origin=origin,
-        owner_id=owner,
+        match=match,
         document_id=document_id,
         limit=limit,
         offset=offset,

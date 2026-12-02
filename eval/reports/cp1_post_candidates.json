@@ -1,0 +1,39 @@
+{
+  "style": "post",
+  "context_pack": false,
+  "prompt_version": "v2",
+  "embedder": "all-MiniLM-L6-v2",
+  "k": 10,
+  "similarity_threshold": 0.6,
+  "split": "all",
+  "requirements_analysed": 40,
+  "requirements_extracted": 60,
+  "labels": 56,
+  "candidate_pairs": 58,
+  "candidate_recall": 0.7567567567567568,
+  "candidate_recall_by_category": {
+    "Conflicting": {
+      "labelled": 17,
+      "candidates": 13
+    },
+    "Duplicate": {
+      "labelled": 12,
+      "candidates": 11
+    },
+    "Dependent": {
+      "labelled": 8,
+      "candidates": 4
+    }
+  },
+  "missed_by_prefilter": [
+    "P-01\u2013REQ-032 (Conflicting)",
+    "P-07\u2013REQ-037 (Conflicting)",
+    "P-10\u2013REQ-003 (Duplicate)",
+    "P-11\u2013REQ-012 (Conflicting)",
+    "P-13\u2013REQ-024 (Conflicting)",
+    "P-15\u2013REQ-040 (Dependent)",
+    "P-15\u2013REQ-041 (Dependent)",
+    "P-17\u2013REQ-046 (Dependent)",
+    "P-19\u2013REQ-027 (Dependent)"
+  ]
+}

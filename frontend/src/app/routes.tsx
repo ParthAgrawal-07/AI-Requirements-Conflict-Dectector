@@ -1,40 +1,23 @@
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
 import { Button } from "../components/Button";
+import { CreateAccountPage } from "../features/auth/CreateAccountPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { SignupWithCodePage } from "../features/auth/SignupWithCodePage";
-import { BaselineList } from "../features/baselines/BaselineList";
-import { ChangeEditor } from "../features/changes/ChangeEditor";
-import { ChangeRequestList } from "../features/changes/ChangeRequestList";
-import { ChangeRequestPage } from "../features/changes/ChangeRequestPage";
-import { ChannelView } from "../features/channels/ChannelView";
-import { ComposerPage } from "../features/composer/ComposerPage";
-import { ComplianceQueue } from "../features/compliance/ComplianceQueue";
-import { DashboardPage } from "../features/dashboard/DashboardPage";
-import { AiFeedbackPage } from "../features/feedback/AiFeedbackPage";
-import { FindingsPage } from "../features/findings/FindingsPage";
-import { IssueList } from "../features/issues/IssueList";
-import { IssuePage } from "../features/issues/IssuePage";
-import { KitPage } from "../features/kit/KitPage";
-import { JoinPage } from "../features/members/JoinPage";
-import { MembersPage } from "../features/members/MembersPage";
-import { ProjectSettings } from "../features/members/ProjectSettings";
-import { WorkspaceCreate } from "../features/members/WorkspaceCreate";
-import { MapPage } from "../features/map/MapPage";
-import { Inbox } from "../features/notifications/Inbox";
+import { VerifyEmailPage } from "../features/auth/VerifyEmailPage";
 import { lastProject, useProjects, useWorkspaces } from "../features/projects/api";
-import { ProjectHomePage } from "../features/projects/ProjectHomePage";
-import { WorkspaceHomePage } from "../features/projects/WorkspaceHomePage";
 import { prototypeRoutes } from "../features/prototypes/routes";
-import { RequirementsPage } from "../features/requirements/RequirementsPage";
-import { ProjectCreatePage } from "../features/setup/ProjectCreatePage";
 import { ProjectSetupLayout } from "../features/setup/SetupBanner";
-import { SetupWizard } from "../features/setup/SetupWizard";
-import { WorkspaceActions } from "../features/setup/WorkspaceActions";
-import { SrsPage } from "../features/srs/SrsPage";
 import { AppShell } from "./AppShell";
 import { useAuth } from "./auth";
+
+// Every page is its own chunk, fetched the first time its route is visited, so signing in never
+// downloads the map's graph library, the prototypes or screens the user does not open. Layouts
+// and the sign-in pages stay in the main bundle: they are on the way to everything else.
+function page<M>(load: () => Promise<M>, pick: (module: M) => ComponentType) {
+  return async () => ({ Component: pick(await load()) });
+}
 
 /** Routes behind sign-in; a signed-out visitor goes to /login and comes back afterwards. */
 export function RequireAuth({ children }: { children?: ReactNode }) {
@@ -105,9 +88,29 @@ export function NoWorkspace() {
 export const routes: RouteObject[] = [
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupWithCodePage /> },
-  { path: "/kit", element: <KitPage /> },
-  { path: "/join", element: <JoinPage /> },
-  { path: "/join/:code", element: <JoinPage /> },
+  { path: "/register", element: <CreateAccountPage /> },
+  { path: "/verify-email", element: <VerifyEmailPage /> },
+  {
+    path: "/kit",
+    lazy: page(
+      () => import("../features/kit/KitPage"),
+      (m) => m.KitPage,
+    ),
+  },
+  {
+    path: "/join",
+    lazy: page(
+      () => import("../features/members/JoinPage"),
+      (m) => m.JoinPage,
+    ),
+  },
+  {
+    path: "/join/:code",
+    lazy: page(
+      () => import("../features/members/JoinPage"),
+      (m) => m.JoinPage,
+    ),
+  },
   ...prototypeRoutes,
   {
     element: <RequireAuth />,
@@ -116,34 +119,181 @@ export const routes: RouteObject[] = [
         element: <AppShell />,
         children: [
           { path: "/", element: <RootRedirect /> },
-          { path: "/workspaces/new", element: <WorkspaceCreate /> },
-          { path: "/inbox", element: <Inbox /> },
-          { path: "/w/:workspaceId", element: <WorkspaceHomePage actions={<WorkspaceActions />} /> },
-          { path: "/w/:workspaceId/members", element: <MembersPage /> },
-          { path: "/w/:workspaceId/projects/new", element: <ProjectCreatePage /> },
+          {
+            path: "/workspaces/new",
+            lazy: page(
+              () => import("../features/members/WorkspaceCreate"),
+              (m) => m.WorkspaceCreate,
+            ),
+          },
+          {
+            path: "/inbox",
+            lazy: page(
+              () => import("../features/notifications/Inbox"),
+              (m) => m.Inbox,
+            ),
+          },
+          {
+            path: "/w/:workspaceId",
+            lazy: async () => {
+              const [home, actions] = await Promise.all([
+                import("../features/projects/WorkspaceHomePage"),
+                import("../features/setup/WorkspaceActions"),
+              ]);
+              return { element: <home.WorkspaceHomePage actions={<actions.WorkspaceActions />} /> };
+            },
+          },
+          {
+            path: "/w/:workspaceId/members",
+            lazy: page(
+              () => import("../features/members/MembersPage"),
+              (m) => m.MembersPage,
+            ),
+          },
+          {
+            path: "/w/:workspaceId/projects/new",
+            lazy: page(
+              () => import("../features/setup/ProjectCreatePage"),
+              (m) => m.ProjectCreatePage,
+            ),
+          },
           {
             path: "/w/:workspaceId/p/:projectId",
             element: <ProjectSetupLayout />,
             children: [
-              { index: true, element: <ProjectHomePage /> },
-              { path: "setup", element: <SetupWizard /> },
-              { path: "requirements", element: <RequirementsPage /> },
-              { path: "requirements/new", element: <ComposerPage /> },
-              { path: "channels/:channelId", element: <ChannelView /> },
-              { path: "findings", element: <FindingsPage /> },
-              { path: "map", element: <MapPage /> },
-              { path: "issues", element: <IssueList /> },
-              { path: "issues/:issueId", element: <IssuePage /> },
-              { path: "changes", element: <ChangeRequestList /> },
-              { path: "changes/new", element: <ChangeEditor /> },
-              { path: "changes/:changeRequestId", element: <ChangeRequestPage /> },
-              { path: "insights", element: <DashboardPage /> },
-              { path: "compliance", element: <ComplianceQueue /> },
-              { path: "insights/ai-feedback", element: <AiFeedbackPage /> },
-              { path: "baselines", element: <BaselineList /> },
-              { path: "baselines/srs", element: <SrsPage /> },
-              { path: "settings", element: <ProjectSettings /> },
-              { path: "settings/decision-rules", element: <ProjectSettings tab="decision-rules" /> },
+              {
+                index: true,
+                lazy: page(
+                  () => import("../features/projects/ProjectHomePage"),
+                  (m) => m.ProjectHomePage,
+                ),
+              },
+              {
+                path: "setup",
+                lazy: page(
+                  () => import("../features/setup/SetupWizard"),
+                  (m) => m.SetupWizard,
+                ),
+              },
+              {
+                path: "requirements",
+                lazy: page(
+                  () => import("../features/requirements/RequirementsPage"),
+                  (m) => m.RequirementsPage,
+                ),
+              },
+              {
+                path: "requirements/new",
+                lazy: page(
+                  () => import("../features/composer/ComposerPage"),
+                  (m) => m.ComposerPage,
+                ),
+              },
+              {
+                path: "channels/:channelId",
+                lazy: page(
+                  () => import("../features/channels/ChannelView"),
+                  (m) => m.ChannelView,
+                ),
+              },
+              {
+                path: "findings",
+                lazy: page(
+                  () => import("../features/findings/FindingsPage"),
+                  (m) => m.FindingsPage,
+                ),
+              },
+              {
+                path: "map",
+                lazy: page(
+                  () => import("../features/map/MapPage"),
+                  (m) => m.MapPage,
+                ),
+              },
+              {
+                path: "issues",
+                lazy: page(
+                  () => import("../features/issues/IssueList"),
+                  (m) => m.IssueList,
+                ),
+              },
+              {
+                path: "issues/:issueId",
+                lazy: page(
+                  () => import("../features/issues/IssuePage"),
+                  (m) => m.IssuePage,
+                ),
+              },
+              {
+                path: "changes",
+                lazy: page(
+                  () => import("../features/changes/ChangeRequestList"),
+                  (m) => m.ChangeRequestList,
+                ),
+              },
+              {
+                path: "changes/new",
+                lazy: page(
+                  () => import("../features/changes/ChangeEditor"),
+                  (m) => m.ChangeEditor,
+                ),
+              },
+              {
+                path: "changes/:changeRequestId",
+                lazy: page(
+                  () => import("../features/changes/ChangeRequestPage"),
+                  (m) => m.ChangeRequestPage,
+                ),
+              },
+              {
+                path: "insights",
+                lazy: page(
+                  () => import("../features/dashboard/DashboardPage"),
+                  (m) => m.DashboardPage,
+                ),
+              },
+              {
+                path: "insights/ai-feedback",
+                lazy: page(
+                  () => import("../features/feedback/AiFeedbackPage"),
+                  (m) => m.AiFeedbackPage,
+                ),
+              },
+              {
+                path: "compliance",
+                lazy: page(
+                  () => import("../features/compliance/ComplianceQueue"),
+                  (m) => m.ComplianceQueue,
+                ),
+              },
+              {
+                path: "baselines",
+                lazy: page(
+                  () => import("../features/baselines/BaselineList"),
+                  (m) => m.BaselineList,
+                ),
+              },
+              {
+                path: "baselines/srs",
+                lazy: page(
+                  () => import("../features/srs/SrsPage"),
+                  (m) => m.SrsPage,
+                ),
+              },
+              {
+                path: "settings",
+                lazy: page(
+                  () => import("../features/members/ProjectSettings"),
+                  (m) => m.ProjectSettings,
+                ),
+              },
+              {
+                path: "settings/decision-rules",
+                lazy: async () => {
+                  const { ProjectSettings } = await import("../features/members/ProjectSettings");
+                  return { element: <ProjectSettings tab="decision-rules" /> };
+                },
+              },
             ],
           },
         ],

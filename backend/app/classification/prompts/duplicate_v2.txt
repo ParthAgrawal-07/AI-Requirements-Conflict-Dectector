@@ -1,0 +1,16 @@
+## Duplicate
+
+A and B require the same behaviour in different words: either one could be removed without losing anything a developer
+must build or a tester must check.
+
+Coverage test: does each requirement cover everything the other requires? If so, it is a Duplicate.
+
+- A capability and the same capability stated where it is used are a Duplicate: "The shop shall support gift-card
+  payments" and "Paying with a gift card shall be possible at checkout".
+- Naming the obvious place, record or channel that the other already implies adds nothing to build or test: "Every
+  refund shall be recorded" and "Each refund shall be written to the refund ledger" are a Duplicate.
+- Copy-paste with a changed ID is a Duplicate.
+- If one adds a constraint a tester would check separately — a number, a field, a condition, a format, a different
+  recipient or deadline — it is not a Duplicate ("record refunds" vs. "record refunds with the approving manager's
+  name"). That is a refinement: answer None unless the Dependent test applies.
+- Same words with a different subject, actor or number are not duplicates.

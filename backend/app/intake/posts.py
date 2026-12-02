@@ -163,6 +163,9 @@ def post_requirement(
         project.id,
         deltas.Change(
             new_requirements={requirement.id},
+            # The superseded proposal is now Rejected: connected maps must hear it changed too,
+            # as for any other state change (review B13).
+            requirements={old.id} if old is not None else set(),
             sentences=[narrator.added(author.full_name, label)],
             kind="added",
         ),

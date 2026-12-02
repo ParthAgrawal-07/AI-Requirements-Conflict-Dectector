@@ -207,7 +207,15 @@ class TestCurrentUser:
         assert client.get(ME, headers=auth_headers).status_code == 401
 
 
-PUBLIC_PATHS = {LOGIN, "/api/v1/auth/signup", "/api/v1/auth/refresh", "/api/v1/auth/logout"}
+PUBLIC_PATHS = {
+    LOGIN,
+    "/api/v1/auth/signup",
+    "/api/v1/auth/register",  # open sign-up, ADR-37
+    "/api/v1/auth/register/verify",
+    "/api/v1/auth/signup-options",
+    "/api/v1/auth/refresh",
+    "/api/v1/auth/logout",
+}
 
 
 def test_every_api_route_except_the_public_auth_routes_requires_authentication(
@@ -309,7 +317,7 @@ class TestErrorsAndMiddleware:
 
 
 class TestLoginRateLimit:
-    """NFR-35: password guessing is limited per e-mail and per client address."""
+    """NFR-35: password guessing is limited per e-mail and per client address (review A03)."""
 
     def test_a_correct_password_past_the_e_mail_limit_is_refused(
         self, client: TestClient, user: User, monkeypatch: pytest.MonkeyPatch
@@ -350,3 +358,89 @@ class TestLoginRateLimit:
             for n in range(4)
         ]
         assert statuses == [401, 401, 401, 429]
+
+    def test_an_overlong_password_is_refused_without_hashing_it(
+        self, client: TestClient, user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        verified: list[str] = []
+        real_verify = security.verify_password
+        monkeypatch.setattr(
+            "app.services.users.verify_password",
+            lambda password, hashed: verified.append(password) or real_verify(password, hashed),
+        )
+        response = login(client, user.email, "x" * (security.MAX_PASSWORD_LENGTH + 1))
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "invalid_credentials"
+        assert verified == []
+
+
+class TestSecurityHeaders:
+    def test_api_responses_carry_the_hardening_headers(self, plain_client: TestClient) -> None:
+        headers = plain_client.get("/api/v1/does-not-exist").headers
+        assert headers["X-Frame-Options"] == "DENY"
+        assert headers["Referrer-Policy"] == "no-referrer"
+        assert headers["X-Content-Type-Options"] == "nosniff"
+        assert "default-src 'none'" in headers["Content-Security-Policy"]
+        assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
+        assert headers["Cache-Control"] == "no-store"  # tenant data never sits in a cache
+
+    def test_error_responses_are_hardened_too(self, client: TestClient) -> None:
+        response = client.post(LOGIN, data={"username": "a@example.com", "password": "nope"})
+        assert response.status_code == 401
+        assert response.headers["X-Frame-Options"] == "DENY"
+        assert response.headers["Cache-Control"] == "no-store"
+
+    def test_no_hsts_outside_tls_environments(self, plain_client: TestClient) -> None:
+        assert "Strict-Transport-Security" not in plain_client.get("/health").headers
+
+    def test_hsts_when_enabled(self) -> None:
+        from app.core.middleware import RequestContextMiddleware
+
+        app = FastAPI()
+        app.add_middleware(RequestContextMiddleware, hsts=True)
+
+        @app.get("/ping")
+        def ping() -> dict[str, str]:
+            return {"ok": "yes"}
+
+        with TestClient(app) as test_client:
+            hsts = test_client.get("/ping").headers["Strict-Transport-Security"]
+        assert hsts.startswith("max-age=31536000")
+
+    def test_swagger_ui_is_not_blocked_by_the_api_csp(self, plain_client: TestClient) -> None:
+        response = plain_client.get("/docs")  # development only; it loads scripts from a CDN
+        assert response.status_code == 200
+        assert "Content-Security-Policy" not in response.headers
+
+    def test_a_route_can_still_choose_its_own_cache_policy(self) -> None:
+        from fastapi import Response
+
+        from app.core.middleware import RequestContextMiddleware
+
+        app = FastAPI()
+        app.add_middleware(RequestContextMiddleware)
+
+        @app.get("/api/v1/cached")
+        def cached(response: Response) -> dict[str, str]:
+            response.headers["Cache-Control"] = "private, max-age=60"
+            return {"ok": "yes"}
+
+        with TestClient(app) as test_client:
+            assert (
+                test_client.get("/api/v1/cached").headers["Cache-Control"] == "private, max-age=60"
+            )
+
+
+class TestRequestBodyCap:
+    def test_an_oversized_json_body_is_refused_before_it_is_read(
+        self, plain_client: TestClient
+    ) -> None:
+        from app.main import MAX_JSON_BODY_BYTES
+
+        response = plain_client.post(
+            "/api/v1/auth/signup",
+            content=b"{" + b" " * MAX_JSON_BODY_BYTES + b"}",
+            headers={"Content-Type": "application/json"},
+        )
+        assert response.status_code == 413
+        assert response.json()["error"]["code"] == "payload_too_large"

@@ -32,10 +32,18 @@ Requires **Docker Compose v2** (the `docker compose` plugin bundled with current
 Desktop / Docker Engine) — the legacy standalone `docker-compose` v1 binary doesn't support
 the `condition: service_completed_successfully` dependency used by the `migrate` service.
 
-No account exists after a fresh `docker compose up` — there is deliberately no open sign-up
-(IT/DevOps stakeholder requirement: nobody can register without a join code). Create the first
-**platform administrator** (the only thing the CLI creates in production), who then creates a
-workspace and issues join codes:
+No account exists after a fresh `docker compose up`. By default there is no open sign-up
+(IT/DevOps stakeholder requirement: nobody can register without a join code). A public deployment
+that serves many organisations can set **`OPEN_SIGNUP_ENABLED=true`** (ADR-37): the sign-in screen then
+offers *Create account*, and each new organisation creates its own account and workspace (its Owner)
+without you, after confirming its e-mail address through a link we send. That needs outgoing mail: set
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls` on 587, `ssl` on 465), `SMTP_USERNAME`, `SMTP_PASSWORD`,
+`MAIL_FROM` and `APP_BASE_URL` (the https address of the web app, used in the link). Any SMTP relay works:
+a Gmail account with an app password, or the free tier of Brevo, Resend, SendGrid or Mailgun. Staging and
+production refuse to start with open sign-up on and no `SMTP_HOST`. In development without `SMTP_HOST` the
+backend log prints each message, link included. Either way, create the first **platform administrator** (the only thing the CLI creates
+in production) for operating the platform; with sign-up invite-only, it creates workspaces and issues
+join codes:
 
 ```bash
 make create-admin email=you@example.com name="Your Name"   # prompts for the password
@@ -44,8 +52,9 @@ make seed-demo
 ```
 
 By default only platform administrators can create workspaces; set `ALLOW_USER_WORKSPACE_CREATION=true`
-to let any signed-in user do so. Join-code sign-up is limited to `SIGNUP_ATTEMPTS_PER_MINUTE` (default 5)
-attempts per IP address and per e-mail address; behind a reverse proxy set **`TRUSTED_PROXY_HOPS`**
+to let any signed-in user do so. Sign-in is limited to `LOGIN_ATTEMPTS_PER_MINUTE` (default 10) attempts per e-mail
+address and `LOGIN_IP_ATTEMPTS_PER_MINUTE` (default 30) per IP address. Join-code sign-up is limited to
+`SIGNUP_ATTEMPTS_PER_MINUTE` (default 5) attempts per IP address and per e-mail address; behind a reverse proxy set **`TRUSTED_PROXY_HOPS`**
 to the number of proxies in front of the API (Render: `1`), otherwise every client shares one address and sign-up
 is limited to that many attempts per minute *globally*. The limit is kept in Redis; if Redis is unreachable it
 degrades to a per-process counter (and logs a warning) rather than blocking sign-up. `make seed-demo` only runs when
@@ -86,6 +95,16 @@ See [`docker-compose.yml`](../../docker-compose.yml) for the actual, implemented
 (six services: `db`, `redis`, `migrate`, `backend`, `worker`, `frontend`).
 
 NFR-23 requires the system to run identically in local development and production via this same Docker Compose / containerized definition.
+
+### One image, per-service differences
+
+All backend services build `backend/Dockerfile`. Two things differ by service:
+
+- **Dev tools.** The compose `backend` service builds with `INSTALL_DEV=1`, which adds `requirements-dev.txt`
+  (pytest, ruff, mypy), so `make test`, `make lint`, `make typecheck` and `make fmt` work inside it. The default (`0`)
+  keeps them out of production images. After pulling this change, run `docker compose build backend` once.
+- **Healthchecks.** The image's check calls the API on `:8000`. `worker` overrides it with
+  `celery inspect ping` against its own node; `beat` disables it, as it serves nothing to probe.
 
 ### Uploaded files and the shared volume
 

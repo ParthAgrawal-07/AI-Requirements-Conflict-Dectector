@@ -1,0 +1,33 @@
+{
+  "style": "document",
+  "context_pack": false,
+  "prompt_version": "v2",
+  "embedder": "all-MiniLM-L6-v2",
+  "k": 10,
+  "similarity_threshold": 0.6,
+  "split": "all",
+  "requirements_analysed": 60,
+  "requirements_extracted": 60,
+  "labels": 55,
+  "candidate_pairs": 91,
+  "candidate_recall": 0.85,
+  "candidate_recall_by_category": {
+    "Conflicting": {
+      "labelled": 8,
+      "candidates": 6
+    },
+    "Duplicate": {
+      "labelled": 6,
+      "candidates": 6
+    },
+    "Dependent": {
+      "labelled": 6,
+      "candidates": 5
+    }
+  },
+  "missed_by_prefilter": [
+    "REQ-002\u2013REQ-012 (Conflicting)",
+    "REQ-008\u2013REQ-027 (Dependent)",
+    "REQ-036\u2013REQ-037 (Conflicting)"
+  ]
+}

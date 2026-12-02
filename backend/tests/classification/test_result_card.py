@@ -135,7 +135,8 @@ def test_a_clean_result_says_analysis_can_miss_conflicts_and_mentions_nobody(
 ) -> None:
     run = post(db_session, channel, user, "Invoices are exported as PDF files every month.")
 
-    analyse(db_session, run, LLMClient(FakeTransport([single_reply()])))
+    # ADR-35: the post is still compared with its nearest neighbour, which finds nothing
+    analyse(db_session, run, LLMClient(FakeTransport([pair_reply("None"), single_reply()])))
 
     (card,) = cards(db_session)
     assert CLEAN in card.body and "raise a concern" in card.body

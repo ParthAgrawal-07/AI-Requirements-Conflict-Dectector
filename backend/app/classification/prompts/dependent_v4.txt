@@ -1,0 +1,30 @@
+## Dependent
+
+One requirement needs something the other provides, without restating it: if the other were removed, this one would lose
+its subject or could not be satisfied. Neither restates the other, and they do not contradict each other.
+
+It is usually one of these:
+
+- it uses something the other provides: data, a stored value, a setting or a period ("The invoice shall show the
+  discount code the customer applied" needs "Customers shall be able to apply a discount code at checkout";
+  "Statements shall be posted to each customer's billing address" needs "Customers shall enter a billing address when
+  they register");
+- it acts on a state the other creates ("A suspended supplier shall be reactivated when it renews its certificate"
+  needs "A supplier shall be suspended when its certificate expires");
+- it adds something to a feature, message or report the other introduces, without restating it ("The order
+  confirmation shall list the estimated delivery date" adds to "The system shall send an order confirmation").
+
+Set `dependency_direction` from the requirement that needs to the requirement it relies on: `A_depends_on_B` or
+`B_depends_on_A`.
+
+Not Dependent — answer None:
+
+- a cross-reference alone ("as specified in REQ-012"), with nothing behind it;
+- one requirement that restates the other and adds detail: it covers the other rather than relying on it;
+- a more specific case of the other: one provider, method or instance of a general capability ("support DHL as a
+  carrier" and "support third-party carriers") — that is a refinement;
+- two requirements that react to the same event and each stand on their own ("record every failed payment" and "alert
+  the finance team after three failed payments"; "email the customer when an order ships" and "show the shipping
+  status on the order page");
+- reliance on what nearly every requirement takes for granted: that customers have accounts and can sign in, that
+  orders exist, that data is stored.

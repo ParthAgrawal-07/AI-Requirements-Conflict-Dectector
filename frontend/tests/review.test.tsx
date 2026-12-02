@@ -180,6 +180,31 @@ describe("Clarification in the finding drawer", () => {
   });
 });
 
+describe("FindingDrawer provenance (review B23)", () => {
+  it("does not present a rule finding as AI output", async () => {
+    api({ ...FINDING, source: "Rule", low_confidence: true });
+    drawer();
+    expect(await screen.findByText(/Found by a rule check/)).toBeInTheDocument();
+    expect(screen.queryByText(/Produced by AI analysis/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/% confidence/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Low confidence/)).not.toBeInTheDocument();
+  });
+
+  it("says a person raised a concern", async () => {
+    api({ ...FINDING, source: "Person", raised_by: "u1" });
+    drawer();
+    expect(await screen.findByText(/Raised by a project member/)).toBeInTheDocument();
+    expect(screen.queryByText(/Produced by AI analysis/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the model details on an AI finding", async () => {
+    api(FINDING);
+    drawer();
+    expect(await screen.findByText(/Produced by AI analysis with project context v2/)).toBeInTheDocument();
+    expect(screen.getByText("86% confidence")).toBeInTheDocument();
+  });
+});
+
 describe("FindingsPage review filter", () => {
   it("filters by review state on the server", async () => {
     const { calls } = api(FINDING);

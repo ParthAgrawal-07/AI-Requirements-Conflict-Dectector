@@ -161,15 +161,32 @@ class SignupRefusedError(AppError):
 
     An unknown code and an already-registered e-mail get this identical response, so
     ``POST /auth/signup`` cannot be used to find out which e-mail addresses have accounts.
+    Verifying an open sign-up (ADR-37) passes its own message: only the owner of the inbox the
+    link was sent to can get that far, so saying the address is taken reveals nothing.
     """
 
     status_code = 400
     code = "signup_refused"
 
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(
+            message
+            or "We could not create an account with these details. Check the join code. If you "
+            "already have an account, sign in and enter the code there instead."
+        )
+
+
+class VerificationInvalidError(AppError):
+    """An e-mail verification link that is unknown, already used or expired (ADR-37) — one
+    answer for all three."""
+
+    status_code = 400
+    code = "verification_invalid"
+
     def __init__(self) -> None:
         super().__init__(
-            "We could not create an account with these details. Check the join code. If you "
-            "already have an account, sign in and enter the code there instead."
+            "This link is invalid, already used or expired. Create your account again to get a "
+            "new link."
         )
 
 

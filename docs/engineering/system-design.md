@@ -28,7 +28,7 @@ The system takes an uploaded SRS, extracts the individual requirements, finds th
 2. **Protect the core value path** — conflict detection is the last thing cut if the schedule slips (checkpoints at Week 7 and Week 11).
 3. **Bounded cost and latency** — never call the LLM on all pairs (ADR-01, NFR-05); never block an HTTP request on analysis (ADR-04, NFR-01).
 4. **Safe by default** — authenticated and workspace-scoped everywhere, nothing partial left behind on failure, failures reported rather than swallowed.
-5. **Buildable by 7 people in 14 weeks** — module boundaries that match team ownership, one deployable backend image.
+5. **Buildable by 10 people in 14 weeks** — module boundaries that match team ownership, one deployable backend image.
 
 ---
 
@@ -40,7 +40,7 @@ A **modular monolith with an asynchronous worker**, in three tiers:
 - **Application** — one FastAPI codebase, built into **one Docker image that runs two ways**: as the HTTP API, and as a Celery worker. Inside it the four pipeline modules (`ingestion`, `embeddings`, `classification`, `clarification`) are separate packages with narrow interfaces, which satisfies NFR-19 (independently deployable *modules*) without paying the operational cost of microservices.
 - **Data** — PostgreSQL with pgvector for relational data *and* vector search (ADR-03), Redis as the job broker, a shared volume for uploaded files.
 
-Why not microservices: seven people, fourteen weeks, one release train. The module boundaries are real (each is owned by one person and imported only through its package interface), so any of them can be split into its own service later without a rewrite.
+Why not microservices: ten people, fourteen weeks, one release train. The module boundaries are real (each is owned by one person and imported only through its package interface), so any of them can be split into its own service later without a rewrite.
 
 ---
 

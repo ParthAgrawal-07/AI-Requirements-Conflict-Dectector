@@ -51,6 +51,7 @@ from app.models import (
 from app.models.change_request import DEPRECATE, DRAFT, MODIFY, OPEN
 from app.realtime import bus
 from app.realtime.events import CHANGE_REQUEST_OPENED, change_request_event
+from app.services import analytics
 from app.services.access import AccessContext
 from app.services.reviews import ReviewPolicy
 
@@ -169,10 +170,24 @@ def list_change_requests(
     *,
     status: str | None = None,
     requirement_id: uuid.UUID | None = None,
+    open_only: bool = False,
+    risk: str | None = None,
+    about: analytics.Filters | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[ChangeRequestView], int]:
-    query = select(ChangeRequest).where(ChangeRequest.project_id == project_id)
+    """Newest first. ``open_only`` / ``risk`` / ``about`` are the dashboard card's population:
+    open requests, by the risk of their latest report, about matching requirements (B16)."""
+    if open_only or risk is not None:
+        query, latest_risk = analytics.open_change_requests(project_id)
+        if risk is not None:
+            query = query.where(latest_risk == risk)
+    else:
+        query = select(ChangeRequest).where(ChangeRequest.project_id == project_id)
+    if about is not None and about.any:
+        query = query.where(
+            ChangeRequest.requirement_id.in_(analytics.matching_requirements(project_id, about))
+        )
     if status is not None:
         query = query.where(ChangeRequest.status == status)
     if requirement_id is not None:

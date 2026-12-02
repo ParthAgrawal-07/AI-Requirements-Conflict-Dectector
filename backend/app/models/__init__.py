@@ -43,6 +43,7 @@ from app.models.join_code import JoinCode, JoinRequest
 from app.models.membership import Membership, ProjectMember
 from app.models.notification import Notification
 from app.models.ownership import OwnershipRequest
+from app.models.pending_registration import PendingRegistration
 from app.models.project import Project
 from app.models.requirement import Requirement, RequirementVersion
 from app.models.review import FindingReview, RequirementTransition
@@ -104,6 +105,7 @@ __all__ = [
     "NodePosition",
     "Notification",
     "OwnershipRequest",
+    "PendingRegistration",
     "PlatformRole",
     "Project",
     "ProjectContext",

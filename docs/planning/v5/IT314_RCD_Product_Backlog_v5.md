@@ -2,7 +2,7 @@
 
 **User Stories — AI Requirements Conflict Detector (collaborative workspace scope, revision 2)**
 
-*IT314 — Software Engineering | Reconciled from 7 team drafts (v1), conflict-reviewed in Step 6 (v2), widened for a 10-member semester in Step 7 (v3), extended with join codes, roles, requirement actions, the live map and GitHub-style collaboration (v3.1)*
+*IT314 — Software Engineering | Reconciled from 10 team drafts (v1), conflict-reviewed in Step 6 (v2), widened for a 10-member semester in Step 7 (v3), extended with join codes, roles, requirement actions, the live map and GitHub-style collaboration (v3.1)*
 
 ## 0. What Changed
 

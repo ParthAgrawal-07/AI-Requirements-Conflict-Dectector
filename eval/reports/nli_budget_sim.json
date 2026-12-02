@@ -1,0 +1,1322 @@
+{
+ "results": [
+  {
+   "order": "similarity",
+   "budget": 0.25,
+   "pairs": 93,
+   "calls": 37,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 1,
+      "fn": 5,
+      "precision": 0.9090909090909091,
+      "recall": 0.6666666666666666
+     },
+     "Duplicate": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 5,
+      "precision": 1.0,
+      "recall": 0.6428571428571429
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 3,
+      "fn": 5,
+      "precision": 0.625,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 8,
+      "fp": 2,
+      "fn": 2,
+      "precision": 0.8,
+      "recall": 0.8
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 2,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.6666666666666666,
+      "recall": 0.5
+     }
+    }
+   }
+  },
+  {
+   "order": "similarity",
+   "budget": 0.5,
+   "pairs": 186,
+   "calls": 59,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 14,
+      "fp": 2,
+      "fn": 1,
+      "precision": 0.875,
+      "recall": 0.9333333333333333
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 9,
+      "fp": 2,
+      "fn": 1,
+      "precision": 0.8181818181818182,
+      "recall": 0.9
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.42857142857142855,
+      "recall": 0.75
+     }
+    }
+   }
+  },
+  {
+   "order": "similarity",
+   "budget": 0.75,
+   "pairs": 279,
+   "calls": 74,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 14,
+      "fp": 3,
+      "fn": 1,
+      "precision": 0.8235294117647058,
+      "recall": 0.9333333333333333
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 9,
+      "fp": 3,
+      "fn": 1,
+      "precision": 0.75,
+      "recall": 0.9
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.42857142857142855,
+      "recall": 0.75
+     }
+    }
+   }
+  },
+  {
+   "order": "similarity",
+   "budget": 1.0,
+   "pairs": 372,
+   "calls": 81,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.42857142857142855,
+      "recall": 0.75
+     }
+    }
+   }
+  },
+  {
+   "order": "v2 contradiction",
+   "budget": 0.25,
+   "pairs": 93,
+   "calls": 39,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 3,
+      "fn": 0,
+      "precision": 0.8333333333333334,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 10,
+      "precision": 1.0,
+      "recall": 0.2857142857142857
+     },
+     "Dependent": {
+      "tp": 1,
+      "fp": 2,
+      "fn": 9,
+      "precision": 0.3333333333333333,
+      "recall": 0.1
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 3,
+      "fn": 0,
+      "precision": 0.7692307692307693,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.25
+     },
+     "Dependent": {
+      "tp": 0,
+      "fp": 4,
+      "fn": 4,
+      "precision": 0.0,
+      "recall": 0.0
+     }
+    }
+   }
+  },
+  {
+   "order": "v2 contradiction",
+   "budget": 0.5,
+   "pairs": 186,
+   "calls": 57,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 9,
+      "precision": 1.0,
+      "recall": 0.35714285714285715
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 7,
+      "precision": 0.42857142857142855,
+      "recall": 0.3
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.75
+     },
+     "Dependent": {
+      "tp": 0,
+      "fp": 4,
+      "fn": 4,
+      "precision": 0.0,
+      "recall": 0.0
+     }
+    }
+   }
+  },
+  {
+   "order": "v2 contradiction",
+   "budget": 0.75,
+   "pairs": 279,
+   "calls": 73,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 7,
+      "fp": 0,
+      "fn": 7,
+      "precision": 1.0,
+      "recall": 0.5
+     },
+     "Dependent": {
+      "tp": 4,
+      "fp": 4,
+      "fn": 6,
+      "precision": 0.5,
+      "recall": 0.4
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 2,
+      "fp": 4,
+      "fn": 2,
+      "precision": 0.3333333333333333,
+      "recall": 0.5
+     }
+    }
+   }
+  },
+  {
+   "order": "v2 contradiction",
+   "budget": 1.0,
+   "pairs": 372,
+   "calls": 80,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.42857142857142855,
+      "recall": 0.75
+     }
+    }
+   }
+  },
+  {
+   "order": "zero-shot contradiction",
+   "budget": 0.25,
+   "pairs": 93,
+   "calls": 38,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 14,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.9333333333333333,
+      "recall": 0.9333333333333333
+     },
+     "Duplicate": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 13,
+      "precision": 1.0,
+      "recall": 0.07142857142857142
+     },
+     "Dependent": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 10,
+      "precision": 0.0,
+      "recall": 0.0
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.8333333333333334,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 4,
+      "precision": 0.0,
+      "recall": 0.0
+     },
+     "Dependent": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 4,
+      "precision": 0.0,
+      "recall": 0.0
+     }
+    }
+   }
+  },
+  {
+   "order": "zero-shot contradiction",
+   "budget": 0.5,
+   "pairs": 186,
+   "calls": 58,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 3,
+      "fn": 0,
+      "precision": 0.8333333333333334,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 11,
+      "precision": 1.0,
+      "recall": 0.21428571428571427
+     },
+     "Dependent": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 10,
+      "precision": 0.0,
+      "recall": 0.0
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.8333333333333334,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 1,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.25
+     },
+     "Dependent": {
+      "tp": 0,
+      "fp": 3,
+      "fn": 4,
+      "precision": 0.0,
+      "recall": 0.0
+     }
+    }
+   }
+  },
+  {
+   "order": "zero-shot contradiction",
+   "budget": 0.75,
+   "pairs": 279,
+   "calls": 72,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 9,
+      "precision": 1.0,
+      "recall": 0.35714285714285715
+     },
+     "Dependent": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 9,
+      "precision": 0.5,
+      "recall": 0.1
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.75
+     },
+     "Dependent": {
+      "tp": 1,
+      "fp": 3,
+      "fn": 3,
+      "precision": 0.25,
+      "recall": 0.25
+     }
+    }
+   }
+  },
+  {
+   "order": "zero-shot contradiction",
+   "budget": 1.0,
+   "pairs": 372,
+   "calls": 82,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.42857142857142855,
+      "recall": 0.75
+     }
+    }
+   }
+  },
+  {
+   "order": "v2 conflict or zero-shot duplicate",
+   "budget": 0.25,
+   "pairs": 93,
+   "calls": 41,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.8823529411764706,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 7,
+      "fp": 0,
+      "fn": 7,
+      "precision": 1.0,
+      "recall": 0.5
+     },
+     "Dependent": {
+      "tp": 1,
+      "fp": 2,
+      "fn": 9,
+      "precision": 0.3333333333333333,
+      "recall": 0.1
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 3,
+      "fn": 0,
+      "precision": 0.7692307692307693,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 3,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.75
+     },
+     "Dependent": {
+      "tp": 0,
+      "fp": 3,
+      "fn": 4,
+      "precision": 0.0,
+      "recall": 0.0
+     }
+    }
+   }
+  },
+  {
+   "order": "v2 conflict or zero-shot duplicate",
+   "budget": 0.5,
+   "pairs": 186,
+   "calls": 61,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 4,
+      "fn": 5,
+      "precision": 0.5555555555555556,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 3,
+      "fn": 0,
+      "precision": 0.7692307692307693,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 0,
+      "fp": 4,
+      "fn": 4,
+      "precision": 0.0,
+      "recall": 0.0
+     }
+    }
+   }
+  },
+  {
+   "order": "v2 conflict or zero-shot duplicate",
+   "budget": 0.75,
+   "pairs": 279,
+   "calls": 69,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 4,
+      "fn": 5,
+      "precision": 0.5555555555555556,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 3,
+      "fn": 0,
+      "precision": 0.7692307692307693,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 2,
+      "fp": 4,
+      "fn": 2,
+      "precision": 0.3333333333333333,
+      "recall": 0.5
+     }
+    }
+   }
+  },
+  {
+   "order": "v2 conflict or zero-shot duplicate",
+   "budget": 1.0,
+   "pairs": 372,
+   "calls": 80,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.42857142857142855,
+      "recall": 0.75
+     }
+    }
+   }
+  },
+  {
+   "order": "fusion: v2 + zero-shot duplicate + similarity",
+   "budget": 0.25,
+   "pairs": 93,
+   "calls": 42,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 11,
+      "fp": 1,
+      "fn": 4,
+      "precision": 0.9166666666666666,
+      "recall": 0.7333333333333333
+     },
+     "Duplicate": {
+      "tp": 10,
+      "fp": 0,
+      "fn": 4,
+      "precision": 1.0,
+      "recall": 0.7142857142857143
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 3,
+      "fn": 7,
+      "precision": 0.5,
+      "recall": 0.3
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 9,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.9,
+      "recall": 0.9
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 0,
+      "fp": 3,
+      "fn": 4,
+      "precision": 0.0,
+      "recall": 0.0
+     }
+    }
+   }
+  },
+  {
+   "order": "fusion: v2 + zero-shot duplicate + similarity",
+   "budget": 0.5,
+   "pairs": 186,
+   "calls": 61,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 4,
+      "fp": 5,
+      "fn": 6,
+      "precision": 0.4444444444444444,
+      "recall": 0.4
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 9,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.6923076923076923,
+      "recall": 0.9
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.42857142857142855,
+      "recall": 0.75
+     }
+    }
+   }
+  },
+  {
+   "order": "fusion: v2 + zero-shot duplicate + similarity",
+   "budget": 0.75,
+   "pairs": 279,
+   "calls": 72,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.42857142857142855,
+      "recall": 0.75
+     }
+    }
+   }
+  },
+  {
+   "order": "fusion: v2 + zero-shot duplicate + similarity",
+   "budget": 1.0,
+   "pairs": 372,
+   "calls": 81,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.42857142857142855,
+      "recall": 0.75
+     }
+    }
+   }
+  },
+  {
+   "order": "random (mean of 50)",
+   "budget": 0.25,
+   "pairs": 93,
+   "calls": 45,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 9.1,
+      "fp": 1.12,
+      "fn": 5.9,
+      "precision": 0.895679487179487,
+      "recall": 0.606666666666667
+     },
+     "Duplicate": {
+      "tp": 2.7,
+      "fp": 0.0,
+      "fn": 11.3,
+      "precision": 0.98,
+      "recall": 0.1928571428571429
+     },
+     "Dependent": {
+      "tp": 1.06,
+      "fp": 1.22,
+      "fn": 8.94,
+      "precision": 0.44133333333333336,
+      "recall": 0.10599999999999998
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 7.8,
+      "fp": 1.0,
+      "fn": 2.2,
+      "precision": 0.8943080808080808,
+      "recall": 0.7800000000000001
+     },
+     "Duplicate": {
+      "tp": 1.06,
+      "fp": 0.0,
+      "fn": 2.94,
+      "precision": 0.72,
+      "recall": 0.265
+     },
+     "Dependent": {
+      "tp": 0.7,
+      "fp": 1.08,
+      "fn": 3.3,
+      "precision": 0.405,
+      "recall": 0.175
+     }
+    }
+   }
+  },
+  {
+   "order": "random (mean of 50)",
+   "budget": 0.5,
+   "pairs": 186,
+   "calls": 64,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 11.04,
+      "fp": 2.04,
+      "fn": 3.96,
+      "precision": 0.8466978609625666,
+      "recall": 0.7360000000000003
+     },
+     "Duplicate": {
+      "tp": 5.68,
+      "fp": 0.0,
+      "fn": 8.32,
+      "precision": 1.0,
+      "recall": 0.40571428571428575
+     },
+     "Dependent": {
+      "tp": 2.26,
+      "fp": 2.22,
+      "fn": 7.74,
+      "precision": 0.5204285714285714,
+      "recall": 0.226
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 8.34,
+      "fp": 2.02,
+      "fn": 1.66,
+      "precision": 0.8107107337107335,
+      "recall": 0.8339999999999996
+     },
+     "Duplicate": {
+      "tp": 2.02,
+      "fp": 0.0,
+      "fn": 1.98,
+      "precision": 0.94,
+      "recall": 0.505
+     },
+     "Dependent": {
+      "tp": 1.42,
+      "fp": 2.26,
+      "fn": 2.58,
+      "precision": 0.3956666666666666,
+      "recall": 0.355
+     }
+    }
+   }
+  },
+  {
+   "order": "random (mean of 50)",
+   "budget": 0.75,
+   "pairs": 279,
+   "calls": 75,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 13.02,
+      "fp": 2.78,
+      "fn": 1.98,
+      "precision": 0.8265583632913355,
+      "recall": 0.8679999999999999
+     },
+     "Duplicate": {
+      "tp": 8.5,
+      "fp": 0.0,
+      "fn": 5.5,
+      "precision": 1.0,
+      "recall": 0.6071428571428573
+     },
+     "Dependent": {
+      "tp": 3.58,
+      "fp": 3.78,
+      "fn": 6.42,
+      "precision": 0.481888888888889,
+      "recall": 0.35800000000000004
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 9.3,
+      "fp": 3.02,
+      "fn": 0.7,
+      "precision": 0.7574845154845155,
+      "recall": 0.9299999999999997
+     },
+     "Duplicate": {
+      "tp": 3.04,
+      "fp": 0.0,
+      "fn": 0.96,
+      "precision": 0.98,
+      "recall": 0.76
+     },
+     "Dependent": {
+      "tp": 2.22,
+      "fp": 3.04,
+      "fn": 1.78,
+      "precision": 0.4159999999999999,
+      "recall": 0.555
+     }
+    }
+   }
+  },
+  {
+   "order": "random (mean of 50)",
+   "budget": 1.0,
+   "pairs": 372,
+   "calls": 82,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15.0,
+      "fp": 4.0,
+      "fn": 0.0,
+      "precision": 0.7894736842105269,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11.0,
+      "fp": 0.0,
+      "fn": 3.0,
+      "precision": 1.0,
+      "recall": 0.7857142857142853
+     },
+     "Dependent": {
+      "tp": 5.0,
+      "fp": 5.0,
+      "fn": 5.0,
+      "precision": 0.5,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10.0,
+      "fp": 4.0,
+      "fn": 0.0,
+      "precision": 0.7142857142857146,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4.0,
+      "fp": 0.0,
+      "fn": 0.0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3.0,
+      "fp": 4.0,
+      "fn": 1.0,
+      "precision": 0.4285714285714283,
+      "recall": 0.75
+     }
+    }
+   }
+  }
+ ],
+ "first_conflict": {
+  "similarity": {
+   "document": 4,
+   "post": 2
+  },
+  "v2 contradiction": {
+   "document": 1,
+   "post": 1
+  },
+  "zero-shot contradiction": {
+   "document": 8,
+   "post": 1
+  },
+  "v2 conflict or zero-shot duplicate": {
+   "document": 1,
+   "post": 1
+  },
+  "fusion: v2 + zero-shot duplicate + similarity": {
+   "document": 16,
+   "post": 1
+  }
+ }
+}

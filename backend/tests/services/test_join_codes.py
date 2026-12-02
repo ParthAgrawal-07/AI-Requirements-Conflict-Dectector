@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, InvalidJoinCodeError
@@ -389,6 +389,29 @@ class TestDecide:
 
         with pytest.raises(ConflictError):
             service.decide(db_session, request=request, actor=manager, approve=True)
+
+    def test_a_decision_made_meanwhile_is_seen_before_granting_access(
+        self,
+        issue: Callable[..., service.CreatedCode],
+        db_session: Session,
+        newcomer: User,
+        manager: User,
+        workspace: Workspace,
+    ) -> None:
+        """Review B06: the manager's screen still says pending, but another manager denied it."""
+        request = service.redeem(db_session, issue(requires_approval=True).code, newcomer)
+        assert isinstance(request, JoinRequest)
+        db_session.execute(
+            update(JoinRequest)
+            .where(JoinRequest.id == request.id)
+            .values(status=JoinRequestStatus.DENIED)
+            .execution_options(synchronize_session=False)
+        )
+        assert request.status is JoinRequestStatus.PENDING  # the stale copy
+
+        with pytest.raises(ConflictError):
+            service.decide(db_session, request=request, actor=manager, approve=True)
+        assert active_membership(db_session, newcomer.id, workspace.id) is None
 
 
 class TestExpiry:
