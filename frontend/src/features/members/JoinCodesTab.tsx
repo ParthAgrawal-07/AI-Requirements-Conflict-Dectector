@@ -102,7 +102,7 @@ export function JoinCodesTab({ workspaceId }: { workspaceId: string }) {
           {/* One column: the card is at most 360px wide, too narrow for two selects side by side. */}
           <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 }}>
             <div className="field">
-              <label htmlFor="code-access">Project</label>
+              <label htmlFor="code-access">Project for this code</label>
               <select
                 id="code-access"
                 className="select"

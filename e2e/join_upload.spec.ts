@@ -30,7 +30,7 @@ test("create code → join → upload → see requirements", async ({ browser })
   await expect(manager).toHaveURL(/\/members$/);
   await manager.getByRole("tab", { name: "Join codes" }).click();
   const joinCode = manager.getByRole("region", { name: "New join code" });
-  await joinCode.getByLabel("Project", { exact: true }).selectOption({ label: "Demo Project" });
+  await joinCode.getByLabel("Project for this code", { exact: true }).selectOption({ label: "Demo Project" });
   await joinCode.getByLabel("Role", { exact: true }).selectOption({ label: "Developer" });
   await manager.getByRole("button", { name: "Create code" }).click();
   const code = (await manager.locator(".mono", { hasText: /^[2-9A-Z]{4}-[2-9A-Z]{4}$/ }).first().textContent())!.trim();

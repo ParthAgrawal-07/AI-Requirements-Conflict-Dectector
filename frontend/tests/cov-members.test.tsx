@@ -343,7 +343,7 @@ describe("JoinCodesTab (US-25)", () => {
       .mockRejectedValueOnce(new Error("denied"));
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     await screen.findByRole("option", { name: "Mobile" });
-    await user.selectOptions(screen.getByLabelText("Project"), "p1");
+    await user.selectOptions(screen.getByLabelText("Project for this code"), "p1");
     await user.selectOptions(screen.getByLabelText("Role"), "r-cr");
     await user.click(screen.getByLabelText(/1 day/));
     await user.clear(screen.getByLabelText("Max uses"));
