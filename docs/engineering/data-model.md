@@ -45,7 +45,7 @@ columns are gone. See `roles-and-access.md` for how they are used.
 | name / description | varchar(120) / text | |
 | status | `setup` / `active` / `archived` | New projects start in `setup` (FR-103); no analysis until `active` |
 | context_version | int, default 0 | Current confirmed context version (written by the context service, US-60). *Created here rather than in 0011 — see the migration docstring* |
-| similarity_threshold, confidence_threshold | float 0–1 | Defaults 0.75 / 0.5 (team-tunable, US-06) |
+| similarity_threshold, confidence_threshold | float 0–1 | Defaults 0.60 / 0.5 (team-tunable, US-06; similarity 0.60 since migration `0012c`, ADR-34) |
 | llm_budget_monthly_calls | int ≥ 0 | Default 2000 |
 | chat_detection_enabled | bool, default false | Chat text reaches the LLM only if a manager enables it (SX-04) |
 | required_approvals | int 1–3 | Default 1 |
@@ -239,6 +239,23 @@ No context is backfilled: projects that `0004` created as `active` keep `context
 | at | timestamp | |
 
 *An 8th planned table, `clarifications` (finding_id, question, resolution — FR-22/FR-23), is intentionally kept 1:1 with findings and is described inline in the class diagram in `diagrams.md` rather than repeated here.*
+
+### pending_registrations (migration 0013b, ADR-37)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID (PK) | |
+| email | varchar(320), indexed | Normalised like `users.email`; **not unique** — several attempts may wait for one address |
+| full_name | varchar(200) | |
+| hashed_password | varchar(255) | Argon2, as on `users` |
+| workspace_name | varchar(120) | The workspace created on verification |
+| token_hash | varchar(64), unique | SHA-256 of the single-use link token; the token exists only in the e-mail |
+| expires_at | timestamptz | `EMAIL_VERIFICATION_TTL_HOURS` (default 24) after the request |
+| created_at | timestamptz | |
+
+Open sign-up stores the request here and e-mails a link; no `users` row exists until the link is used. Verifying
+creates the user, a workspace and the Owner membership in one transaction and deletes every row for that address.
+Expired rows are deleted on the next registration. Nothing references this table.
 
 ## 3. Indexing Notes
 

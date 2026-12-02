@@ -387,6 +387,37 @@ def test_a_merged_deprecation_deprecates(w: World) -> None:
     assert transition is not None and transition.to_state is RequirementState.DEPRECATED
 
 
+def test_an_edit_cannot_bring_back_an_unfilled_placeholder(w: World) -> None:
+    """Review B12: creation refuses ``[TBD — confirm]``; a later edit must too."""
+    cr = w.propose()
+    edited = w.client.patch(
+        f"/api/v1/change-requests/{cr['id']}",
+        json={"proposed_body": "Sessions shall expire after [TBD — confirm] of inactivity."},
+        headers=headers_for(w.dev),
+    )
+    assert (edited.status_code, edited.json()["error"]["code"]) == (400, "tbd_unfilled")
+
+
+def test_a_deprecation_leaves_competing_changes_unmergeable(w: World) -> None:
+    """Review B05: deprecating keeps the version number, so the competing modification must not
+    turn approved again on its refresh, nor merge into the deprecated requirement."""
+    competing = w.propose(w.other, proposed_body="Sessions end after 12 minutes.")
+    w.checks(competing)
+    w.review(competing, w.owner)
+    deprecation = w.propose(kind="deprecate", proposed_body=None, reason="Replaced by REQ-090")
+    w.checks(deprecation)
+    w.review(deprecation, w.owner)
+    assert w.merge(deprecation).status_code == 200
+
+    refreshed = w.client.get(
+        f"/api/v1/change-requests/{competing['id']}", headers=headers_for(w.owner)
+    ).json()
+    merged = w.merge(competing)
+
+    assert refreshed["status"] == "needs_update"
+    assert merged.status_code == 409 and merged.json()["error"]["code"] == "target_retired"
+
+
 def test_withdraw_and_close(w: World) -> None:
     mine, theirs = w.propose(), w.propose(w.other, proposed_body="Sessions end after 12 minutes.")
     not_mine = w.client.post(

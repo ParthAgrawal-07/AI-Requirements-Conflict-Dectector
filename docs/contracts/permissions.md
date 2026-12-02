@@ -32,7 +32,7 @@ def create_channel(
 | one permission | `requires("x")` |
 | one of several (the handler then checks which) | `requires_any("x", "y")` + `ctx.can("x")` |
 | any signed-in user, no workspace in the path | `Authenticated` (`authenticated_only`) — **adding to this list needs a conscious edit of the allow-list in the test** |
-| no login | `PublicRoute` — only `/auth/login` and `/auth/signup` |
+| no login | `PublicRoute` — only `/auth/login`, `/auth/signup`, `/auth/register` and `/auth/register/verify` (open sign-up, ADR-37), `GET /auth/signup-options`, `/auth/refresh`, `/auth/logout` |
 
 **Protected-only permissions fail closed.** The Compliance Reviewer holds `finding.review` *for
 protected requirements only* (spec §1.22). `require_permission("finding.review")` therefore **refuses** that

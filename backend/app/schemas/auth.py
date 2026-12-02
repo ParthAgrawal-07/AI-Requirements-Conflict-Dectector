@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models import Membership
 from app.models.enums import PlatformRole
@@ -70,6 +70,40 @@ class SignupRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)  # policy is checked by the service
     full_name: str = Field(min_length=1, max_length=200)
     code: str = Field(min_length=1, max_length=64, description="Join code or invite-link token")
+
+
+class RegisterRequest(BaseModel):
+    """Open sign-up (ADR-37): a new account plus a new workspace that the account owns."""
+
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=256)  # policy is checked by the service
+    full_name: str = Field(min_length=1, max_length=200)
+    workspace_name: str = Field(min_length=1, max_length=120)
+
+    @field_validator("full_name", "workspace_name")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("must not be blank")
+        return cleaned
+
+
+class RegistrationStarted(BaseModel):
+    """``POST /auth/register``: the same answer whether or not the address already has an account."""
+
+    status: Literal["verification_sent"] = "verification_sent"
+    expires_in_hours: int
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+
+
+class SignupOptions(BaseModel):
+    """What the sign-in screen may offer. Join codes are always accepted."""
+
+    open_signup: bool
 
 
 class SignupResponse(TokenResponse):

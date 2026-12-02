@@ -1,0 +1,85 @@
+{
+  "prompt_version": "v3",
+  "split": "heldout",
+  "items": 45,
+  "llm_calls": 45,
+  "failed_items": 0,
+  "scores": {
+    "Ambiguous": {
+      "tp": 4,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1": 0.889
+    },
+    "Incomplete": {
+      "tp": 2,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.333,
+      "recall": 1.0,
+      "f1": 0.5
+    },
+    "macro_f1": 0.695,
+    "confusion": {
+      "None->None": 34,
+      "None->Incomplete": 4,
+      "None->Ambiguous": 1,
+      "Incomplete->Incomplete": 2,
+      "Ambiguous->Ambiguous": 4
+    },
+    "mean_confidence": {
+      "correct_flags": 0.958,
+      "wrong_flags": 0.938
+    }
+  },
+  "errors": [
+    {
+      "id": "REQ-019",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.95,
+      "terms": [
+        "the type of second authentication factor to be provided"
+      ]
+    },
+    {
+      "id": "REQ-037",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.96,
+      "terms": [
+        "any number of devices"
+      ]
+    },
+    {
+      "id": "REQ-041",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.96,
+      "terms": [
+        "account lock duration",
+        "condition for unlocking the account"
+      ]
+    },
+    {
+      "id": "REQ-038",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.88,
+      "terms": [
+        "the definition of anonymised data"
+      ]
+    },
+    {
+      "id": "REQ-042",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.94,
+      "terms": [
+        "the specific machine\u2011readable format(s) to be provided"
+      ]
+    }
+  ]
+}

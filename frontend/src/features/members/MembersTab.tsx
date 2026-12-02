@@ -45,104 +45,106 @@ export function MembersTab({ workspaceId }: { workspaceId: string }) {
 
   return (
     <div>
-      <table className="table">
-        <caption className="sr-only">Workspace members</caption>
-        <thead>
-          <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Role</th>
-            <th scope="col">Joined</th>
-            <th scope="col">
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {members.data?.map((member) => {
-            const self = member.user.id === user?.id;
-            return (
-              <tr key={member.user.id}>
-                <td>
-                  {member.user.full_name}
-                  {self && <span className="muted"> (you)</span>}
-                  <div className="muted small">{member.user.email}</div>
-                </td>
-                <td>
-                  {manage ? (
-                    <select
-                      aria-label={`Role of ${member.user.full_name}`}
-                      value={member.role.id}
-                      onChange={(event) => {
-                        // Read the choice now: by the time the request finishes the controlled
-                        // select has gone back to the old role until the list reloads.
-                        const roleId = event.target.value;
-                        changeRole.mutate(
-                          { userId: member.user.id, roleId },
-                          {
-                            onSuccess: () => toast(`${member.user.full_name} is now ${roleName(roles.data, roleId)}.`, "success"),
-                            onError: (error) => toast(failure(error, "The role could not be changed."), "error"),
-                          },
-                        );
-                      }}
-                    >
-                      {roles.data?.map((role) => (
-                        <option key={role.id} value={role.id}>
-                          {role.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    member.role.name
-                  )}
-                </td>
-                <td>{new Date(member.joined_at).toLocaleDateString()}</td>
-                <td className="row-actions">
-                  {manage && !self && (
-                    <Button size="sm" variant="ghost" onClick={() => setPermissionsOf(member)}>
-                      Permissions
-                      {member.permission_overrides ? <span className="tag tag-custom">Custom · {member.permission_overrides}</span> : null}
-                    </Button>
-                  )}
-                  {manage && (
-                    <Button size="sm" variant="ghost" onClick={() => setProjectRoles(member)}>
-                      Project roles
-                    </Button>
-                  )}
-                  {manage && !self && (
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => {
-                        if (!window.confirm(`Remove ${member.user.full_name}? Their messages and decisions stay.`)) return;
-                        remove.mutate(member.user.id, {
-                          onError: (error) => toast(failure(error, "The member could not be removed."), "error"),
-                        });
-                      }}
-                    >
-                      Remove
-                    </Button>
-                  )}
-                  {self && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        if (!window.confirm("Leave this workspace? You will need a new code to come back.")) return;
-                        leave.mutate(undefined, {
-                          onSuccess: () => navigate("/"),
-                          onError: (error) => toast(failure(error, "You could not leave."), "error"),
-                        });
-                      }}
-                    >
-                      Leave workspace
-                    </Button>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table className="table">
+          <caption className="sr-only">Workspace members</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Role</th>
+              <th scope="col">Joined</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {members.data?.map((member) => {
+              const self = member.user.id === user?.id;
+              return (
+                <tr key={member.user.id}>
+                  <td>
+                    {member.user.full_name}
+                    {self && <span className="muted"> (you)</span>}
+                    <div className="muted small">{member.user.email}</div>
+                  </td>
+                  <td>
+                    {manage ? (
+                      <select
+                        aria-label={`Role of ${member.user.full_name}`}
+                        value={member.role.id}
+                        onChange={(event) => {
+                          // Read the choice now: by the time the request finishes the controlled
+                          // select has gone back to the old role until the list reloads.
+                          const roleId = event.target.value;
+                          changeRole.mutate(
+                            { userId: member.user.id, roleId },
+                            {
+                              onSuccess: () => toast(`${member.user.full_name} is now ${roleName(roles.data, roleId)}.`, "success"),
+                              onError: (error) => toast(failure(error, "The role could not be changed."), "error"),
+                            },
+                          );
+                        }}
+                      >
+                        {roles.data?.map((role) => (
+                          <option key={role.id} value={role.id}>
+                            {role.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      member.role.name
+                    )}
+                  </td>
+                  <td>{new Date(member.joined_at).toLocaleDateString()}</td>
+                  <td className="row-actions">
+                    {manage && !self && (
+                      <Button size="sm" variant="ghost" onClick={() => setPermissionsOf(member)}>
+                        Permissions
+                        {member.permission_overrides ? <span className="tag tag-custom">Custom · {member.permission_overrides}</span> : null}
+                      </Button>
+                    )}
+                    {manage && (
+                      <Button size="sm" variant="ghost" onClick={() => setProjectRoles(member)}>
+                        Project roles
+                      </Button>
+                    )}
+                    {manage && !self && (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => {
+                          if (!window.confirm(`Remove ${member.user.full_name}? Their messages and decisions stay.`)) return;
+                          remove.mutate(member.user.id, {
+                            onError: (error) => toast(failure(error, "The member could not be removed."), "error"),
+                          });
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                    {self && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          if (!window.confirm("Leave this workspace? You will need a new code to come back.")) return;
+                          leave.mutate(undefined, {
+                            onSuccess: () => navigate("/"),
+                            onError: (error) => toast(failure(error, "You could not leave."), "error"),
+                          });
+                        }}
+                      >
+                        Leave workspace
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {manage && (orphans.data?.length ?? 0) > 0 && (
         <section className="card reassign" aria-labelledby="reassign-title">

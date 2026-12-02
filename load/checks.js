@@ -12,6 +12,10 @@
 //
 // Without a model key the report has no AI narrative (Keval, US-34); the checks themselves are
 // deterministic and are what this measures.
+//
+// Accounting: proposers stop opening requests DRAIN_MS before the socket closes, so each has
+// time to be answered; whatever is still unanswered at the close is lost, not dropped (review
+// B21). consequence_report_submitted = answered (the lag's count) + lost.
 
 import { check } from "k6";
 import { Counter, Trend } from "k6/metrics";
@@ -29,9 +33,11 @@ import {
 
 const OPEN_EVERY_MS = 15_000;
 const WAIT_MS = 180_000;
+const DRAIN_MS = Number(__ENV.DRAIN_MS || 90_000); // the p90 target below
 
 const lag = new Trend("consequence_report_lag", true);
 const lost = new Counter("consequence_report_lost");
+const submitted = new Counter("consequence_report_submitted");
 
 export const options = {
   vus: Number(__ENV.VUS || 20),
@@ -55,8 +61,10 @@ export default function (data) {
   const proposer = __VU <= data.tokens.length;
   const pending = new Map(); // change request id → sentAt
   let round = 0;
+  const window = durationMs(options.duration) - 1_000;
+  const stopOpeningAt = Date.now() + window - DRAIN_MS;
 
-  const response = listen(token, { project_id: data.projectId }, durationMs(options.duration) - 1_000, {
+  const response = listen(token, { project_id: data.projectId }, window, {
     onReady(socket) {
       if (!proposer) return;
       socket.setInterval(() => {
@@ -66,6 +74,7 @@ export default function (data) {
             pending.delete(id);
           }
         }
+        if (Date.now() >= stopOpeningAt) return; // draining: only wait for the answers now
         round += 1;
         const index = (__VU * 37 + round * 11) % data.requirementIds.length;
         const requirement = get(token, `/requirements/${data.requirementIds[index]}`);
@@ -76,7 +85,12 @@ export default function (data) {
           base_version: requirement.current_version,
         }, 201);
         pending.set(opened.id, sentAt);
+        submitted.add(1);
       }, OPEN_EVERY_MS);
+    },
+    onClose() {
+      lost.add(pending.size); // unanswered when the run ended
+      pending.clear();
     },
     onEvent(event) {
       if (event.type !== "change_request.checked" || !pending.has(event.entity_id)) return;

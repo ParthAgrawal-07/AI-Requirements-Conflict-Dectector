@@ -133,6 +133,33 @@ def test_filters_narrow_everything_to_those_requirements(
     assert (board["change_requests"]["open"], board["issues"]["open"]) == (1, 1)
 
 
+def test_each_filtered_card_opens_the_rows_it_counted(
+    client: TestClient, project: Project, demo: dict[str, Any]
+) -> None:
+    """Review B16: with the dashboard filtered, the list behind a number has that many rows."""
+    headers = headers_for(demo["riya"])
+    base = f"/api/v1/projects/{project.id}"
+
+    def total(path: str, **params: object) -> int:
+        response = client.get(f"{base}/{path}", params=params, headers=headers)
+        assert response.status_code == 200, response.text
+        return int(response.json()["total"])
+
+    for scope in ({"group": "security"}, {"owner": str(demo["riya"].id)}, {"state": "Approved"}):
+        board = client.get(f"{base}/analytics", params=scope, headers=headers).json()
+        for category, n in board["findings"]["by_category"].items():
+            assert total("findings", category=category, include_dismissed=True, **scope) == n
+        for status, n in board["findings"]["by_status"].items():
+            assert total("findings", status=status, **scope) == n
+        for state, n in board["requirements"]["by_state"].items():
+            if n:  # a zero is not a link
+                assert total("requirements", **{**scope, "state": state}) == n
+        for risk, n in board["change_requests"]["by_risk"].items():
+            assert total("change-requests", open=True, risk=risk, **scope) == n
+        assert total("issues", status="open", **scope) == board["issues"]["open"]
+        assert total("issues", status="open", auto=True, **scope) == board["issues"]["auto_open"]
+
+
 def test_role_appropriate_default_filters(
     client: TestClient, project: Project, demo: dict[str, Any], make_user: Callable[..., User]
 ) -> None:

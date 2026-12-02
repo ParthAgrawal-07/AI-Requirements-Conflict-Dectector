@@ -1,0 +1,118 @@
+{"a": "Payment requests to the gateway shall fail if no answer arrives within 3 seconds.", "b": "The checkout shall wait as long as 20 seconds for the gateway to confirm a payment.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Each support chat shall be answered by an agent in under one minute.", "b": "Customers may wait up to ten minutes before an agent joins their chat.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "The cold store shall be kept below 4 degrees Celsius.", "b": "Temperatures of up to 8 degrees are acceptable inside the cold store.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "A delivery slot shall be reserved for 10 minutes while the customer pays.", "b": "Customers shall have half an hour to complete payment before their delivery slot is released.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Tenants may have at most two parking permits.", "b": "Each flat is entitled to four parking permits.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Shopping baskets shall be emptied after 24 hours of inactivity.", "b": "Items left in a basket shall be kept for one week.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "The drone shall never fly higher than 120 metres.", "b": "Survey flights shall be carried out at an altitude of 200 metres.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Video calls shall support up to 8 participants.", "b": "Meetings with as many as 50 people shall be possible in a video call.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "The battery shall last a full working day of 10 hours.", "b": "The handheld scanner needs recharging after 4 hours of use.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Quotes shall be sent to the customer the same day the request arrives.", "b": "The sales team has five working days to send a quote after a request.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Uploaded CVs may be no larger than 2 MB.", "b": "Applicants shall be able to attach a CV of up to 15 MB.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "The scanner shall read a barcode in less than half a second.", "b": "Barcode reading may take up to three seconds per item.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "The noise level of the fan shall stay under 30 dB.", "b": "The fan is allowed to reach 55 dB at full speed.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Nightly backups shall complete before 6 a.m.", "b": "The backup job starts at 5 a.m. and runs for about three hours.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Course enrolment shall close one week before the term starts.", "b": "Students shall be able to join a course until the end of the term's second week.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Payment requests to the gateway shall fail if no answer arrives within 3 seconds.", "b": "If the gateway has not responded after three seconds, the payment request shall be abandoned.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Each support chat shall be answered by an agent in under one minute.", "b": "An agent shall join every support chat within 60 seconds.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "The cold store shall be kept below 4 degrees Celsius.", "b": "The temperature inside the cold store must not reach four degrees.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Tenants may have at most two parking permits.", "b": "No tenant shall hold more than two parking permits.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Shopping baskets shall be emptied after 24 hours of inactivity.", "b": "A basket nobody has touched for a day shall be cleared.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "The drone shall never fly higher than 120 metres.", "b": "Flight altitude shall be limited to 120 m.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Video calls shall support up to 8 participants.", "b": "As many as eight people shall be able to take part in one video call.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Uploaded CVs may be no larger than 2 MB.", "b": "The portal shall reject a CV file bigger than two megabytes.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Nightly backups shall complete before 6 a.m.", "b": "The overnight backup must be finished by six in the morning.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Course enrolment shall close one week before the term starts.", "b": "Students cannot enrol in a course during the seven days before term begins.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Customers shall be able to track their parcel on a map.", "b": "The current location of a shipment shall be shown to the buyer on a map.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Staff shall clock in with their badge at the entrance.", "b": "Employees record their arrival by scanning their badge when they enter.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Out-of-stock products shall be hidden from search results.", "b": "Searches shall not return items that are currently unavailable.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "The thermostat app shall alert the owner if the boiler stops working.", "b": "A boiler failure shall trigger a notification to the homeowner's phone.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Doctors shall sign every discharge letter electronically.", "b": "Each discharge letter requires the physician's electronic signature.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Library fines shall be charged per day a book is overdue.", "b": "Members pay a fine for each day they keep a book past its due date.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "The app shall work without an internet connection.", "b": "All features of the app shall remain usable offline.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Visitors shall receive a printed badge at reception.", "b": "Reception shall print a badge for every visitor.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Orders shall be packed in recyclable materials only.", "b": "No non-recyclable packaging shall be used for orders.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Machine operators shall complete safety training before their first shift.", "b": "Nobody shall operate a machine until they have finished the safety course.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Warehouse pickers shall see the next order on a wrist display.", "b": "Warehouse supervisors shall see the next order on a wrist display.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Domestic parcels shall be delivered within two days.", "b": "Return parcels shall be delivered within two days.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Domestic parcels shall be delivered within two days.", "b": "International parcels shall be delivered within nine days.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Nurses shall be able to update a patient's medication chart.", "b": "Nurses shall be able to view a patient's billing history.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "The dashboard shall refresh every 30 seconds.", "b": "The leaderboard shall refresh every 5 minutes.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Trial accounts shall expire after 14 days.", "b": "Unused vouchers shall expire after 14 days.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Trial accounts shall expire after 14 days.", "b": "Paid accounts shall renew automatically every year.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Teachers shall not see students' home addresses.", "b": "Teachers shall not see students' medical notes.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "The kiosk shall print receipts on request.", "b": "The kiosk shall print boarding passes on request.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Interns may approve expenses up to 50 euros.", "b": "Managers may approve expenses up to 5,000 euros.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Bus drivers shall take a 30-minute break after 4 hours of driving.", "b": "Taxi drivers shall take a 20-minute break after 6 hours of driving.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "The water pump shall stop when the tank is full.", "b": "The water pump shall start when the tank is below a quarter full.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Customers shall be able to cancel a subscription online.", "b": "Customers shall be able to pause a subscription online.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Weekday orders shall ship the same day.", "b": "Weekend orders shall ship on the following Monday.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Free users shall store up to 5 GB of files.", "b": "Business users shall store up to 1 TB of files.", "label": "neutral", "kind": "near-identical-neutral"}
+{"a": "Free users shall store up to 5 GB of files.", "b": "Free users shall be able to keep as much as 50 GB of files.", "label": "contradiction", "kind": "near-identical-clash"}
+{"a": "Weekday orders shall ship the same day.", "b": "Orders placed Monday to Friday shall be dispatched two days later.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Interns may approve expenses up to 50 euros.", "b": "Interns shall not approve any expense.", "label": "contradiction", "kind": "access"}
+{"a": "Customers shall be able to cancel a subscription online.", "b": "Subscriptions can only be cancelled by calling customer service.", "label": "contradiction", "kind": "logical"}
+{"a": "The kiosk shall print receipts on request.", "b": "The kiosk shall have no printer; receipts are sent by e-mail only.", "label": "contradiction", "kind": "world-knowledge"}
+{"a": "Teachers shall not see students' home addresses.", "b": "The class list shall show each student's home address to the teacher.", "label": "contradiction", "kind": "access"}
+{"a": "The water pump shall stop when the tank is full.", "b": "The pump shall keep running after the tank fills so that the overflow pipe is flushed.", "label": "contradiction", "kind": "logical"}
+{"a": "Bus drivers shall take a 30-minute break after 4 hours of driving.", "b": "Bus drivers may drive for up to six hours without a break.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Card numbers shall be stored only as tokens issued by the payment provider.", "b": "The order history shall show each customer's full card number.", "label": "contradiction", "kind": "world-knowledge"}
+{"a": "Telemetry from the factory floor shall stay on the local network.", "b": "Machine data shall be streamed to a public cloud dashboard.", "label": "contradiction", "kind": "world-knowledge"}
+{"a": "Candidate evaluations shall be blind to the candidate's name and age.", "b": "Interviewers shall see each applicant's full profile, including date of birth.", "label": "contradiction", "kind": "world-knowledge"}
+{"a": "The voting system shall keep ballots secret.", "b": "Election officials shall be able to see how each voter voted.", "label": "contradiction", "kind": "world-knowledge"}
+{"a": "Deleted photos shall be unrecoverable.", "b": "Deleted photos shall stay in a recycle bin for 30 days before removal.", "label": "contradiction", "kind": "world-knowledge"}
+{"a": "Firmware shall only run code signed by the manufacturer.", "b": "Owners shall be able to install any third-party firmware they like.", "label": "contradiction", "kind": "world-knowledge"}
+{"a": "Each prescription shall be valid for a single dispensing.", "b": "A prescription may be refilled at the pharmacy several times.", "label": "contradiction", "kind": "bound-vs-unbounded"}
+{"a": "The museum app shall allow each visitor one free audio tour.", "b": "Visitors shall be able to start the free audio tour as often as they want.", "label": "contradiction", "kind": "bound-vs-unbounded"}
+{"a": "Reports shall be generated on demand.", "b": "Reports shall only be available from a weekly scheduled run.", "label": "contradiction", "kind": "temporal"}
+{"a": "Applicants shall be told the outcome before any reference is contacted.", "b": "References shall be checked before applicants are informed of a decision.", "label": "contradiction", "kind": "temporal"}
+{"a": "The cash drawer shall open only after the sale is completed.", "b": "The cashier shall open the drawer at the start of each sale.", "label": "contradiction", "kind": "temporal"}
+{"a": "Patients shall be weighed before each dialysis session.", "b": "Patient weight shall be recorded once a month.", "label": "contradiction", "kind": "temporal"}
+{"a": "Card numbers shall be stored only as tokens issued by the payment provider.", "b": "The shop shall not keep raw card numbers; it stores the provider's token instead.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "The voting system shall keep ballots secret.", "b": "No one shall be able to link a ballot to the voter who cast it.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Deleted photos shall be unrecoverable.", "b": "Once a photo is deleted, there shall be no way to restore it.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Reports shall be generated on demand.", "b": "Users shall be able to produce a report whenever they ask for one.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "The cash drawer shall open only after the sale is completed.", "b": "Until the sale is finished, the cash drawer shall stay locked.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Card numbers shall be stored only as tokens issued by the payment provider.", "b": "Card payments shall be processed through a certified payment provider.", "label": "neutral", "kind": "hard-neutral"}
+{"a": "The voting system shall keep ballots secret.", "b": "The voting system shall publish the total number of votes per candidate.", "label": "neutral", "kind": "hard-neutral"}
+{"a": "Deleted photos shall be unrecoverable.", "b": "Photos shall be backed up to the cloud every night.", "label": "neutral", "kind": "hard-neutral"}
+{"a": "Telemetry from the factory floor shall stay on the local network.", "b": "Software updates for factory machines shall be downloaded from the vendor's website.", "label": "neutral", "kind": "hard-neutral"}
+{"a": "Candidate evaluations shall be blind to the candidate's name and age.", "b": "HR shall store each candidate's date of birth for payroll after hiring.", "label": "neutral", "kind": "hard-neutral"}
+{"a": "Firmware shall only run code signed by the manufacturer.", "b": "The manufacturer shall publish firmware release notes.", "label": "neutral", "kind": "hard-neutral"}
+{"a": "Each prescription shall be valid for a single dispensing.", "b": "Repeat prescriptions shall be issued by the patient's GP.", "label": "neutral", "kind": "hard-neutral"}
+{"a": "The museum app shall allow each visitor one free audio tour.", "b": "Members shall get unlimited audio tours.", "label": "neutral", "kind": "different-scope"}
+{"a": "Patients shall be weighed before each dialysis session.", "b": "Patients shall have their blood pressure taken after each dialysis session.", "label": "neutral", "kind": "hard-neutral"}
+{"a": "The museum app shall allow each visitor one free audio tour.", "b": "Every visitor shall be entitled to a single complimentary audio tour.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "The museum app shall allow each visitor one free audio tour per visit.", "b": "The museum app shall offer visitors a free audio tour.", "label": "entailment_ab", "kind": "refinement"}
+{"a": "Uploaded CVs may be no larger than 2 MB and must be PDF files.", "b": "Uploaded CVs may be no larger than 2 MB.", "label": "entailment_ab", "kind": "refinement"}
+{"a": "Customers shall be able to track their parcel on a live map that updates every minute.", "b": "Customers shall be able to track their parcel on a map.", "label": "entailment_ab", "kind": "refinement"}
+{"a": "Doctors shall sign every discharge letter electronically within 24 hours of discharge.", "b": "Doctors shall sign discharge letters.", "label": "entailment_ab", "kind": "refinement"}
+{"a": "The printer shall print double-sided by default.", "b": "The printer shall support double-sided printing.", "label": "entailment_ab", "kind": "refinement"}
+{"a": "The time sheet shall total the hours each employee works per week.", "b": "Employees shall log the hours they work on each day.", "label": "neutral", "kind": "dependent-shape"}
+{"a": "Late returns shall be charged the daily fine set by the library.", "b": "The library shall set a daily fine for overdue books.", "label": "neutral", "kind": "dependent-shape"}
+{"a": "The loyalty page shall show the points earned on each purchase.", "b": "Each purchase shall earn one point per euro spent.", "label": "neutral", "kind": "dependent-shape"}
+{"a": "The robot shall return to its dock when the battery is low.", "b": "The robot shall report its battery level every minute.", "label": "neutral", "kind": "dependent-shape"}
+{"a": "Invoices shall include the VAT number of the customer.", "b": "Business customers shall enter their VAT number when registering.", "label": "neutral", "kind": "dependent-shape"}
+{"a": "Escalated tickets shall go to a team lead.", "b": "A ticket shall be escalated when it is open for more than two days.", "label": "neutral", "kind": "dependent-shape"}
+{"a": "The plant shall be shut down when the reactor pressure exceeds 40 bar.", "b": "Reactor pressure shall be measured every second.", "label": "neutral", "kind": "dependent-shape"}
+{"a": "The plant shall be shut down when the reactor pressure exceeds 40 bar.", "b": "The reactor may operate safely at pressures of up to 60 bar.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "The plant shall be shut down when the reactor pressure exceeds 40 bar.", "b": "Pressure above forty bar in the reactor shall trigger a plant shutdown.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Escalated tickets shall go to a team lead.", "b": "Escalated tickets shall be handled by the same agent who first answered them.", "label": "contradiction", "kind": "logical"}
+{"a": "Invoices shall include the VAT number of the customer.", "b": "Invoices shall not show any customer tax identifiers.", "label": "contradiction", "kind": "logical"}
+{"a": "Late returns shall be charged the daily fine set by the library.", "b": "Books returned late shall incur no charge.", "label": "contradiction", "kind": "logical"}
+{"a": "The robot shall return to its dock when the battery is low.", "b": "When its battery runs low, the robot shall continue its task until it stops.", "label": "contradiction", "kind": "logical"}
+{"a": "Escalated tickets shall go to a team lead.", "b": "When a ticket is escalated, it shall be routed to a team lead.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "The time sheet shall total the hours each employee works per week.", "b": "Weekly hour totals for every employee shall appear on the time sheet.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "The train door shall not open while the train is moving.", "b": "Passengers shall be able to open the doors at any time in an emergency.", "label": "contradiction", "kind": "logical"}
+{"a": "The train door shall not open while the train is moving.", "b": "Train doors shall stay closed until the train has come to a stop.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "The train door shall not open while the train is moving.", "b": "The train door shall chime before it closes.", "label": "neutral", "kind": "hard-neutral"}
+{"a": "Event tickets shall be transferable to another person.", "b": "Tickets are personal and shall be valid only for the named buyer.", "label": "contradiction", "kind": "logical"}
+{"a": "Event tickets shall be transferable to another person.", "b": "A ticket holder shall be able to pass the ticket on to someone else.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Event tickets shall be transferable to another person.", "b": "Event tickets shall be refundable until a week before the event.", "label": "neutral", "kind": "hard-neutral"}
+{"a": "Mobile users shall see a simplified checkout.", "b": "Desktop users shall see the full checkout with all options.", "label": "neutral", "kind": "different-scope"}
+{"a": "Each greenhouse shall be watered twice a day.", "b": "Plants in the greenhouses shall receive water once every two days.", "label": "contradiction", "kind": "reworded-numeric"}
+{"a": "Each greenhouse shall be watered twice a day.", "b": "Every greenhouse shall get water two times daily.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "Each greenhouse shall be watered twice a day.", "b": "The outdoor beds shall be watered once a day.", "label": "neutral", "kind": "different-scope"}
+{"a": "New hires shall get laptop access on their first day.", "b": "IT shall set up a new employee's laptop only after their probation period ends.", "label": "contradiction", "kind": "temporal"}
+{"a": "New hires shall get laptop access on their first day.", "b": "On day one, every new employee shall be able to log in to a laptop.", "label": "entailment_both", "kind": "reworded-paraphrase"}
+{"a": "New hires shall get laptop access on their first day.", "b": "New hires shall complete the IT security course in their first month.", "label": "neutral", "kind": "hard-neutral"}

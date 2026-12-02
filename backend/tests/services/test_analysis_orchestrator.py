@@ -11,7 +11,11 @@ from sqlalchemy.orm import Session
 
 from app.classification.budget import BudgetExceededError, CountingBudget
 from app.classification.llm_client import FakeTransport, LLMClient
-from app.classification.tasks import classify_candidate_pair, classify_requirement
+from app.classification.tasks import (
+    classify_candidate_pair,
+    classify_pair_group,
+    classify_requirement,
+)
 from app.embeddings.model import HashingEmbedder
 from app.embeddings.store import embed_document
 from app.models import (
@@ -110,6 +114,17 @@ def document(db_session: Session, project: Project, user: User) -> Document:
 
 def run_everything(db: Session, recorder: Recorder, llm: LLMClient) -> None:
     """What the workers do with the fanned-out tasks."""
+    for run_id, anchor_id, *pair_ids in recorder.of(orchestrator.CLASSIFY_GROUP):
+        ids = [uuid.UUID(pair_id) for pair_id in pair_ids]
+        try:
+            classify_pair_group(db, uuid.UUID(anchor_id), ids, llm, run_id=uuid.UUID(run_id))
+        except BudgetExceededError:
+            db.rollback()
+        orchestrator.record_pairs(
+            db,
+            uuid.UUID(run_id),
+            [(pair_id, orchestrator.pair_outcome(db, pair_id)) for pair_id in ids],
+        )
     for run_id, pair_id in recorder.of(orchestrator.CLASSIFY_PAIR):
         try:
             classify_candidate_pair(db, uuid.UUID(pair_id), llm, run_id=uuid.UUID(run_id))
@@ -182,17 +197,19 @@ def test_an_exhausted_budget_parks_the_run(db_session: Session, document: Docume
         db_session, document.id, llm_configured=True, dispatch=recorder
     )
     assert run is not None
-    (run_id, pair_id), *_ = recorder.of(orchestrator.CLASSIFY_PAIR)
+    (_, anchor_id, pair_id), *_ = recorder.of(orchestrator.CLASSIFY_GROUP)
+    pair_uuid = uuid.UUID(pair_id)
     with pytest.raises(BudgetExceededError):
-        classify_candidate_pair(
-            db_session, uuid.UUID(pair_id), LLMClient(FakeTransport([]), CountingBudget(0))
+        classify_pair_group(
+            db_session,
+            uuid.UUID(anchor_id),
+            [pair_uuid],
+            LLMClient(FakeTransport([]), CountingBudget(0)),
         )
-    orchestrator.record(
+    orchestrator.record_pairs(
         db_session,
         run.id,
-        "pair",
-        uuid.UUID(pair_id),
-        orchestrator.pair_outcome(db_session, uuid.UUID(pair_id)),
+        [(pair_uuid, orchestrator.pair_outcome(db_session, pair_uuid))],
     )
 
     db_session.refresh(run)
@@ -302,7 +319,9 @@ def test_redelivery_cannot_count_a_check_twice(db_session: Session, document: Do
     )
     assert run is not None
     (first, second) = [uuid.UUID(args[1]) for args in recorder.of(orchestrator.CHECK_REQUIREMENT)]
-    (pair_id,) = [uuid.UUID(args[1]) for args in recorder.of(orchestrator.CLASSIFY_PAIR)]
+    (pair_id,) = [
+        uuid.UUID(pid) for args in recorder.of(orchestrator.CLASSIFY_GROUP) for pid in args[2:]
+    ] or [uuid.UUID(args[1]) for args in recorder.of(orchestrator.CLASSIFY_PAIR)]
     orchestrator.record(db_session, run.id, "pair", pair_id, "done")
     orchestrator.record(db_session, run.id, "check", first, "done")
     orchestrator.record(db_session, run.id, "check", first, "done")

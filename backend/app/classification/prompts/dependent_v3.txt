@@ -1,0 +1,32 @@
+## Dependent
+
+One requirement presupposes the other: it only makes sense, or can only be satisfied, if what the other requires is
+true. Neither restates the other, and they do not contradict each other.
+
+It is usually one of these:
+
+- it uses something the other provides: data, a stored value or a setting ("The invoice shall show the discount code
+  the customer applied" presupposes "Customers shall be able to apply a discount code at checkout");
+- it acts on a state the other creates ("A suspended supplier shall be reactivated when it renews its certificate"
+  presupposes "A supplier shall be suspended when its certificate expires");
+- it adds something to a feature the other introduces, without restating that feature ("The order confirmation
+  shall list the estimated delivery date" adds to "The system shall send an order confirmation").
+
+Test: if the other requirement were dropped, would this one lose its subject or become impossible to satisfy? If so,
+it is Dependent. Set `dependency_direction` from the dependant to the requirement it relies on: `A_depends_on_B` or
+`B_depends_on_A`.
+
+Not Dependent — answer None:
+
+- a cross-reference alone ("as specified in REQ-012"), with no presupposition behind it;
+- one requirement that restates the other and adds detail: it covers the other rather than relying on it;
+- a more specific case of the other: one particular provider, method or instance of a general capability the other
+  states ("support DHL as a carrier" and "support third-party carriers") — that is a refinement, not a dependency;
+- reliance on the system's basic capabilities that nearly every requirement shares — that customers have accounts,
+  that orders exist, that data is stored. "Record every cancelled order" does not depend on "Customers shall be able to
+  place orders". It is Dependent only when the other requirement provides a *specific* item, value, state or feature
+  this one uses;
+- two requirements that merely concern the same event and each stand on their own ("email the customer when an
+  order ships" and "show the shipping status on the order page" — either can be built without the other).
+
+If the two requirements say the same thing, it is Duplicate; if they cannot both hold, it is Conflicting.

@@ -66,6 +66,7 @@ from app.realtime.events import (
     ISSUE_UPDATED,
     issue_event,
 )
+from app.services import analytics
 from app.services.access import AccessContext
 
 AUTO_CATEGORIES = (FindingCategory.CONFLICTING, FindingCategory.DUPLICATE)
@@ -135,11 +136,17 @@ def list_issues(
     assignee: uuid.UUID | None = None,
     requirement: uuid.UUID | None = None,
     auto: bool | None = None,
+    about: analytics.Filters | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[IssueView], int]:
-    """Newest first. ``label`` matches one label exactly."""
+    """Newest first. ``label`` matches one label exactly; ``about`` keeps issues about matching
+    requirements, as the dashboard counts them (B16)."""
     query = select(Issue).where(Issue.project_id == project_id)
+    if about is not None and about.any:
+        query = query.where(
+            analytics.issues_about(analytics.matching_requirements(project_id, about))
+        )
     if status is not None:
         query = query.where(Issue.status == status)
     if label is not None:

@@ -5,6 +5,7 @@ import { useProjectRealtime } from "../../app/socket";
 import { Button } from "../../components/Button";
 import { BarChart, Donut } from "../../components/Charts";
 import { useProjectDashboard, type Counts, type DashboardFilters } from "./api";
+import { drillLink, scopeOf } from "./drilldown";
 
 const SOURCE_LABEL: Record<string, string> = { ai: "AI", rule: "Rule", person: "Person" };
 const STATUS_LABEL: Record<string, string> = {
@@ -67,6 +68,8 @@ export function DashboardPage() {
   const board = useProjectDashboard(projectId, filters);
   const data = board.data;
   const base = `/w/${workspaceId}/p/${projectId}`;
+  // Every number links to its list with these filters too, so the list shows what was counted.
+  const scope = scopeOf(filters);
 
   // NFR-16: start on the view that suits the role (the server suggests it), once.
   useEffect(() => {
@@ -160,45 +163,52 @@ export function DashboardPage() {
           <Tile
             title={`Findings (${data.findings.total})`}
             counts={data.findings.by_category}
-            href={(key) => `${base}/findings?category=${encodeURIComponent(key)}`}
+            href={(key) => drillLink(`${base}/findings`, scope, { category: key, include_dismissed: "true" })}
           />
           <Tile
             title="Findings by severity"
             counts={data.findings.by_severity}
             label={(key) => (key === "unset" ? "Not assessed" : key[0].toUpperCase() + key.slice(1))}
-            href={(key) => (key === "unset" ? null : `${base}/findings?severity=${key}`)}
+            href={(key) =>
+              key === "unset" ? null : drillLink(`${base}/findings`, scope, { severity: key, include_dismissed: "true" })
+            }
           />
           <Tile
             title="Findings by review"
             donut
             counts={data.findings.by_status}
             label={(key) => STATUS_LABEL[key] ?? key}
-            href={(key) => `${base}/findings?status=${key}`}
+            href={(key) => drillLink(`${base}/findings`, scope, { status: key })}
           />
           <Tile
             title="Found by"
             counts={data.findings.by_source}
             label={(key) => SOURCE_LABEL[key] ?? key}
-            href={(key) => `${base}/findings?source=${key}`}
+            href={(key) => drillLink(`${base}/findings`, scope, { source: key, include_dismissed: "true" })}
           />
           <Tile
             title={`Requirements (${data.requirements.total})`}
             donut
             counts={data.requirements.by_state}
             label={(key) => key.replace("_", " ")}
-            href={(key) => `${base}/requirements?state=${key}`}
+            href={(key) => drillLink(`${base}/requirements`, scope, { state: key })}
           />
           <Tile
             title={`Open change requests (${data.change_requests.open})`}
             counts={data.change_requests.by_risk}
             label={(key) => (key === "unknown" ? "Checks not run" : `${key[0].toUpperCase()}${key.slice(1)} risk`)}
-            href={() => `${base}/changes`}
+            href={(key) => drillLink(`${base}/changes`, scope, { open: "true", risk: key })}
           />
           <Tile
             title="Issues"
             counts={{ open: data.issues.open, closed: data.issues.closed, "opened automatically, open": data.issues.auto_open }}
             label={(key) => key[0].toUpperCase() + key.slice(1)}
-            href={(key) => `${base}/issues${key === "closed" ? "?status=closed" : ""}`}
+            href={(key) =>
+              drillLink(`${base}/issues`, scope, {
+                status: key === "closed" ? "closed" : "open",
+                auto: key === "open" || key === "closed" ? undefined : "true",
+              })
+            }
           />
         </div>
       )}

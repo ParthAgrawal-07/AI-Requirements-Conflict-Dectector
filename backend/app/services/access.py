@@ -223,17 +223,17 @@ def build_access_context(db: Session, user: User, scope: Scope) -> AccessContext
     permissions = {grant.permission for grant in grants}
     protected_only = {grant.permission for grant in grants if grant.protected_only}
     # Per-person grants and revokes on top of the role (an Owner's fine-tuning of one member).
-    for override in db.scalars(
+    for permission_override in db.scalars(
         select(MemberPermissionOverride).where(
             MemberPermissionOverride.membership_id == membership.id
         )
     ):
-        if override.granted:
-            permissions.add(override.permission)
-            protected_only.discard(override.permission)
+        if permission_override.granted:
+            permissions.add(permission_override.permission)
+            protected_only.discard(permission_override.permission)
         else:
-            permissions.discard(override.permission)
-            protected_only.discard(override.permission)
+            permissions.discard(permission_override.permission)
+            protected_only.discard(permission_override.permission)
     return AccessContext(
         user=user,
         workspace_id=scope.workspace_id,

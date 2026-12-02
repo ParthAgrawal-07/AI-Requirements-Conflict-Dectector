@@ -5,6 +5,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../../api/client";
 import type { Page, RequirementOrigin, RequirementState, UUID } from "../../api/types";
+import type { DrillScope } from "../dashboard/drilldown";
 
 export type FindingCategory = "Conflicting" | "Duplicate" | "Ambiguous" | "Incomplete" | "Dependent";
 export type Severity = "low" | "medium" | "high";
@@ -111,15 +112,18 @@ export interface FindingFilters {
   low_confidence?: boolean;
   severity?: "low" | "medium" | "high"; // US-13 drill-down
   source?: string; // "ai", "rule", "person" (comma-separated)
+  /** Dismissed findings too: the dashboard counts them (US-15 hides them by default). */
+  include_dismissed?: boolean;
   limit: number;
   offset: number;
 }
 
-export function useFindings(projectId: string, filters: FindingFilters) {
+/** ``scope``: only findings about requirements matching the dashboard's filters (FR-28). */
+export function useFindings(projectId: string, filters: FindingFilters, scope: DrillScope = {}) {
   return useQuery({
-    queryKey: ["findings", projectId, filters],
+    queryKey: ["findings", projectId, filters, scope],
     queryFn: ({ signal }) =>
-      apiFetch<Page<Finding>>(`/projects/${projectId}/findings`, { query: { ...filters }, signal }),
+      apiFetch<Page<Finding>>(`/projects/${projectId}/findings`, { query: { ...filters, ...scope }, signal }),
     placeholderData: keepPreviousData,
   });
 }

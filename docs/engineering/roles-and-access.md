@@ -59,7 +59,7 @@ Exactly one of these appears on every `/api/v1` route (a test fails otherwise �
 | `require_permission("x")` | the caller holds `x` in the workspace/project the path names |
 | `require_any_permission("x", "y")` | at least one; the handler then checks the specific one it needs |
 | `authenticated_only` | any signed-in user, no workspace involved (`/auth/me`, `/me/permissions`, `GET/POST /workspaces`) |
-| `public_route` | no login (`/auth/login`, `/auth/signup`) — a two-entry allow-list in the tests |
+| `public_route` | no login (`/auth/login`, `/auth/signup`, `/auth/register`, `/auth/register/verify`, `GET /auth/signup-options`, `/auth/refresh`, `/auth/logout`) — an allow-list in the tests |
 
 ## 2. Permission catalogue and default roles
 
@@ -125,14 +125,21 @@ be logged for audit. (Implementation: US-18, Sprint 6 — `protected.signoff`.)
 
 ## 2b. Sign-up and workspace creation
 
-* **No open sign-up** (SX-02): `POST /auth/signup` needs a valid join code and creates the account and its
+* **Open sign-up is a deployment choice** (ADR-37). With `OPEN_SIGNUP_ENABLED=true`, `POST /auth/register` e-mails a
+  verification link, and only that link (`POST /auth/register/verify`) creates the account together with a **new**
+  workspace whose Owner it is, in one transaction. It never joins an existing workspace, so other organisations' data
+  still needs their join code, and it is never a platform admin. Off (the default), both routes answer 404 and
+  registration is invite-only.
+* **Join-code sign-up** (SX-02): `POST /auth/signup` needs a valid join code and creates the account and its
   membership in one transaction. A bad code leaves nothing behind. Attempts are limited per IP and per e-mail.
 * **First account:** `python -m app.cli create-admin` creates the platform administrator (FR-37).
 * **Workspaces:** created by platform administrators — or by any signed-in user if
   `ALLOW_USER_WORKSPACE_CREATION=true` (FR-43). The creator becomes the Owner. Workspace **names are not unique**
   (display labels; a uniqueness error would tell one tenant that another tenant's workspace exists).
-* **Sign-up cannot enumerate accounts:** an invalid code and an already-registered e-mail get the identical
-  `400 signup_refused`, and the password policy is checked before the e-mail is looked at.
+* **Join-code sign-up cannot enumerate accounts:** an invalid code and an already-registered e-mail get the identical
+  `400 signup_refused`, and the password policy is checked before the e-mail is looked at. Open sign-up always
+  answers "check your inbox" and tells an existing address's owner by e-mail instead, so it cannot enumerate
+  accounts either. Both routes share the per-address and per-e-mail rate limits.
 * **Projects** start in `setup`; analysis is disabled until the context is confirmed (FR-103).
 
 ## 3. Requirements-Elicitation Stakeholders (10 groups)

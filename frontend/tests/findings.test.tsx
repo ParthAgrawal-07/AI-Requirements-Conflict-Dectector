@@ -63,6 +63,15 @@ describe("highlight", () => {
 });
 
 describe("FindingsPage", () => {
+  it("labels a rule-check finding as Rule, never as AI output (NFR-17)", async () => {
+    mockApi({ "GET /api/v1/projects/p1/findings": page([{ ...CONFLICT, source: "Rule" }]) });
+    renderWithProviders(<FindingsPage />, { route: "/w/w1/p/p1/findings", path: PATH });
+
+    const card = await screen.findByRole("article", { name: /Conflicting finding/ });
+    expect(within(card).getByTitle(/Found by a rule check/)).toHaveTextContent("Rule");
+    expect(within(card).queryByTitle(/Found by AI analysis/)).not.toBeInTheDocument();
+  });
+
   it("shows category, confidence, the low-confidence marker and the requirements involved", async () => {
     mockApi({ "GET /api/v1/projects/p1/findings": page([CONFLICT, VAGUE]) });
     renderWithProviders(<FindingsPage />, { route: "/w/w1/p/p1/findings", path: PATH });
@@ -70,7 +79,7 @@ describe("FindingsPage", () => {
     const conflict = await screen.findByRole("article", { name: /Conflicting finding/ });
     expect(within(conflict).getByText("86% confidence")).toBeInTheDocument();
     expect(within(conflict).getByText("REQ-014 ↔ REQ-031")).toBeInTheDocument();
-    expect(within(conflict).getByText("AI analysis")).toBeInTheDocument();
+    expect(within(conflict).getByTitle(/Found by AI analysis/)).toHaveTextContent("AI");
     expect(within(conflict).queryByText(/Low confidence/)).not.toBeInTheDocument();
 
     const vague = screen.getByRole("article", { name: /Incomplete finding/ });

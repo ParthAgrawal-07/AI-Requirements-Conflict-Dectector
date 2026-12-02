@@ -1,16 +1,41 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../../components/Button";
-import { GROUPS, useMarkRead, useNotificationCounts, useNotifications, type InboxGroup } from "./api";
+import { Icon, type IconName } from "../../components/Icon";
+import {
+  GROUPS,
+  useMarkRead,
+  useNotificationCounts,
+  useNotifications,
+  type InboxGroup,
+  type Notification,
+} from "./api";
 
-const ICON: Record<InboxGroup, string> = {
-  review: "◉",
-  assigned: "➜",
-  mentioned: "@",
-  watching: "◎",
-  results: "✓",
-  join_requests: "＋",
+const GROUP_ICON: Record<InboxGroup, IconName> = {
+  review: "changes",
+  assigned: "user",
+  mentioned: "at",
+  watching: "eye",
+  results: "findings",
+  join_requests: "members",
 };
+
+const TIME = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const DAY = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const DAY_YEAR = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+/** "Today, 1:29 PM", "Yesterday, 9:02 AM", "Nov 3, 4:15 PM" — minutes are enough for an inbox. */
+export function formatWhen(iso: string, now: Date = new Date()): string {
+  const when = new Date(iso);
+  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const days = Math.round((startOfDay(now) - startOfDay(when)) / 86_400_000);
+  const day =
+    days === 0 ? "Today"
+    : days === 1 ? "Yesterday"
+    : when.getFullYear() === now.getFullYear() ? DAY.format(when)
+    : DAY_YEAR.format(when);
+  return `${day}, ${TIME.format(when)}`;
+}
 
 /** Why it is here, in the words a person would use. */
 const REASON: Record<InboxGroup, string> = {
@@ -21,19 +46,6 @@ const REASON: Record<InboxGroup, string> = {
   results: "A result on your requirement",
   join_requests: "Someone asks to join",
 };
-
-const SECOND = 1000;
-function ago(iso: string, now = Date.now()): string {
-  const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / SECOND));
-  if (seconds < 60) return "just now";
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.round(hours / 24);
-  if (days < 8) return `${days} d ago`;
-  return new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
-}
 
 /** The inbox (US-38, interface design §11): grouped by why it is here. What waits on *you* —
  *  reviews first — is lifted to the top and marked, so it cannot be missed among the rest. Each row
@@ -49,17 +61,16 @@ export function Inbox() {
     (a, b) => Number(b.group === "review" && !b.read) - Number(a.group === "review" && !a.read),
   );
   const waiting = counts.data?.review ?? 0;
+  const total = counts.data?.total ?? 0;
 
   return (
     <div className="page inbox">
       <header className="page-header">
         <div>
           <h1>Inbox</h1>
-          <p className="muted small" style={{ margin: 0 }}>
-            {counts.data?.total ? `${counts.data.total} unread` : "You are up to date"}
-          </p>
+          <p className="page-sub">{total ? `${total} unread` : "Nothing unread"}</p>
         </div>
-        <Button variant="secondary" onClick={() => markRead.mutate("all")} disabled={!counts.data?.total}>
+        <Button onClick={() => markRead.mutate("all")} disabled={!total}>
           Mark all read
         </Button>
       </header>
@@ -79,70 +90,105 @@ export function Inbox() {
 
       <div className="inbox-layout">
         <nav aria-label="Inbox groups" className="inbox-groups">
-          <button type="button" className="nav-link" aria-pressed={group === null} onClick={() => setGroup(null)}>
-            <span>Everything</span> {counts.data ? <span className="count">{counts.data.total}</span> : null}
-          </button>
+          <GroupButton
+            icon="inbox"
+            label="Everything"
+            count={total}
+            selected={group === null}
+            onSelect={() => setGroup(null)}
+          />
           {GROUPS.map((item) => (
-            <button
+            <GroupButton
               key={item.id}
-              type="button"
-              className="nav-link"
-              aria-pressed={group === item.id}
-              onClick={() => setGroup(item.id)}
-            >
-              <span>
-                <span className={`inbox-icon inbox-icon-${item.id}`} aria-hidden="true">{ICON[item.id]}</span> {item.label}
-              </span>{" "}
-              {counts.data?.[item.id] ? <span className={`count${item.id === "review" ? " count-hot" : ""}`}>{counts.data[item.id]}</span> : null}
-            </button>
+              icon={GROUP_ICON[item.id]}
+              label={item.label}
+              count={counts.data?.[item.id] ?? 0}
+              selected={group === item.id}
+              onSelect={() => setGroup(item.id)}
+            />
           ))}
         </nav>
-        <section aria-label="Notifications">
-          <label className="checkbox">
-            <input type="checkbox" checked={unread} onChange={(event) => setUnread(event.target.checked)} /> Unread
-            only
-          </label>
-          {list.isLoading && <p className="muted">Loading…</p>}
+        <section aria-label="Notifications" className="inbox-main">
+          <div className="pill-group" role="group" aria-label="Show">
+            <button type="button" className="pill" aria-pressed={unread} onClick={() => setUnread(true)}>
+              Unread
+            </button>
+            <button type="button" className="pill" aria-pressed={!unread} onClick={() => setUnread(false)}>
+              All
+            </button>
+          </div>
+          {list.isLoading && <p className="page-state">Loading…</p>}
           {!list.isLoading && rows.length === 0 && (
-            <div className="empty-state card">
-              <strong>Nothing here.</strong>
-              <p className="muted small" style={{ margin: 0 }}>
-                {unread ? "You are up to date. Untick “Unread only” to see what you have done already." : "No notifications yet."}
+            <div className="placeholder">
+              <p className="placeholder-title">You are up to date</p>
+              <p className="muted">
+                {unread ? (
+                  <>
+                    No unread notifications here.{" "}
+                    <button type="button" className="link-button" onClick={() => setUnread(false)}>
+                      Show earlier ones
+                    </button>
+                  </>
+                ) : (
+                  "Reviews, assignments, mentions and analysis results for you land here."
+                )}
               </p>
             </div>
           )}
-          <ul className="inbox-list">
-            {rows.map((row) => {
-              const hot = row.group === "review" && !row.read;
-              return (
-                <li key={row.id} className={`${row.read ? "read" : "unread"}${hot ? " hot" : ""}`}>
-                  <span className="sr-only">{row.read ? "Read: " : "Unread: "}</span>
-                  <span className={`inbox-icon inbox-icon-${row.group}`} aria-hidden="true">{ICON[row.group]}</span>
-                  <div className="inbox-body">
-                    <p className="inbox-title">
-                      <Link to={row.payload.url} onClick={() => !row.read && markRead.mutate([row.id])}>
-                        {row.payload.title}
-                      </Link>
-                    </p>
-                    <p className="small">
-                      <span className={`tag tag-${row.group}`}>{REASON[row.group]}</span>{" "}
-                      <span className="mono muted">{row.payload.key}</span>{" "}
-                      <time className="muted" dateTime={row.updated_at} title={new Date(row.updated_at).toLocaleString()}>
-                        {ago(row.updated_at)}
-                      </time>
-                    </p>
-                  </div>
-                  {!row.read && (
-                    <Button variant="ghost" size="sm" onClick={() => markRead.mutate([row.id])}>
-                      Mark done
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          {rows.length > 0 && (
+            <ul className="inbox-list">
+              {rows.map((row) => (
+                <InboxRow key={row.id} row={row} onDone={() => markRead.mutate([row.id])} />
+              ))}
+            </ul>
+          )}
         </section>
       </div>
     </div>
+  );
+}
+
+interface GroupButtonProps {
+  icon: IconName;
+  label: string;
+  count: number;
+  selected: boolean;
+  onSelect: () => void;
+}
+
+function GroupButton({ icon, label, count, selected, onSelect }: GroupButtonProps) {
+  return (
+    <button type="button" className="inbox-group" aria-pressed={selected} onClick={onSelect}>
+      <Icon name={icon} />
+      <span className="inbox-group-label">{label}</span>
+      {count > 0 && <span className="count">{count}</span>}
+    </button>
+  );
+}
+
+function InboxRow({ row, onDone }: { row: Notification; onDone: () => void }) {
+  return (
+    <li className={`inbox-row ${row.read ? "is-read" : "is-unread"}${row.group === "review" && !row.read ? " needs-me" : ""}`}>
+      <span className="inbox-dot" aria-hidden="true" />
+      <span className="inbox-icon" aria-hidden="true">
+        <Icon name={GROUP_ICON[row.group]} />
+      </span>
+      <div className="inbox-text">
+        <span className="sr-only">{row.read ? "Read: " : "Unread: "}</span>
+        <Link className="inbox-title" to={row.payload.url} onClick={() => !row.read && onDone()}>
+          {row.payload.title}
+        </Link>
+        <span className="inbox-meta">
+          <span className={`tag tag-${row.group}`}>{REASON[row.group]}</span>
+          {row.payload.key && <span className="mono">{row.payload.key}</span>}
+          <time dateTime={row.updated_at}>{formatWhen(row.updated_at)}</time>
+        </span>
+      </div>
+      {!row.read && (
+        <Button variant="ghost" size="sm" onClick={onDone}>
+          Mark done
+        </Button>
+      )}
+    </li>
   );
 }

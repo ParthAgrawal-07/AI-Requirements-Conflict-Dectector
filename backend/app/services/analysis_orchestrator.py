@@ -9,7 +9,9 @@ After extraction (``documents.process``) a document goes through:
    stops there while the project is in **Setup** (ContextGate, FR-103). When the project becomes
    active, ``analyse_project`` runs every done document.
 2. It opens an :class:`~app.models.AnalysisRun`, generates candidate pairs (Heet) and fans out one
-   task per pending pair and per requirement still to check, each carrying the run id.
+   task per **group** of pending pairs that share a requirement — one LLM call for the requirement
+   against all its neighbours (NFR-28, ``app.classification.grouping``) — and one per requirement
+   still to check, each carrying the run id.
 3. Each task classifies its item (Keval) and then *counts* it on the run in one atomic UPDATE:
    ``pairs_done`` / ``pairs_failed`` and ``checks_done`` / ``checks_failed``. The task that brings
    the counts to their totals closes the run and announces ``analysis.completed`` with the numbers.
@@ -41,7 +43,9 @@ from typing import TYPE_CHECKING, Any, Literal
 from sqlalchemy import Row, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.classification.grouping import PairGroup, plan_groups
 from app.core.celery_app import celery_app
+from app.core.config import get_settings
 from app.models import (
     AnalysisRun,
     AnalysisRunStatus,
@@ -72,6 +76,7 @@ Outcome = Literal["done", "failed", "budget"]
 RUN_DOCUMENT = "analysis.run_document"
 RUN_REQUIREMENT = "analysis.run_requirement"
 CLASSIFY_PAIR = "analysis.classify_pair"
+CLASSIFY_GROUP = "analysis.classify_group"
 CHECK_REQUIREMENT = "analysis.check_requirement"
 AFTER_RUN = "analysis.after_run"
 CLARIFY_RUN = "clarifications.generate_for_run"
@@ -284,11 +289,52 @@ def _fan_out(
     dispatch_due_work(db, dispatch=dispatch, run_id=run.id)
 
 
+def _reset_work_leases(
+    db: Session,
+    run_id: uuid.UUID,
+    kind: WorkKind,
+    subject_ids: list[uuid.UUID],
+    lease_until: datetime,
+) -> None:
+    """Keep failed broker deliveries due soon without overwriting a concurrent resume."""
+    if not subject_ids:
+        return
+    db.execute(
+        update(AnalysisWorkItem)
+        .where(
+            AnalysisWorkItem.run_id == run_id,
+            AnalysisWorkItem.kind == kind,
+            AnalysisWorkItem.subject_id.in_(subject_ids),
+            AnalysisWorkItem.next_dispatch_at == lease_until,
+            AnalysisWorkItem.outcome.is_(None),
+        )
+        .values(next_dispatch_at=None)
+    )
+
+
+def pair_groups(
+    db: Session, pair_ids: list[uuid.UUID], max_size: int
+) -> list[PairGroup[uuid.UUID, uuid.UUID]]:
+    """The pairs as one-vs-many groups (``app.classification.grouping``), in the order given."""
+    ends = {
+        row.id: (row.requirement_a_id, row.requirement_b_id)
+        for row in db.execute(
+            select(
+                CandidatePair.id, CandidatePair.requirement_a_id, CandidatePair.requirement_b_id
+            ).where(CandidatePair.id.in_(pair_ids))
+        )
+    }
+    return plan_groups(
+        [(pair_id, *ends[pair_id]) for pair_id in pair_ids if pair_id in ends], max_size
+    )
+
+
 def dispatch_due_work(
     db: Session, *, dispatch: Dispatch = send, run_id: uuid.UUID | None = None
 ) -> int:
     """Lease due deliveries in PostgreSQL before contacting the broker (US-03)."""
     now = datetime.now(UTC)
+    lease_until = now + DELIVERY_LEASE
     query = (
         select(AnalysisWorkItem)
         .join(AnalysisRun, AnalysisWorkItem.run_id == AnalysisRun.id)
@@ -307,24 +353,47 @@ def dispatch_due_work(
     query = query.limit(500) if run_id is None else query.where(AnalysisWorkItem.run_id == run_id)
     items = list(db.scalars(query))
     for item in items:
-        item.next_dispatch_at = now + DELIVERY_LEASE
+        item.next_dispatch_at = lease_until
     db.commit()
+
     sent = 0
-    for item in items:
-        name = CLASSIFY_PAIR if item.kind == "pair" else CHECK_REQUIREMENT
-        if dispatch(name, [str(item.run_id), str(item.subject_id)]) is False:
-            # Keep the retry due soon. Check this lease in case a concurrent resume reset it.
-            db.execute(
-                update(AnalysisWorkItem)
-                .where(
-                    AnalysisWorkItem.run_id == item.run_id,
-                    AnalysisWorkItem.kind == item.kind,
-                    AnalysisWorkItem.subject_id == item.subject_id,
-                    AnalysisWorkItem.next_dispatch_at == now + DELIVERY_LEASE,
-                    AnalysisWorkItem.outcome.is_(None),
-                )
-                .values(next_dispatch_at=None)
-            )
+    size = get_settings().llm_pair_group_size
+    pair_items = [item for item in items if item.kind == "pair"]
+    check_items = [item for item in items if item.kind == "check"]
+
+    if size == 1:
+        for item in pair_items:
+            if dispatch(CLASSIFY_PAIR, [str(item.run_id), str(item.subject_id)]) is False:
+                _reset_work_leases(db, item.run_id, "pair", [item.subject_id], lease_until)
+            else:
+                sent += 1
+    else:
+        by_run: dict[uuid.UUID, list[uuid.UUID]] = {}
+        for item in pair_items:
+            by_run.setdefault(item.run_id, []).append(item.subject_id)
+        for current_run_id, pair_ids in by_run.items():
+            groups = pair_groups(db, pair_ids, size)
+            grouped_ids = {pair_id for group in groups for pair_id in group.pairs}
+            for group in groups:
+                args = [
+                    str(current_run_id),
+                    str(group.anchor),
+                    *(str(pair_id) for pair_id in group.pairs),
+                ]
+                if dispatch(CLASSIFY_GROUP, args) is False:
+                    _reset_work_leases(db, current_run_id, "pair", list(group.pairs), lease_until)
+                else:
+                    sent += len(group.pairs)
+            for pair_id in pair_ids:
+                if pair_id not in grouped_ids:
+                    if dispatch(CLASSIFY_PAIR, [str(current_run_id), str(pair_id)]) is False:
+                        _reset_work_leases(db, current_run_id, "pair", [pair_id], lease_until)
+                    else:
+                        sent += 1
+
+    for item in check_items:
+        if dispatch(CHECK_REQUIREMENT, [str(item.run_id), str(item.subject_id)]) is False:
+            _reset_work_leases(db, item.run_id, "check", [item.subject_id], lease_until)
         else:
             sent += 1
     db.commit()
@@ -370,6 +439,70 @@ def check_outcome(db: Session, requirement_id: uuid.UUID) -> Outcome:
     ):
         return "done"
     return "failed"
+
+
+def record_pairs(db: Session, run_id: uuid.UUID, outcomes: list[tuple[uuid.UUID, Outcome]]) -> None:
+    """Count a group's pairs: done and failed ones first, then park the run if any is waiting
+    for budget (its work item stays open and is grouped again when the run resumes)."""
+    if not outcomes:
+        return
+    run = db.scalar(
+        select(AnalysisRun)
+        .where(
+            AnalysisRun.id == run_id,
+            AnalysisRun.status.in_((AnalysisRunStatus.RUNNING, AnalysisRunStatus.WAITING_BUDGET)),
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if run is None:
+        db.rollback()
+        return
+    by_subject = {
+        item.subject_id: item
+        for item in db.scalars(
+            select(AnalysisWorkItem)
+            .where(
+                AnalysisWorkItem.run_id == run_id,
+                AnalysisWorkItem.kind == "pair",
+                AnalysisWorkItem.subject_id.in_([pair_id for pair_id, _ in outcomes]),
+            )
+            .execution_options(populate_existing=True)
+        )
+    }
+    saw_budget = False
+    for pair_id, outcome in outcomes:
+        item = by_subject.get(pair_id)
+        if item is None or item.outcome is not None:
+            continue
+        if outcome == "budget":
+            saw_budget = True
+            continue
+        item.outcome = outcome
+        if outcome == "done":
+            run.pairs_done += 1
+        else:
+            run.pairs_failed += 1
+    if (
+        run.pairs_done + run.pairs_failed == run.pairs_total
+        and run.checks_done + run.checks_failed == run.checks_total
+    ):
+        db.flush()
+        _close(db, run)
+        return
+    if saw_budget:
+        parked = db.execute(
+            update(AnalysisRun)
+            .where(AnalysisRun.id == run_id, AnalysisRun.status == AnalysisRunStatus.RUNNING)
+            .values(status=AnalysisRunStatus.WAITING_BUDGET)
+            .returning(*_EVENT_COLUMNS)
+        ).first()
+        db.commit()
+        if parked is not None:
+            _publish(db, parked)
+            send(AFTER_RUN, [str(run_id), PARKED])
+        return
+    db.commit()
 
 
 def record(
