@@ -35,7 +35,8 @@ describe("Inbox", () => {
     const list = await screen.findByRole("region", { name: "Notifications" });
     expect(await within(list).findByText("Unread:")).toBeInTheDocument();
     expect(within(list).getByText("Read:")).toBeInTheDocument();
-    expect(within(list).getAllByText("Review requested")).toHaveLength(2);
+    expect(within(list).getByText("Review requested")).toBeInTheDocument();
+    expect(within(list).getByText("Your review is required")).toBeInTheDocument();
 
     await user.click(within(list).getByRole("link", { name: "Notification n2" }));
     expect(calls.some((c) => c.method === "POST")).toBe(false);

@@ -87,7 +87,7 @@ class Document(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
     workspace: Mapped[Workspace] = relationship(back_populates="documents")
-    uploader: Mapped[User] = relationship()
+    uploader: Mapped[User] = relationship(foreign_keys=[uploaded_by])
     requirements: Mapped[list[Requirement]] = relationship(
         back_populates="document", passive_deletes=True, order_by="Requirement.order_index"
     )

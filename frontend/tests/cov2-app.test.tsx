@@ -415,14 +415,15 @@ describe("AppShell", () => {
     expect(screen.queryByRole("link", { name: "Compliance" })).not.toBeInTheDocument();
   });
 
-  it("signs out from the avatar with the user's initials", async () => {
+  it("opens the account through the avatar and signs out through a separate button", async () => {
     const { user } = renderShell("/w/w1", []);
-    const avatar = await screen.findByRole("button", { name: "Sign out Parth Agrawal" });
+    const avatar = await screen.findByRole("link", { name: "Your account, Parth Agrawal" });
+    expect(avatar).toHaveAttribute("href", "/account");
     expect(avatar).toHaveTextContent("PA");
     expect(screen.queryByRole("link", { name: "Findings" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/w/w1");
     expect(JSON.parse(localStorage.getItem("rcd.lastProject") ?? "{}")).toEqual({ workspaceId: "w1" });
-    await user.click(avatar);
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
     expect(await screen.findByText("login page")).toBeInTheDocument();
   });
 
@@ -435,7 +436,7 @@ describe("AppShell", () => {
         </Route>
       </Routes>,
     );
-    expect(screen.getByRole("button", { name: "Sign out" })).toHaveTextContent("?");
+    expect(screen.getByRole("link", { name: /^Your account/ })).toHaveTextContent("?");
   });
 
   it("shows no initial for a blank name", async () => {
@@ -449,7 +450,7 @@ describe("AppShell", () => {
       { restoreSession: true },
     );
     await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(3));
-    expect(screen.getByRole("button", { name: /Sign out/ })).toHaveTextContent(/^$/);
+    expect(screen.getByRole("link", { name: /^Your account/ })).toHaveTextContent(/^$/);
     expect(screen.queryByRole("link", { name: "Projects" })).not.toBeInTheDocument();
     expect(localStorage.getItem("rcd.lastProject")).toBeNull();
   });

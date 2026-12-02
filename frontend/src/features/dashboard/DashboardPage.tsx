@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
 import { Button } from "../../components/Button";
-import { BarChart, Donut } from "../../components/Charts";
+import { BarChart, Donut, type Datum } from "../../components/Charts";
 import { useProjectDashboard, type Counts, type DashboardFilters } from "./api";
 import { drillLink, scopeOf } from "./drilldown";
 
@@ -28,21 +28,19 @@ interface TileProps {
 function Tile({ title, counts, label = (key) => key, href, donut = false }: TileProps & { donut?: boolean }) {
   const entries = Object.entries(counts);
   const data = entries.map(([key, value]) => ({ key, label: label(key), value }));
+  const renderCount = ({ key, value }: Datum) => {
+    const to = href?.(key);
+    return to && value > 0 ? <Link to={to}>{value}</Link> : value;
+  };
   return (
     <section className="tile" aria-label={title}>
       <h2 className="tile-title">{title}</h2>
       {entries.length === 0 ? (
         <p className="muted small">None</p>
       ) : donut ? (
-        <Donut data={data} title={title} />
+        <Donut data={data} title={title} render={renderCount} />
       ) : (
-        <BarChart
-          data={data}
-          render={(d, count) => {
-            const to = href?.(d.key);
-            return to && d.value > 0 ? <Link to={to}>{count}</Link> : count;
-          }}
-        />
+        <BarChart data={data} render={renderCount} />
       )}
     </section>
   );
@@ -152,10 +150,10 @@ export function DashboardPage() {
       {board.isError && <p role="alert">The dashboard could not be loaded.</p>}
       {data && (
         <div className="kpis">
-          <Kpi value={data.findings.by_status.flagged ?? 0} label="Findings to review" to={`${base}/findings?status=flagged`} tone="kpi-hot" />
-          <Kpi value={data.requirements.total} label="Requirements" to={`${base}/requirements`} />
-          <Kpi value={data.change_requests.open} label="Open change requests" to={`${base}/changes`} />
-          <Kpi value={data.issues.open} label="Open issues" to={`${base}/issues`} />
+          <Kpi value={data.findings.by_status.flagged ?? 0} label="Findings to review" to={drillLink(`${base}/findings`, scope, { status: "flagged" })} tone="kpi-hot" />
+          <Kpi value={data.requirements.total} label="Requirements" to={drillLink(`${base}/requirements`, scope, {})} />
+          <Kpi value={data.change_requests.open} label="Open change requests" to={drillLink(`${base}/changes`, scope, { open: "true" })} />
+          <Kpi value={data.issues.open} label="Open issues" to={drillLink(`${base}/issues`, scope, { status: "open" })} />
         </div>
       )}
       {data && (
