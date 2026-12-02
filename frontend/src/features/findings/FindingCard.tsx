@@ -1,4 +1,5 @@
 import { Badge } from "../../components/Badge";
+import { SourceBadge } from "../../components/SourceBadge";
 import { ProtectedBadge } from "../compliance/ProtectedBadge";
 import { CATEGORY_ICONS, STATUS_LABEL, type Finding } from "./api";
 import { SeverityBadge } from "./SeverityBadge";
@@ -33,7 +34,8 @@ export function FindingCard({ finding, onOpen }: FindingCardProps) {
           </span>
           <span className="confidence">{finding.confidence_percent}% confidence</span>
         </span>
-        <Badge tone="ai">AI analysis</Badge>
+        {/* Who found it (NFR-17): rule checks and people's concerns are not AI output. */}
+        <SourceBadge source={finding.source} />
         {finding.status !== "flagged" && <Badge tone="neutral">{STATUS_LABEL[finding.status]}</Badge>}
       </header>
       {finding.low_confidence && (

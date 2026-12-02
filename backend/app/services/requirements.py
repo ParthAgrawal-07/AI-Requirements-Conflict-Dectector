@@ -12,7 +12,8 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import Requirement, RequirementOrigin, RequirementState
+from app.models import Requirement, RequirementOrigin
+from app.services import analytics
 
 
 def _escape_like(term: str) -> str:
@@ -24,9 +25,8 @@ def list_requirements(
     project_id: uuid.UUID,
     *,
     query: str | None = None,
-    state: RequirementState | None = None,
     origin: RequirementOrigin | None = None,
-    owner_id: uuid.UUID | None = None,
+    match: analytics.Filters | None = None,
     document_id: uuid.UUID | None = None,
     limit: int,
     offset: int,
@@ -39,12 +39,10 @@ def list_requirements(
             Requirement.body.ilike(pattern, escape="\\")
             | Requirement.source_req_id.ilike(pattern, escape="\\")
         )
-    if state is not None:
-        conditions.append(Requirement.state == state)
     if origin is not None:
         conditions.append(Requirement.origin == origin)
-    if owner_id is not None:
-        conditions.append(Requirement.owner_id == owner_id)
+    if match is not None and match.any:  # the dashboard's filters, same query (B16)
+        conditions.append(Requirement.id.in_(analytics.matching_requirements(project_id, match)))
     if document_id is not None:
         conditions.append(Requirement.document_id == document_id)
 

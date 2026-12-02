@@ -113,15 +113,22 @@ def test_a_post_is_embedded_and_paired_with_its_baseline_neighbour(
     post: Callable[[Project, str], Requirement],
     embedder: HashingEmbedder,
 ) -> None:
-    approved, _unrelated = baseline(project, TIMEOUT, UNRELATED)
+    approved, unrelated = baseline(project, TIMEOUT, UNRELATED)
     new = post(project, TIMEOUT_POST)
 
     result = candidates_for_requirement(db_session, new, embedder, k=5)
 
     assert db_session.scalar(select(Embedding).where(Embedding.requirement_id == new.id))
-    paired = {(p.requirement_a_id, p.requirement_b_id) for p in pending_pairs(db_session, new)}
-    assert paired == {CandidatePair.ordered(new.id, approved.id)}
-    assert result.pending and result.created == 1
+    paired = {
+        (p.requirement_a_id, p.requirement_b_id): p.similarity_score
+        for p in pending_pairs(db_session, new)
+    }
+    neighbour = CandidatePair.ordered(new.id, approved.id)
+    # ADR-35: a post is also compared with its few nearest neighbours whatever their similarity,
+    # so in a two-requirement baseline the unrelated one is asked about too.
+    assert set(paired) == {neighbour, CandidatePair.ordered(new.id, unrelated.id)}
+    assert paired[neighbour] == max(paired.values())
+    assert result.pending and result.created == 2
 
 
 def test_open_proposals_are_neighbours_but_rejected_and_deprecated_are_not(

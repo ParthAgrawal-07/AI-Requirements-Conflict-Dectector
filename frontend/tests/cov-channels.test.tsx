@@ -623,12 +623,16 @@ describe("upsertMessage", () => {
     upsertMessage(client, message({ id: "x" }));
     expect(client.getQueryData(["messages", "c1"])).toBeUndefined();
 
-    client.setQueryData<Message[]>(["thread", "root"], [message({ id: "root" })]);
+    client.setQueryData<InfiniteData<Message[]>>(["thread", "root"], {
+      pages: [[message({ id: "root" })]],
+      pageParams: [null],
+    });
     const reply = message({ id: "r", parent_id: "root" });
     upsertMessage(client, reply);
     upsertMessage(client, { ...reply, body: "changed" });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["messages", "c1"] });
-    expect(client.getQueryData<Message[]>(["thread", "root"])!.map((m) => [m.id, m.body])).toEqual([
+    const thread = client.getQueryData<InfiniteData<Message[]>>(["thread", "root"])!;
+    expect(thread.pages[0].map((m) => [m.id, m.body])).toEqual([
       ["root", "hello"],
       ["r", "changed"],
     ]);

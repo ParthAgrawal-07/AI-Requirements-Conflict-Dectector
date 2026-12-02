@@ -170,7 +170,8 @@ describe("ComplianceQueue", () => {
   it("explains itself to members who have no compliance permission, without loading the queue", async () => {
     const { calls } = mockApi({ [PERMS]: permissions(["view"]) });
     renderWithProviders(<ComplianceQueue />, at("compliance"));
-    expect(await screen.findByText(/Only compliance reviewers and project managers/)).toBeInTheDocument();
+    expect(await screen.findByText(/not available to your role/)).toBeInTheDocument();
+    expect(screen.getByText(/owners, admins and compliance reviewers/)).toBeInTheDocument();
     expect(calls.some((c) => c.path.includes("/compliance/queue"))).toBe(false);
   });
 

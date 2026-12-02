@@ -63,6 +63,11 @@ os.environ["ENVIRONMENT"] = "test"
 os.environ["JWT_SECRET"] = "test-only-secret-not-for-production-use-0123456789abcdef"
 os.environ["DATABASE_URL"] = _resolve_test_database_url()
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
+# Default runs never call a real model, even with keys in a developer's .env (environment
+# variables win over the file). A live test (marker ``llm``) builds its transport with an
+# explicitly passed key.
+for _key in ("GEMINI_API_KEY", "GROQ_API_KEY", "LLM_API_KEY"):
+    os.environ[_key] = ""
 
 from app.core import security  # noqa: E402
 from app.core.permissions import DefaultRole  # noqa: E402

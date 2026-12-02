@@ -45,7 +45,7 @@ columns are gone. See `roles-and-access.md` for how they are used.
 | name / description | varchar(120) / text | |
 | status | `setup` / `active` / `archived` | New projects start in `setup` (FR-103); no analysis until `active` |
 | context_version | int, default 0 | Current confirmed context version (written by the context service, US-60). *Created here rather than in 0011 — see the migration docstring* |
-| similarity_threshold, confidence_threshold | float 0–1 | Defaults 0.75 / 0.5 (team-tunable, US-06) |
+| similarity_threshold, confidence_threshold | float 0–1 | Defaults 0.60 / 0.5 (team-tunable, US-06; similarity 0.60 since migration `0012c`, ADR-34) |
 | llm_budget_monthly_calls | int ≥ 0 | Default 2000 |
 | chat_detection_enabled | bool, default false | Chat text reaches the LLM only if a manager enables it (SX-04) |
 | required_approvals | int 1–3 | Default 1 |

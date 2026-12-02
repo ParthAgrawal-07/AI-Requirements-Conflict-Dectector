@@ -155,13 +155,22 @@
 @keyframes drawer-in { from { transform: translateX(32px); opacity: 0; } }
 
 /* ── Tabs ────────────────────────────────────────────────────── */
+/* Tab labels never break onto two lines; a row that does not fit scrolls sideways. The bottom
+   rule is an inset shadow (not a border) so the active underline, at bottom 0, sits on it and is
+   not clipped by the scroll box. */
 .tab-list {
   display: flex;
   gap: var(--space-4);
-  border-bottom: 1px solid var(--line);
+  box-shadow: inset 0 -1px 0 var(--line);
   margin-bottom: var(--space-5);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
 }
+.tab-list::-webkit-scrollbar { display: none; }
 .tab {
+  white-space: nowrap;
+  flex-shrink: 0;
   position: relative;
   font: inherit;
   font-weight: 550;
@@ -180,7 +189,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -1px;
+  bottom: 0;
   height: 2px;
   border-radius: 2px;
   background: var(--ink);
@@ -342,6 +351,9 @@
 .nav-soon { margin-left: auto; font-size: 12px; color: var(--ink-faint); }
 
 .main {
+  /* The positioning context for absolutely placed content (the map's canvases and its
+     screen-reader live region): without it they escape the scroll area and stretch the page. */
+  position: relative;
   overflow: auto;
   background: var(--paper-raised);
   border: 1px solid var(--line);
@@ -536,9 +548,11 @@
 }
 .auth-panel {
   display: flex;
-  align-items: center;
+  /* Top-anchored, not centred: the sign-in and join forms differ in height, and a centred
+     form would jump when switching between their tabs. */
+  align-items: flex-start;
   justify-content: center;
-  padding: var(--space-6);
+  padding: clamp(var(--space-6), 16vh, 160px) var(--space-6) var(--space-6);
   background: var(--paper-raised);
   border-left: 1px solid var(--line);
 }
@@ -641,7 +655,7 @@
 @keyframes verdict-in { from { transform: translateX(-6px); } }
 
 @media (max-width: 860px) {
-  .auth-layout { grid-template-columns: 1fr; }
+  .auth-layout { grid-template-columns: minmax(0, 1fr); }
   .auth-art { display: none; }
   .auth-panel { border-left: none; }
   .shell {
@@ -671,7 +685,8 @@
 .nav-group-title { display: flex; align-items: center; justify-content: space-between; }
 .nav-group-title .btn { min-height: 24px; padding: 0 6px; }
 .channel-link { display: flex; align-items: center; gap: var(--space-2); }
-.unread {
+/* The channel unread badge; scoped so it never styles other "unread" things (the inbox rows). */
+.channel-link .unread {
   margin-left: auto;
   min-width: 20px;
   padding: 1px 6px;
@@ -710,6 +725,8 @@
   transition: background-color var(--dur-1) ease;
 }
 .message:hover { background: var(--hover); }
+/* The message a notification or link pointed at. */
+.message-target > .message { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .message-requirement_post {
   border-left: 3px solid var(--proposed);
   padding-left: var(--space-3);
@@ -789,7 +806,6 @@
 .low-confidence { margin: var(--space-2) 0 0; color: var(--proposed); font-size: 14px; }
 .finding-ids { margin: var(--space-3) 0 var(--space-1); font-weight: 500; color: var(--ink); }
 .finding-explanation { margin: 0 0 var(--space-3); color: var(--ink-soft); max-width: 78ch; }
-.finding-card > .btn { margin-left: calc(-1 * var(--space-2)); }
 .finding-sides { display: grid; gap: var(--space-3); margin: var(--space-4) 0; }
 .finding-sides.two { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; }
 .finding-side {
@@ -820,7 +836,7 @@
 .finding-provenance { color: var(--ai); }
 .pager { display: flex; gap: var(--space-3); align-items: center; margin-top: var(--space-4); font-size: 14px; }
 @media (max-width: 720px) {
-  .finding-sides.two { grid-template-columns: 1fr; }
+  .finding-sides.two { grid-template-columns: minmax(0, 1fr); }
   .finding-link { display: none; }
 }
 
@@ -989,7 +1005,7 @@ td.row-actions > * + * { margin-left: var(--space-1); }
 }
 @media (max-width: 900px) {
   .composer-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .slot-field textarea {
     min-width: 0;
@@ -1143,7 +1159,11 @@ td.row-actions > * + * { margin-left: var(--space-1); }
 .proposal-text { white-space: pre-wrap; }
 .pending-comment { display: flex; gap: var(--space-2); align-items: end; }
 .pending-comment label { flex: 1; }
-.inline-form { display: flex; gap: var(--space-2); align-items: center; }
+/* A row of fields and a button. It wraps when space runs out (the decision-rule form has five
+   fields), and the button lines up with the fields' bottom edge whether labels sit above or beside. */
+.inline-form { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: flex-end; }
+.inline-form > label { min-width: 0; }
+.inline-form :is(input, select, textarea) { max-width: 100%; }
 .merge-box { margin-top: var(--space-5); padding: var(--space-4) var(--space-5); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--paper-sunken); }
 .merge-box-done { border-style: dashed; }
 .checks-tab { display: grid; gap: var(--space-3); }
@@ -1160,7 +1180,8 @@ td.row-actions > * + * { margin-left: var(--space-1); }
 .narrative { border-left: 3px solid var(--line-strong); padding-left: var(--space-3); }
 .preflight { border-top: 1px dashed var(--line); padding-top: var(--space-3); }
 @media (max-width: 900px) {
-  .change-request-layout { grid-template-columns: 1fr; }
+  /* minmax(0, …): a bare 1fr never shrinks below its content, so the tab row widened the page. */
+  .change-request-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ── Sprint 5 (Pranshu): authoring aids, dashboard, baselines, decision rules ────────────── */
@@ -1202,15 +1223,93 @@ mark.tbd { background: var(--proposed-soft); color: var(--proposed); font-weight
 .bell:hover, .bell[aria-current="page"] { background: var(--hover); color: var(--ink); }
 .bell-count { position: absolute; top: 1px; right: -2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--conflict); color: var(--paper-raised); box-shadow: 0 0 0 2px var(--paper); font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; animation: pop-in var(--dur-2) var(--ease-out); }
 @keyframes pop-in { from { transform: scale(0.6); opacity: 0; } }
-.inbox-layout { display: grid; grid-template-columns: 220px 1fr; gap: var(--space-5); }
-.inbox-groups { display: grid; align-content: start; gap: var(--space-1); }
-.inbox-groups .count { float: right; font-variant-numeric: tabular-nums; }
-.inbox-list { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: var(--space-2); }
-.inbox-list li { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); }
-.inbox-list li.unread { border-left: 3px solid var(--accent); font-weight: 600; background: var(--accent-soft); }
+/* Inbox (US-38): a rail of reasons on the left, one ruled list on the right. */
+.inbox-layout { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.inbox-groups { display: grid; gap: 2px; position: sticky; top: var(--space-4); }
+.inbox-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--ink-soft);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background-color var(--dur-1) ease, color var(--dur-1) ease;
+}
+.inbox-group .icon { flex: none; opacity: 0.8; }
+.inbox-group:hover { background: var(--hover); color: var(--ink); }
+.inbox-group[aria-pressed="true"] {
+  background: var(--paper-sunken);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.inbox-group-label { flex: 1; min-width: 0; }
+.inbox-group .count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.inbox-main { display: grid; gap: var(--space-4); align-content: start; }
+.inbox-main > .pill-group { justify-self: start; }
+.inbox-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.inbox-row {
+  display: grid;
+  grid-template-columns: 8px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  transition: background-color var(--dur-1) ease;
+}
+.inbox-row:last-child { border-bottom: none; }
+.inbox-row:hover { background: var(--hover); }
+.inbox-dot { width: 8px; height: 8px; border-radius: 50%; }
+.inbox-row.is-unread .inbox-dot { background: var(--accent); }
+.inbox-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: var(--paper-sunken);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+.inbox-text { display: grid; gap: 2px; min-width: 0; }
+.inbox-title { color: var(--ink); text-decoration: none; overflow-wrap: break-word; }
+.inbox-title:hover { text-decoration: underline; }
+.inbox-row.is-unread .inbox-title { font-weight: 600; }
+.inbox-row.is-read .inbox-title { color: var(--ink-soft); }
+.inbox-meta { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: 13px; color: var(--ink-faint); }
 .preview-columns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 @media (max-width: 720px) {
-  .inbox-layout, .preview-columns { grid-template-columns: 1fr; }
+  .inbox-layout, .preview-columns { grid-template-columns: minmax(0, 1fr); }
+  .inbox-groups { position: static; display: flex; overflow-x: auto; gap: var(--space-1); padding-bottom: 2px; }
+  .inbox-group { width: auto; white-space: nowrap; flex: none; }
+  .inbox-row { grid-template-columns: 8px minmax(0, 1fr); row-gap: var(--space-1); }
+  .inbox-row > .btn { grid-column: 2; justify-self: start; margin-left: -10px; }
+  .inbox-icon { display: none; }
 }
 
 /* Discussion in the requirement drawer (US-53) */
@@ -1271,8 +1370,8 @@ mark.tbd { background: var(--proposed-soft); color: var(--proposed); font-weight
 .excluded-banner { border: 1px dashed color-mix(in srgb, var(--proposed) 55%, transparent); background: var(--proposed-soft); border-radius: var(--radius); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); margin-bottom: var(--space-3); }
 .excluded-banner p { margin: 0; }
 @media (max-width: 900px) {
-  .map-body, .srs-review { grid-template-columns: 1fr; }
-  .time-slider { grid-template-columns: 1fr; }
+  .map-body, .srs-review { grid-template-columns: minmax(0, 1fr); }
+  .time-slider { grid-template-columns: minmax(0, 1fr); }
   .time-ticks { grid-column: 1; }
 }
 
@@ -1294,3 +1393,90 @@ details > summary { cursor: pointer; color: var(--ink); font-weight: 550; }
 details > summary:hover { color: var(--accent); }
 details[open] > summary { margin-bottom: var(--space-2); }
 .link-button:hover { text-decoration-thickness: 2px; }
+
+/* ── UI polish (Nov 2026): overview tiles, project stats, smoother motion ─────────────────── */
+
+/* Each page fades in on navigation, so switching screens reads as one surface, not a flash.
+   Opacity only, and no fill: a transform (or a filled animation of one) would make .page the
+   containing block for position:fixed descendants, trapping drawers and dialogs inside it. */
+.page { animation: page-in var(--dur-2) ease-out; }
+@keyframes page-in { from { opacity: 0; } }
+
+/* Project home: four headline numbers, each opening the page behind it. */
+.stat-grid {
+  list-style: none;
+  margin: 0 0 var(--space-6);
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); /* 2 × 2 on a phone */
+  gap: var(--space-3);
+}
+.stat-tile {
+  display: grid;
+  gap: 2px;
+  height: 100%;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    border-color var(--dur-1) ease;
+}
+a.stat-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--line-strong); text-decoration: none; }
+a.stat-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stat-label { font-size: 13px; font-weight: 550; color: var(--ink-soft); }
+.stat-value {
+  font-size: 32px;
+  font-weight: 650;
+  font-stretch: 87.5%;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.stat-note { font-size: 13px; color: var(--ink-faint); }
+.stat-tile[data-tone="conflict"] { border-top: 3px solid var(--conflict); }
+.stat-tile[data-tone="conflict"] .stat-value { color: var(--conflict); }
+.stat-tile[data-tone="proposed"] { border-top: 3px solid var(--proposed); }
+.stat-tile-loading {
+  min-height: 104px;
+  background: linear-gradient(90deg, var(--paper-sunken) 25%, var(--hover) 50%, var(--paper-sunken) 75%) 0 0 / 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* Workspace home: each project row carries its headline numbers. */
+.project-stats { display: flex; gap: var(--space-5); margin: 0 var(--space-2) 0 0; }
+.project-stats div { display: grid; justify-items: end; }
+.project-stats dt { font-size: 12px; color: var(--ink-faint); order: 2; }
+.project-stats dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.project-stats [data-tone="conflict"] dd { color: var(--conflict); }
+@media (max-width: 720px) { .project-stats { display: none; } }
+
+/* Destructive actions repeated on every table row stay red text, outlined only when hovered or
+   focused, so a members list does not read as a column of warnings. */
+.table .btn-danger:not(:hover, :focus-visible) { border-color: transparent; background: transparent; }
+
+/* A label beside its control ("Status [Open ▾]"). */
+.inline-field { display: inline-flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); font-size: 14px; font-weight: 550; }
+
+/* Range sliders in forms read better at a measured width than across the whole page. */
+.form-stack input[type="range"] { max-width: 640px; accent-color: var(--accent); }
+
+.table tbody tr { transition: background-color var(--dur-1) ease; }
+
+/* Respect the system "reduce motion" setting everywhere: keep state changes, drop movement. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

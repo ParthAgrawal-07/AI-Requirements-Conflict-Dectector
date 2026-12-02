@@ -121,4 +121,4 @@ Full list in `decision-log.md`.
 - NFR-01, NFR-04, NFR-25, NFR-26 (analysis time and concurrency) drive the async job queue, with live analysis on a separate high-priority queue.
 - NFR-24 and NFR-32 (messages within 1 s, map deltas within 2 s at p95) drive WebSocket push with Redis pub/sub and 250 ms delta batching.
 - NFR-11, NFR-27, NFR-35 (membership-checked access on every request and subscription, socket closure on removal, hashed rate-limited join codes) keep authorisation inside `app/core/` and `app/services/access.py`.
-- NFR-28 and NFR-38 (LLM budget, SRS generation cost) drive the `BudgetGuard`, the result cache and one LLM call per narrative section.
+- NFR-28 and NFR-38 (LLM budget, SRS generation cost) drive the `BudgetGuard`, the result cache, one LLM call per narrative section and one call per group of candidate pairs sharing a requirement (one vs many, ADR-34).

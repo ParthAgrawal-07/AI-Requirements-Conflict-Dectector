@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../app/auth";
@@ -8,6 +8,8 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Drawer } from "../../components/Drawer";
 import { SourceBadge } from "../../components/SourceBadge";
+import { scopeFromParams } from "../dashboard/drilldown";
+import { ScopeNote } from "../dashboard/ScopeNote";
 import { useToast } from "../../components/Toast";
 import { useRequirements } from "../requirements/api";
 import { CLOSE_REASON_TEXT, sourceOf, useCreateIssue, useIssues, type IssueStatus } from "./api";
@@ -33,6 +35,8 @@ export function IssueList() {
   const [status, setStatus] = useState<IssueStatus | undefined>(
     params.get("status") === "closed" ? "closed" : "open",
   );
+  const scope = scopeFromParams(params); // a filtered dashboard card's issues (FR-28, B16)
+  const [auto, setAuto] = useState(params.get("auto") === "true");
   const [mine, setMine] = useState(false);
   const [label, setLabel] = useState("");
   const [offset, setOffset] = useState(0);
@@ -42,11 +46,20 @@ export function IssueList() {
     status,
     label: label || undefined,
     assignee: mine ? user?.id : undefined,
+    auto: auto || undefined,
     limit: PAGE,
     offset,
-  });
+  }, scope);
   const page = issues.data;
   const base = `/w/${workspaceId}/p/${projectId}`;
+  // A page past the end (the list shrank under the filter or by other people's changes) would
+  // show "No issues here" with no pager to go back: step back to the last page (review B18).
+  const total = page?.total;
+  useEffect(() => {
+    if (total !== undefined && offset > 0 && offset >= total) {
+      setOffset(Math.max(0, Math.floor((total - 1) / PAGE) * PAGE));
+    }
+  }, [offset, total]);
 
   return (
     <div className="page">
@@ -62,6 +75,7 @@ export function IssueList() {
         )}
       </header>
 
+      <ScopeNote scope={scope} ownerIsMe={scope.owner === user?.id} clearTo={`${base}/issues`} />
       <div className="filters" role="group" aria-label="Filter issues">
         <div className="pill-group">
           {STATUS_FILTERS.map((filter) => (
@@ -79,8 +93,27 @@ export function IssueList() {
             </button>
           ))}
         </div>
-        <button type="button" className="pill" aria-pressed={mine} onClick={() => setMine(!mine)}>
+        <button
+          type="button"
+          className="pill"
+          aria-pressed={mine}
+          onClick={() => {
+            setMine(!mine);
+            setOffset(0);
+          }}
+        >
           Assigned to me
+        </button>
+        <button
+          type="button"
+          className="pill"
+          aria-pressed={auto}
+          onClick={() => {
+            setAuto(!auto);
+            setOffset(0);
+          }}
+        >
+          Opened automatically
         </button>
         <label>
           <span className="sr-only">Label</span>
@@ -99,9 +132,12 @@ export function IssueList() {
       {issues.isLoading && <p className="muted">Loading issues…</p>}
       {issues.isError && <p role="alert">The issues could not be loaded.</p>}
       {page && page.items.length === 0 && (
-        <p className="empty-state card">
-          No issues here. Conflicts between owners open one by themselves; anyone can raise a concern.
-        </p>
+        <div className="placeholder">
+          <p className="placeholder-title">No issues here</p>
+          <p className="muted">
+            Conflicts between owners open one by themselves; anyone can raise a concern.
+          </p>
+        </div>
       )}
       <ul className="issue-list">
         {page?.items.map((issue) => {

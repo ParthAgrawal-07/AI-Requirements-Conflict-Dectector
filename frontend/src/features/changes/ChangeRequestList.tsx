@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useProjectRealtime } from "../../app/socket";
 import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
+import { scopeFromParams } from "../dashboard/drilldown";
+import { ScopeNote } from "../dashboard/ScopeNote";
 import { STATUS_TEXT, STATUS_TONE, useChangeRequests, type ChangeStatus } from "./api";
 
 const PAGE = 25;
@@ -21,9 +23,24 @@ const FILTERS: { id: ChangeStatus | "all"; label: string }[] = [
 export function ChangeRequestList() {
   const { workspaceId = "", projectId = "" } = useParams();
   useProjectRealtime(projectId);
-  const [status, setStatus] = useState<ChangeStatus | "all">("open");
+  // A dashboard risk card opens the open ones (all three open statuses) at that risk, about the
+  // card's requirements (FR-28, review B16) — until another status is chosen here.
+  const [params] = useSearchParams();
+  const scope = scopeFromParams(params);
+  const [drill, setDrill] = useState(params.get("open") === "true");
+  const [status, setStatus] = useState<ChangeStatus | "all">(drill ? "all" : "open");
   const [offset, setOffset] = useState(0);
-  const list = useChangeRequests(projectId, { status: status === "all" ? undefined : status, limit: PAGE, offset });
+  const list = useChangeRequests(
+    projectId,
+    {
+      status: status === "all" ? undefined : status,
+      open: drill || undefined,
+      risk: drill ? (params.get("risk") ?? undefined) : undefined,
+      limit: PAGE,
+      offset,
+    },
+    scope,
+  );
   const base = `/w/${workspaceId}/p/${projectId}`;
   const items = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
@@ -37,12 +54,20 @@ export function ChangeRequestList() {
         To propose one, open a requirement on the <Link to={`${base}/map`}>map</Link> or an{" "}
         <Link to={`${base}/issues`}>issue</Link> and choose <strong>Propose change</strong>.
       </p>
-      <label>
-        Status{" "}
+      <ScopeNote scope={scope} clearTo={`${base}/changes`} />
+      {drill && params.get("risk") && (
+        <p className="muted small">
+          Open requests whose latest checks rate them{" "}
+          {params.get("risk") === "unknown" ? "not yet checked" : `${params.get("risk")} risk`}.
+        </p>
+      )}
+      <label className="inline-field">
+        Status
         <select
           value={status}
           onChange={(e) => {
             setStatus(e.target.value as ChangeStatus | "all");
+            setDrill(false);
             setOffset(0);
           }}
         >
@@ -55,7 +80,12 @@ export function ChangeRequestList() {
       </label>
       {list.isLoading && <p className="muted">Loading…</p>}
       {list.isError && <p role="alert">The change requests could not be loaded.</p>}
-      {list.isSuccess && items.length === 0 && <p className="muted">No change requests here.</p>}
+      {list.isSuccess && items.length === 0 && (
+        <div className="placeholder">
+          <p className="placeholder-title">No change requests here</p>
+          <p className="muted">Proposed changes to agreed requirements appear here for review.</p>
+        </div>
+      )}
       <ul className="issue-list">
         {items.map((change) => (
           <li key={change.id} className="card issue-row">

@@ -128,7 +128,7 @@ class TestProjects:
         db_session.refresh(project)
         assert project.status is ProjectStatus.SETUP  # FR-103: a new project starts in Setup
         assert project.context_version == 0
-        assert (project.similarity_threshold, project.confidence_threshold) == (0.75, 0.5)
+        assert (project.similarity_threshold, project.confidence_threshold) == (0.60, 0.5)
         assert project.llm_budget_monthly_calls == 2000
         assert project.required_approvals == 1
         assert project.chat_detection_enabled is False  # SX-04: chat analysis is opt-in

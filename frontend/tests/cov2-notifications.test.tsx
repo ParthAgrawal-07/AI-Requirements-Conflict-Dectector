@@ -42,7 +42,9 @@ describe("Inbox", () => {
     await user.click(within(list).getByRole("link", { name: "Notification n1" }));
     await waitFor(() => expect(JSON.parse(String(calls.find((c) => c.method === "POST")?.body))).toEqual({ ids: ["n1"] }));
 
-    await user.click(within(list).getByRole("checkbox", { name: /Unread/ }));
+    const all = within(list).getByRole("button", { name: "All" });
+    await user.click(all);
+    expect(all).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(calls.some((c) => c.path === "/api/v1/notifications")).toBe(true));
     const groups = screen.getByRole("navigation", { name: "Inbox groups" });
     await user.click(within(groups).getByRole("button", { name: /Assigned/ }));
@@ -54,7 +56,7 @@ describe("Inbox", () => {
   it("says when there is nothing", async () => {
     mockApi({ "GET /api/v1/notifications/counts": { ...COUNTS, total: 0, review: 0 }, "GET /api/v1/notifications": [] });
     renderWithProviders(<Inbox />);
-    expect(await screen.findByText("Nothing here. You are up to date.")).toBeInTheDocument();
+    expect(await screen.findByText("You are up to date")).toBeInTheDocument();
   });
 });
 

@@ -187,12 +187,12 @@ from the baseline (`deprecate`). It records `base_version`, the version the prop
 
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `PATCH /change-requests/{id}` | `rcr.open`, proposer only | `{proposed_body?, reason?, rebase?, open?}`: a new proposal revision (earlier approvals are dismissed), write it against the current version, or open a draft |
+| `PATCH /change-requests/{id}` | `rcr.open`, proposer only | `{proposed_body?, reason?, rebase?, open?}`: a new proposal revision (earlier approvals are dismissed), write it against the current version, or open a draft. An unfilled `[TBD — confirm]` returns 400 `tbd_unfilled` |
 | `GET /change-requests/{id}/reviews` | `view` | `{requests, reviews}`: who was asked and why, every review with its inline comments, `dismissed` when given on an earlier revision or base |
 | `POST /change-requests/{id}/reviews` | `rcr.review` | `{decision: approve\|request_changes\|comment, proposal_revision, base_version, rationale?, comments?}`; `request_changes` needs a rationale, and a proposer cannot approve their own request (403). A changed proposal or base returns 409 `review_revision_changed`. |
 | `POST /change-requests/{id}/reviewers` | `rcr.open`; the proposer, or a holder of `rcr.merge` | `{reviewer_id}`: ask another member |
 | `GET /change-requests/{id}/agreement` | `view` | `{mergeable, unmet: [{code, message}]}`: the merge box |
-| `POST /change-requests/{id}/merge` | `rcr.merge` | `{accepted_risk_reason?}`; `409 merge_blocked` with the unmet conditions in `details` |
+| `POST /change-requests/{id}/merge` | `rcr.merge` | `{accepted_risk_reason?}`; `409 merge_blocked` with the unmet conditions in `details`; `409 target_retired` when the requirement was deprecated or rejected since |
 | `POST /change-requests/{id}/close` | `rcr.merge` | `{reason}`: closed without merging |
 | `POST /change-requests/{id}/withdraw` | proposer only | Withdrawn by its author |
 
@@ -307,6 +307,13 @@ default 50), `offset`. Response: `{ "items": [...], "total", "limit", "offset" }
   "state", "origin", "owner_id" /* null = unassigned */, "owner_name" }
 ```
 
+**Dashboard filters on the lists (FR-28, code review B16).** This list and `…/findings`, `…/change-requests` and
+`…/issues` also accept the dashboard's requirement filters — `req_type`, `group`, `owner`, `state` (requirement
+state), `priority` — applied with the same queries as `GET /projects/{p}/analytics`, so a dashboard number and the
+list it opens hold the same rows. Findings also take `include_dismissed=true` (the dashboard counts dismissed
+findings); change requests take `open=true` (open, needs update, approved) and `risk=low|medium|high|unknown` (their
+latest consequence report); issues take `auto=true`.
+
 An empty list is a normal response: check the document's `status` / `error_message` to explain it. The "issue
 badges" of the US-04 card arrive with the issues tables (Sprint 4).
 
@@ -348,6 +355,12 @@ Response 200: updated finding, with original_ai_output preserved
 Response 403: finding involves a protected requirement and the caller lacks
               `protected.signoff` (DR-05)
 ```
+
+### Change request edits and merges  *(implemented — US-33, FR-98)*
+
+Editing a request (`PATCH /change-requests/{id}`) refuses an unfilled `[TBD — confirm]` with 400 `tbd_unfilled`, as
+creation does; merging checks it again (B12). `POST /change-requests/{id}/merge` answers 409 `target_retired` when the
+requirement was deprecated or rejected in the meantime, and such requests stay `needs_update` (B05).
 
 ## 3. Deferred (Post-MVP) API Surface
 
