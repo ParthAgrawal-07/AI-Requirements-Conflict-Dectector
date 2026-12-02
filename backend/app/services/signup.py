@@ -45,7 +45,7 @@ from app.core.errors import (
     InvalidJoinCodeError,
     SignupRefusedError,
 )
-from app.core.security import WeakPasswordError, validate_password_strength
+from app.core.security import WeakPasswordError, hash_password, validate_password_strength
 from app.models import Membership, User
 from app.services import join_codes
 from app.services.users import create_user, get_user_by_email, normalize_email
@@ -90,7 +90,10 @@ def register_with_code(
 
     if get_user_by_email(db, email) is not None:
         # Existing users sign in and enter the code instead (POST /join). The answer is the same
-        # as for an invalid code, so this endpoint cannot enumerate registered e-mails.
+        # as for an invalid code, so this endpoint cannot enumerate registered e-mails — and so is
+        # the cost: a new address pays for an Argon2 hash before any refusal, so this path hashes
+        # too, or response time alone would tell which addresses have an account.
+        hash_password(password)
         raise SignupRefusedError()
     try:
         user = create_user(db, email=email, password=password, full_name=full_name, commit=False)

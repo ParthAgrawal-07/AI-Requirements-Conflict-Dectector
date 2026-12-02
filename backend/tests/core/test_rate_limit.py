@@ -112,6 +112,41 @@ def test_reset_clears_the_in_memory_counts() -> None:
     assert limiter.hit("k", limit=1, window_seconds=60) is None
 
 
+def test_finished_windows_are_dropped_so_memory_does_not_grow_forever() -> None:
+    """As the Redis fallback it is keyed by client address: without pruning, every address
+    ever seen would stay in memory (review A06)."""
+    clock = [1_000_020.0]
+    limiter = InMemoryRateLimiter(clock=lambda: clock[0])
+    for n in range(100):
+        limiter.hit(f"signup:ip:10.0.0.{n}", limit=5, window_seconds=60)
+    assert len(limiter) == 100
+
+    clock[0] += 60  # every one of those windows has ended
+    limiter.hit("signup:ip:10.0.1.1", limit=5, window_seconds=60)
+    assert len(limiter) == 1
+
+
+def test_pruning_keeps_windows_that_are_still_open() -> None:
+    clock = [1_000_000.0]
+    limiter = InMemoryRateLimiter(clock=lambda: clock[0])
+    limiter.hit("join:ip:a", limit=1, window_seconds=600)  # a long window
+    limiter.hit("signup:ip:a", limit=1, window_seconds=60)
+    clock[0] += 61
+    assert limiter.hit("join:ip:a", limit=1, window_seconds=600) is not None  # still counted
+    assert limiter.hit("signup:ip:a", limit=1, window_seconds=60) is None  # a fresh window
+
+
+def test_a_refused_attempt_is_logged_without_the_person(caplog: pytest.LogCaptureFixture) -> None:
+    limiter = InMemoryRateLimiter()
+    enforce(limiter, "login:email:abc123", limit=1)
+    with (
+        caplog.at_level("WARNING", logger="app.core.rate_limit"),
+        pytest.raises(TooManyRequestsError),
+    ):
+        enforce(limiter, "login:email:abc123", limit=1)
+    assert [r.getMessage() for r in caplog.records] == ["Rate limit exceeded for login"]
+
+
 class DownRedis:
     """A Redis client whose every call fails, as when the server is unreachable."""
 
