@@ -23,8 +23,8 @@ def _add(db: Session, project: Project, status: str = "ok", n: int = 1) -> None:
                 project_id=project.id,
                 model="gemini/x",
                 status=status,
-                input_tokens=40,
-                output_tokens=10,
+                input_tokens=0 if status == "blocked" else 40,
+                output_tokens=0 if status == "blocked" else 10,
             )
         )
     db.commit()
