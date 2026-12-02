@@ -60,7 +60,7 @@ test.describe("signed out", () => {
     for (const [path, screen, heading] of [
       ["/login", "Sign in", "Welcome back"],
       ["/signup", "Sign up with a code", "Join your team"],
-      ["/join", "Join", "Join with a code"],
+      ["/join", "Join", "Join your team"],
     ]) {
       await page.goto(path);
       await expectAccessible(page, screen, heading);
