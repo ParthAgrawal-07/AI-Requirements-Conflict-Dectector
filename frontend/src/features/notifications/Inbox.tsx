@@ -167,6 +167,7 @@ function GroupButton({ icon, label, count, selected, onSelect }: GroupButtonProp
 }
 
 function InboxRow({ row, onDone }: { row: Notification; onDone: () => void }) {
+  const reason = row.read ? GROUPS.find((group) => group.id === row.group)?.label : REASON[row.group];
   return (
     <li className={`inbox-row ${row.read ? "is-read" : "is-unread"}${row.group === "review" && !row.read ? " needs-me" : ""}`}>
       <span className="inbox-dot" aria-hidden="true" />
@@ -179,7 +180,7 @@ function InboxRow({ row, onDone }: { row: Notification; onDone: () => void }) {
           {row.payload.title}
         </Link>
         <span className="inbox-meta">
-          <span className={`tag tag-${row.group}`}>{REASON[row.group]}</span>
+          <span className={`tag tag-${row.group}`}>{reason}</span>
           {row.payload.key && <span className="mono">{row.payload.key}</span>}
           <time dateTime={row.updated_at}>{formatWhen(row.updated_at)}</time>
         </span>

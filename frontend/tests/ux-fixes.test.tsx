@@ -177,7 +177,7 @@ describe("app shell outside a project", () => {
     );
 
     expect(await screen.findByText("inbox page")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Findings" })).toHaveAttribute("href", "/w/w1/p/p1/findings");
+    expect(await screen.findByRole("link", { name: "Findings" })).toHaveAttribute("href", "/w/w1/p/p1/findings");
     expect(screen.getByRole("link", { name: "Change requests" })).toHaveAttribute("href", "/w/w1/p/p1/changes");
     expect(screen.getByRole("link", { name: /Your account/ })).toHaveAttribute("href", "/account");
     expect(logout).not.toHaveBeenCalled();

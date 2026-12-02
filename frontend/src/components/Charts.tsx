@@ -34,7 +34,7 @@ export function BarChart({ data, render }: { data: Datum[]; render?: (datum: Dat
 }
 
 /** A ring split by share, with its legend and numbers beside it. */
-export function Donut({ data, title }: { data: Datum[]; title: string }) {
+export function Donut({ data, title, render }: { data: Datum[]; title: string; render?: (datum: Datum, count: ReactNode) => ReactNode }) {
   const total = data.reduce((sum, d) => sum + d.value, 0);
   const radius = 42;
   const circumference = 2 * Math.PI * radius;
@@ -70,7 +70,7 @@ export function Donut({ data, title }: { data: Datum[]; title: string }) {
         {data.map((d, i) => (
           <li key={d.key}>
             <span className="donut-dot" style={{ background: CHART_COLOURS[i % CHART_COLOURS.length] }} aria-hidden="true" /> {d.label}{" "}
-            <strong>{d.value}</strong>
+            <strong>{render ? render(d, d.value) : d.value}</strong>
             {total > 0 && <span className="muted small"> · {Math.round((d.value / total) * 100)}%</span>}
           </li>
         ))}

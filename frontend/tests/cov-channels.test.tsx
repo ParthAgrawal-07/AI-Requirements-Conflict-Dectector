@@ -89,7 +89,8 @@ describe("ChannelList (US-28)", () => {
   it("says when the channels cannot be loaded", async () => {
     mockApi(perms([]));
     renderWithProviders(<ChannelList workspaceId="w1" projectId="p1" />);
-    expect(await screen.findByText("Channels unavailable")).toBeInTheDocument();
+    expect(await screen.findByText("Could not load channels.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New channel" })).not.toBeInTheDocument();
   });
 
