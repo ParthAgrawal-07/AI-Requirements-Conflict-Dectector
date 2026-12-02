@@ -44,8 +44,18 @@ export function ComplianceQueue() {
   if (!allowed) {
     return (
       <div className="page">
-        <h1>Compliance</h1>
-        <p className="muted">Only compliance reviewers and project managers see the compliance queue.</p>
+        <div className="page-header">
+          <h1>Compliance</h1>
+        </div>
+        {/* Mirrors the backend grants: req.protect / audit.export (Owner, Admin, Compliance
+            Reviewer) and protected.signoff (Compliance Reviewer). */}
+        <div className="placeholder">
+          <p className="placeholder-title">The compliance queue is not available to your role</p>
+          <p className="muted">
+            Workspace owners, admins and compliance reviewers see it. Ask one of them if a
+            requirement needs protecting or signing off.
+          </p>
+        </div>
       </div>
     );
   }
@@ -80,32 +90,34 @@ export function ComplianceQueue() {
             {data.pending.length === 0 ? (
               <p className="muted">Nothing is waiting.</p>
             ) : (
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">What</th>
-                    <th scope="col">Requirements</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Since</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.pending.map((item) => (
-                    <tr key={`${item.kind}-${item.id}`}>
-                      <td>
-                        <span className="muted small">{KIND_TEXT[item.kind]}</span>{" "}
-                        <Link to={href(item)}>{item.title}</Link>
-                      </td>
-                      <td className="mono">{item.labels.join(", ")}</td>
-                      <td>
-                        {STATUS_TEXT[item.status]}
-                        {item.done_by_name && <span className="muted small"> · {item.done_by_name}</span>}
-                      </td>
-                      <td>{when(item.since)}</td>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">What</th>
+                      <th scope="col">Requirements</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Since</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {data.pending.map((item) => (
+                      <tr key={`${item.kind}-${item.id}`}>
+                        <td>
+                          <span className="muted small">{KIND_TEXT[item.kind]}</span>{" "}
+                          <Link to={href(item)}>{item.title}</Link>
+                        </td>
+                        <td className="mono">{item.labels.join(", ")}</td>
+                        <td>
+                          {STATUS_TEXT[item.status]}
+                          {item.done_by_name && <span className="muted small"> · {item.done_by_name}</span>}
+                        </td>
+                        <td>{when(item.since)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
           <section aria-labelledby="queue-protected">
@@ -113,48 +125,50 @@ export function ComplianceQueue() {
             {data.protected.length === 0 ? (
               <p className="muted">No requirement is protected yet. Mark one from its drawer on the map.</p>
             ) : (
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">Requirement</th>
-                    <th scope="col">State</th>
-                    <th scope="col">Sign-off</th>
-                    <th scope="col">Protected</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.protected.map((row) => {
-                    const current = row.signed_off_version === row.current_version;
-                    return (
-                      <tr key={row.requirement_id}>
-                        <td>
-                          <Link className="mono" to={`${base}/map?focus=${row.requirement_id}`}>
-                            {row.label}
-                          </Link>{" "}
-                          <ProtectedBadge reason={row.protection_reason} compact />
-                        </td>
-                        <td>
-                          {row.state.replace("_", " ")} · v{row.current_version}
-                        </td>
-                        <td>
-                          <span aria-hidden="true">{current ? "✓ " : "✗ "}</span>
-                          {row.signed_off_version === null
-                            ? "Not signed off"
-                            : current
-                              ? `Signed off v${row.signed_off_version}`
-                              : `Signed off v${row.signed_off_version} — v${row.current_version} needs sign-off`}
-                          {row.signed_off_by_name && <span className="muted small"> · {row.signed_off_by_name}</span>}
-                        </td>
-                        <td>
-                          {when(row.protected_at)}
-                          {row.protected_by_name && <span className="muted small"> · {row.protected_by_name}</span>}
-                          {row.protection_reason && <div className="muted small">{row.protection_reason}</div>}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Requirement</th>
+                      <th scope="col">State</th>
+                      <th scope="col">Sign-off</th>
+                      <th scope="col">Protected</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.protected.map((row) => {
+                      const current = row.signed_off_version === row.current_version;
+                      return (
+                        <tr key={row.requirement_id}>
+                          <td>
+                            <Link className="mono" to={`${base}/map?focus=${row.requirement_id}`}>
+                              {row.label}
+                            </Link>{" "}
+                            <ProtectedBadge reason={row.protection_reason} compact />
+                          </td>
+                          <td>
+                            {row.state.replace("_", " ")} · v{row.current_version}
+                          </td>
+                          <td>
+                            <span aria-hidden="true">{current ? "✓ " : "✗ "}</span>
+                            {row.signed_off_version === null
+                              ? "Not signed off"
+                              : current
+                                ? `Signed off v${row.signed_off_version}`
+                                : `Signed off v${row.signed_off_version} — v${row.current_version} needs sign-off`}
+                            {row.signed_off_by_name && <span className="muted small"> · {row.signed_off_by_name}</span>}
+                          </td>
+                          <td>
+                            {when(row.protected_at)}
+                            {row.protected_by_name && <span className="muted small"> · {row.protected_by_name}</span>}
+                            {row.protection_reason && <div className="muted small">{row.protection_reason}</div>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         </>

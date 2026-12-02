@@ -44,7 +44,7 @@ describe("BaselineList", () => {
       "POST /api/v1/projects/p1/baselines": baseline("2", { label: "v2", requirement_count: 12 }),
     });
     const { user } = renderWithProviders(<BaselineList />, at);
-    expect(await screen.findByText("No baselines yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No baselines yet")).toBeInTheDocument();
     const form = await screen.findByRole("form", { name: "Freeze a baseline" });
 
     await user.type(within(form).getByRole("textbox", { name: "Label" }), "   ");

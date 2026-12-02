@@ -307,6 +307,13 @@ default 50), `offset`. Response: `{ "items": [...], "total", "limit", "offset" }
   "state", "origin", "owner_id" /* null = unassigned */, "owner_name" }
 ```
 
+**Dashboard filters on the lists (FR-28, code review B16).** This list and `…/findings`, `…/change-requests` and
+`…/issues` also accept the dashboard's requirement filters — `req_type`, `group`, `owner`, `state` (requirement
+state), `priority` — applied with the same queries as `GET /projects/{p}/analytics`, so a dashboard number and the
+list it opens hold the same rows. Findings also take `include_dismissed=true` (the dashboard counts dismissed
+findings); change requests take `open=true` (open, needs update, approved) and `risk=low|medium|high|unknown` (their
+latest consequence report); issues take `auto=true`.
+
 An empty list is a normal response: check the document's `status` / `error_message` to explain it. The "issue
 badges" of the US-04 card arrive with the issues tables (Sprint 4).
 

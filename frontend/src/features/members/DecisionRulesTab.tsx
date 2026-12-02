@@ -43,48 +43,50 @@ export function DecisionRulesTab({ workspaceId, projectId }: { workspaceId: stri
       </p>
       {rules.isLoading && <p className="muted">Loading…</p>}
       {rules.data && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">Rule</th>
-              <th scope="col">Matches</th>
-              <th scope="col">Decides</th>
-              <th scope="col">Required reviewers</th>
-              {manage && <th scope="col">Actions</th>}
-            </tr>
-          </thead>
-          <tbody>
-            {rules.data.map((rule) => (
-              <tr key={rule.id}>
-                <td>
-                  {rule.name} {rule.is_default && <Badge tone="info">Default</Badge>}
-                </td>
-                <td>{describeMatch(rule)}</td>
-                <td>{rule.owner.name}</td>
-                <td>{rule.required_reviewers.map((r) => r.name).join(", ") || "—"}</td>
-                {manage && (
-                  <td>
-                    {!rule.is_default && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Delete rule ${rule.name}`}
-                        onClick={() =>
-                          remove.mutate(rule.id, {
-                            onError: (error) =>
-                              notify(error instanceof ApiError ? error.message : "Could not delete", "error"),
-                          })
-                        }
-                      >
-                        Delete
-                      </Button>
-                    )}
-                  </td>
-                )}
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Rule</th>
+                <th scope="col">Matches</th>
+                <th scope="col">Decides</th>
+                <th scope="col">Required reviewers</th>
+                {manage && <th scope="col">Actions</th>}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rules.data.map((rule) => (
+                <tr key={rule.id}>
+                  <td>
+                    {rule.name} {rule.is_default && <Badge tone="info">Default</Badge>}
+                  </td>
+                  <td>{describeMatch(rule)}</td>
+                  <td>{rule.owner.name}</td>
+                  <td>{rule.required_reviewers.map((r) => r.name).join(", ") || "—"}</td>
+                  {manage && (
+                    <td>
+                      {!rule.is_default && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Delete rule ${rule.name}`}
+                          onClick={() =>
+                            remove.mutate(rule.id, {
+                              onError: (error) =>
+                                notify(error instanceof ApiError ? error.message : "Could not delete", "error"),
+                            })
+                          }
+                        >
+                          Delete
+                        </Button>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {manage && <AddRule workspaceId={workspaceId} projectId={projectId} />}
     </section>

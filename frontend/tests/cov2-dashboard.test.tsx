@@ -86,7 +86,7 @@ describe("DashboardPage", () => {
     });
     renderWithProviders(<DashboardPage />, at);
     const findings = await screen.findByRole("region", { name: "Findings (2)" });
-    expect(within(findings).getByRole("link", { name: "1" })).toHaveAttribute("href", "/w/w1/p/p1/findings?category=Conflicting");
+    expect(within(findings).getByRole("link", { name: "1" })).toHaveAttribute("href", "/w/w1/p/p1/findings?category=Conflicting&include_dismissed=true");
     const requirements = screen.getByRole("region", { name: "Requirements (1)" });
     expect(within(requirements).getByText("Under Review")).toBeInTheDocument();
     expect(within(requirements).getByRole("link", { name: "1" })).toHaveAttribute("href", "/w/w1/p/p1/requirements?state=Under_Review");
@@ -100,7 +100,7 @@ describe("DashboardPage", () => {
     expect(within(findings).getByText("None")).toBeInTheDocument();
 
     const severity = screen.getByRole("region", { name: "Findings by severity" });
-    expect(within(severity).getByRole("link", { name: "2" })).toHaveAttribute("href", "/w/w1/p/p1/findings?severity=high");
+    expect(within(severity).getByRole("link", { name: "2" })).toHaveAttribute("href", "/w/w1/p/p1/findings?severity=high&include_dismissed=true");
     expect(within(severity).getByText("Not assessed")).toBeInTheDocument();
     expect(within(severity).queryByRole("link", { name: "1" })).not.toBeInTheDocument();
 

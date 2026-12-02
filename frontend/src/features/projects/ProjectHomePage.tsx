@@ -8,6 +8,7 @@ import { Badge } from "../../components/Badge";
 import { Button } from "../../components/Button";
 import { Icon } from "../../components/Icon";
 import { useDocuments, useProject } from "./api";
+import { ProjectOverview } from "./ProjectOverview";
 import { DocumentProgressList, UploadDialog } from "./UploadDialog";
 
 /** Project home for Sprint 1: the project, its status, and its documents with live progress.
@@ -78,6 +79,8 @@ export function ProjectHomePage() {
           </>
         )}
       </div>
+
+      <ProjectOverview projectId={projectId} base={`/w/${workspaceId}/p/${projectId}`} />
 
       <section aria-label="Documents">
         <h2 className="section-title">
