@@ -317,7 +317,7 @@ describe("IssuePage", () => {
     expect(screen.getByText(/Closed: its finding was resolved/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Unnumbered" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Propose change" })).not.toBeInTheDocument();
-    expect(await screen.findByText("RCD")).toBeInTheDocument();
+    expect(await screen.findByText("CohereSpace")).toBeInTheDocument();
     expect(screen.getByText("The shorter one.")).toBeInTheDocument();
     expect(screen.getByText("nobody")).toBeInTheDocument();
     await user.click(await screen.findByRole("button", { name: "Reopen issue" }));

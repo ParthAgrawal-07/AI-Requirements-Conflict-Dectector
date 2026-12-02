@@ -53,7 +53,7 @@ export function MessageItem({ message, members, canPost, onOpenThread }: Message
       aria-label={author ? `Message from ${author.full_name}` : "Message from the app"}
     >
       <header className="message-header">
-        <strong>{author ? author.full_name : "RCD"}</strong>
+        <strong>{author ? author.full_name : "CohereSpace"}</strong>
         {author && !author.is_member && <span className="muted"> (former member)</span>}{" "}
         <time className="muted" dateTime={message.created_at} title={fullDateTime(message.created_at)}>
           {time(message.created_at)}

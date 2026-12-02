@@ -173,7 +173,7 @@ describe("IssuePage", () => {
     const { user } = renderWithProviders(<IssuePage />, { route: PAGE_ROUTE, path: PAGE_PATH });
 
     expect(await screen.findByText("Clarification question: 5 or 30 minutes?")).toBeInTheDocument();
-    expect(screen.getByText("RCD")).toBeInTheDocument();
+    expect(screen.getByText("CohereSpace")).toBeInTheDocument();
     expect(screen.getByText(/Opened automatically/)).toBeInTheDocument();
     await user.type(screen.getByLabelText("Comment"), "Five minutes, as the bank asks.");
     await user.click(screen.getByRole("button", { name: "Comment" }));
