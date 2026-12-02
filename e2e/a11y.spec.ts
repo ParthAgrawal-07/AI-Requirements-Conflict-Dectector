@@ -40,8 +40,12 @@ async function demoProject(page: Page): Promise<string> {
   return new URL(page.url()).pathname;
 }
 
-async function expectAccessible(page: Page, screen: string) {
-  await page.waitForLoadState("networkidle");
+async function expectAccessible(page: Page, screen: string, heading?: string) {
+  if (heading) {
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+  } else {
+    await page.waitForLoadState("networkidle");
+  }
   await expect(page.locator(".muted", { hasText: /^Loading…$/ })).toHaveCount(0);
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   const accepted = new Set(ACCEPTED.map((a) => a.rule));
@@ -53,13 +57,13 @@ async function expectAccessible(page: Page, screen: string) {
 
 test.describe("signed out", () => {
   test("sign-in, sign-up and join pages pass axe", async ({ page }) => {
-    for (const [path, screen] of [
-      ["/login", "Sign in"],
-      ["/signup", "Sign up with a code"],
-      ["/join", "Join"],
+    for (const [path, screen, heading] of [
+      ["/login", "Sign in", "Welcome back"],
+      ["/signup", "Sign up with a code", "Join your team"],
+      ["/join", "Join", "Join your team"],
     ]) {
       await page.goto(path);
-      await expectAccessible(page, screen);
+      await expectAccessible(page, screen, heading);
     }
   });
 

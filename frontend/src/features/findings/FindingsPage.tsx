@@ -50,7 +50,7 @@ export function FindingsPage() {
       <div className="page-header">
         <div>
           <h1>Findings</h1>
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="page-sub">
             Found by AI analysis — analysis can miss issues, and people decide.
           </p>
         </div>
@@ -100,10 +100,13 @@ export function FindingsPage() {
           Only low confidence
         </label>
       </div>
-      {findings.isLoading && <p className="muted">Loading findings…</p>}
+      {findings.isLoading && <p className="page-state">Loading findings…</p>}
       {findings.isError && <p role="alert">The findings could not be loaded.</p>}
       {page && page.items.length === 0 && (
-        <p className="empty-state card">No findings yet. They appear here when an analysis finishes.</p>
+        <div className="placeholder">
+          <p className="placeholder-title">No findings yet</p>
+          <p className="muted">They appear here when an analysis finishes.</p>
+        </div>
       )}
       <div className="finding-list">
         {page?.items.map((finding) => (

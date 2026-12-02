@@ -11,7 +11,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api import auth, health
 from app.api.router import api_router
-from app.core.config import get_settings
+from app.core.config import Environment, get_settings
 from app.core.database import get_engine
 from app.core.errors import install_exception_handlers
 from app.core.logging import configure_logging
@@ -30,6 +30,9 @@ logger = logging.getLogger(__name__)
 MULTIPART_OVERHEAD_BYTES = 64 * 1024
 # Uploads go to /api/v1/projects/{project_id}/documents (US-01).
 UPLOAD_PATH = ("POST", re.compile(r"/api/v1/projects/[^/]+/documents"))
+# Every other body is JSON or a small form. The largest legitimate one (an SRS section, a long
+# requirement with its criteria) is a few hundred KiB; this only stops memory exhaustion.
+MAX_JSON_BODY_BYTES = 2 * 1024 * 1024
 
 
 @asynccontextmanager
@@ -70,6 +73,7 @@ def create_app() -> FastAPI:
                 message=too_large_message(settings.max_upload_size_mb),
             )
         },
+        default=BodyLimit(max_bytes=MAX_JSON_BODY_BYTES, message="The request body is too large."),
     )
     app.add_middleware(
         CORSMiddleware,
@@ -82,7 +86,10 @@ def create_app() -> FastAPI:
         # is refused outside development), which credentialed CORS requires.
         allow_credentials=True,
     )
-    app.add_middleware(RequestContextMiddleware)
+    app.add_middleware(
+        RequestContextMiddleware,
+        hsts=settings.environment in (Environment.STAGING, Environment.PRODUCTION),
+    )
 
     install_exception_handlers(app)
     app.include_router(health.router)
