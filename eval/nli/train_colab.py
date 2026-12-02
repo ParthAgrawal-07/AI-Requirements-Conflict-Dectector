@@ -21,10 +21,16 @@ fp16 weights (~370 MB each) because the synthetic validation set saturates after
 the epoch is chosen on benchmark v2's dev split instead (``eval/nli_eval.py``).
 """
 
+import argparse
 import json
+import math
+import random
+import time
 from pathlib import Path
 
 import torch
+from torch.utils.data import DataLoader
+from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_linear_schedule_with_warmup
 
 LABELS = ("contradiction", "entailment", "neutral")
 
@@ -72,3 +78,100 @@ def evaluate(model, tokenizer, rows, label_id, device, max_len, batch_size) -> d
     result["macro_f1"] = sum(f1s) / len(f1s)
     model.train()
     return result
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--train", type=Path, default=Path("train.jsonl"))
+    parser.add_argument("--val", type=Path, default=Path("val.jsonl"))
+    parser.add_argument("--base", default="cross-encoder/nli-deberta-v3-base")
+    parser.add_argument("--out", type=Path, default=Path("nli-req-deberta"))
+    parser.add_argument("--epochs", type=int, default=2)
+    parser.add_argument("--lr", type=float, default=1e-5)
+    parser.add_argument("--mnli", type=int, default=8000, help="MNLI pairs mixed in; 0 = none")
+    parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--max-len", type=int, default=160)
+    parser.add_argument("--warmup", type=float, default=0.1)
+    parser.add_argument("--no-fp16", action="store_true", help="if the loss turns NaN")
+    parser.add_argument("--seed", type=int, default=314)
+    args = parser.parse_args()
+
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print("device:", device, torch.cuda.get_device_name(0) if device.type == "cuda" else "")
+
+    tokenizer = AutoTokenizer.from_pretrained(args.base)
+    model = AutoModelForSequenceClassification.from_pretrained(args.base).to(device)
+    label_id = {name.lower(): int(i) for i, name in model.config.id2label.items()}
+    assert set(LABELS) <= set(label_id), f"not a 3-way NLI model: {model.config.id2label}"
+
+    train, val = load(args.train), load(args.val)
+    mnli_val: list[dict[str, str]] = []
+    if args.mnli:
+        mnli_train, mnli_val = mnli(args.mnli, 1000, args.seed)
+        train += mnli_train
+        random.shuffle(train)
+    print(f"train {len(train)} rows ({args.mnli} MNLI), val {len(val)} rows")
+    log: dict[str, object] = {"base": args.base, "args": {k: str(v) for k, v in vars(args).items()}}
+
+    def validate() -> dict[str, float]:
+        scores = evaluate(model, tokenizer, val, label_id, device, args.max_len, 64)
+        if mnli_val:
+            scores["mnli_accuracy"] = evaluate(model, tokenizer, mnli_val, label_id, device, args.max_len, 64)["accuracy"]
+        return scores
+
+    zero_shot = validate()
+    print("zero-shot val:", json.dumps({k: round(v, 3) for k, v in zero_shot.items()}))
+    log["zero_shot"] = zero_shot
+
+    def collate(batch: list[dict[str, str]]) -> dict[str, torch.Tensor]:
+        enc = tokenizer([r["premise"] for r in batch], [r["hypothesis"] for r in batch],
+                        truncation=True, max_length=args.max_len, padding=True, return_tensors="pt")  # fmt: skip
+        enc["labels"] = torch.tensor([label_id[r["label"]] for r in batch])
+        return dict(enc)
+
+    loader = DataLoader(train, batch_size=args.batch_size, shuffle=True, collate_fn=collate)
+    steps = len(loader) * args.epochs
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
+    scheduler = get_linear_schedule_with_warmup(optimizer, math.ceil(steps * args.warmup), steps)
+    use_fp16 = device.type == "cuda" and not args.no_fp16
+    scaler = torch.amp.GradScaler("cuda", enabled=use_fp16)
+
+    epochs: list[dict[str, float]] = []
+    model.train()
+    for epoch in range(1, args.epochs + 1):
+        start, total = time.time(), 0.0
+        for step, batch in enumerate(loader, start=1):
+            batch = {k: v.to(device) for k, v in batch.items()}
+            with torch.autocast(device_type=device.type, enabled=use_fp16):
+                loss = model(**batch).loss
+            if not torch.isfinite(loss):
+                raise SystemExit("loss is NaN/inf — rerun with --no-fp16")
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            scaler.step(optimizer)
+            scaler.update()
+            optimizer.zero_grad()
+            scheduler.step()
+            total += loss.item()
+            if step % 100 == 0:
+                print(f"epoch {epoch} step {step}/{len(loader)} loss {total / step:.4f}")
+        scores = validate()
+        scores |= {"epoch": epoch, "train_loss": total / len(loader), "seconds": time.time() - start}
+        epochs.append(scores)
+        print(f"epoch {epoch} val:", json.dumps({k: round(v, 3) for k, v in scores.items()}))
+        folder = args.out / f"epoch-{epoch}"
+        half = {k: v.half() if v.is_floating_point() else v for k, v in model.state_dict().items()}
+        model.save_pretrained(folder, state_dict=half)
+        tokenizer.save_pretrained(folder)
+        print(f"saved epoch {epoch} to {folder}")
+    log["epochs"] = epochs
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "training_log.json").write_text(json.dumps(log, indent=1), encoding="utf-8")
+    print("done")
+
+
+if __name__ == "__main__":
+    main()
