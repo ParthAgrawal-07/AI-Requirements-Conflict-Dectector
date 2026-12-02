@@ -44,7 +44,10 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
 
-MAX_OUTPUT_TOKENS = 2048  # classifier replies are a few hundred tokens; drafts a little more
+# A pair verdict is a few hundred tokens; a one-vs-many reply carries up to
+# ``LLM_PAIR_GROUP_SIZE`` (10) of them. A cap, not a cost: unused tokens are not billed, and with
+# a prompt it stays under Groq's free 8,000 tokens per minute.
+MAX_OUTPUT_TOKENS = 4096
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
 # Gemini 2.5 models think before answering, and thinking tokens count against

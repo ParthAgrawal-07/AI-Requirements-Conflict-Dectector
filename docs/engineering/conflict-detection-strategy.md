@@ -115,7 +115,7 @@ at least two shared content stems, or one shared stem with high IDF in the proje
 
 | Signal | Fires when | Default | Catches (planted SRS, expected) |
 |---|---|---|---|
-| **S1 Embedding neighbours** | B is among A's top-*k* by cosine **or** cosine ≥ threshold | k = 10, threshold = project `similarity_threshold` (new projects 0.70, re-tuned for MiniLM on the dev split; MiniLM kept — ADR-33) | REQ-021/023, REQ-004/032, REQ-020/032, and most duplicates |
+| **S1 Embedding neighbours** | B is among A's top-*k* by cosine **or** cosine ≥ threshold | k = 10, threshold = project `similarity_threshold` (new projects 0.60 since ADR-34 — one-vs-many calls make the extra pairs cheap; 0.70 under ADR-33, re-tuned for MiniLM on the dev split; MiniLM kept) | REQ-021/023, REQ-004/032, REQ-020/032, and most duplicates |
 | **S2 Shared rare terms** | IDF-weighted overlap of content stems ≥ θ (BM25-style, or PostgreSQL full-text search) | θ tuned on dev so S2 alone adds ≤ 3 pairs per requirement | REQ-034/035 ("audit log entries"), REQ-038/039 ("exported report") |
 | **S3 Quantity clash** | both have a quantity of the same dimension, values or bounds incompatible, shared subject | — | REQ-021/023 (2 s vs 10 s), REQ-034/035 (7 years vs 12 months) |
 | **S4 Opposed concepts** | A has concept X, B has a concept that `opposes` X, shared subject | lexicon | REQ-002/012, REQ-028/024, REQ-004/032, REQ-020/032, REQ-034/035, REQ-038/039 |

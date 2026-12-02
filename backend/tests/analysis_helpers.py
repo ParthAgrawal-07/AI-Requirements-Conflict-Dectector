@@ -1,6 +1,7 @@
 """Helpers for tests that drive an analysis run without Celery or a real LLM (Sprint 3).
 
-* :func:`pair_reply` / :func:`single_reply` — valid classifier replies for ``FakeTransport``.
+* :func:`pair_reply` / :func:`group_reply` / :func:`single_reply` — valid classifier replies for
+  ``FakeTransport``.
 * :class:`Recorder` — stands in for ``dispatch``: records the tasks the orchestrator fans out.
 * :func:`run_everything` — does what the workers would do with those tasks.
 * :func:`make_post` — a posted requirement (origin ``post``, version 1 by its author), the way
@@ -14,7 +15,11 @@ from sqlalchemy.orm import Session
 
 from app.classification.budget import BudgetExceededError
 from app.classification.llm_client import LLMClient
-from app.classification.tasks import classify_candidate_pair, classify_requirement
+from app.classification.tasks import (
+    classify_candidate_pair,
+    classify_pair_group,
+    classify_requirement,
+)
 from app.models import (
     Project,
     Requirement,
@@ -34,6 +39,17 @@ def pair_reply(category: str = "Conflicting", confidence: float = 0.9) -> str:
             "rationale": "The two requirements set different timeouts.",
             "dependency_direction": None,
             "evidence": [],
+        }
+    )
+
+
+def group_reply(*verdicts: tuple[str, str]) -> str:
+    """A one-vs-many reply: ``(listed requirement id, category)`` per verdict, in order."""
+    return json.dumps(
+        {
+            "results": [
+                {**json.loads(pair_reply(category)), "id": label} for label, category in verdicts
+            ]
         }
     )
 
@@ -65,6 +81,17 @@ class Recorder:
 
 def run_everything(db: Session, recorder: Recorder, llm: LLMClient) -> None:
     """What the workers do with the fanned-out tasks (budget errors park the run, as in prod)."""
+    for run_id, anchor_id, *pair_ids in recorder.of(orchestrator.CLASSIFY_GROUP):
+        ids = [uuid.UUID(pair_id) for pair_id in pair_ids]
+        try:
+            classify_pair_group(db, uuid.UUID(anchor_id), ids, llm, run_id=uuid.UUID(run_id))
+        except BudgetExceededError:
+            db.rollback()
+        orchestrator.record_pairs(
+            db,
+            uuid.UUID(run_id),
+            [(pair_id, orchestrator.pair_outcome(db, pair_id)) for pair_id in ids],
+        )
     for run_id, pair_id in recorder.of(orchestrator.CLASSIFY_PAIR):
         try:
             classify_candidate_pair(db, uuid.UUID(pair_id), llm, run_id=uuid.UUID(run_id))

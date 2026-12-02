@@ -45,6 +45,7 @@ from app.services.access import Scope, register_scope_resolver
 MENTION = re.compile(r"<@([0-9a-fA-F-]{36})>")
 MAX_MENTIONS = 50
 MAX_PAGE = 100
+THREAD_PAGE = 200  # replies per page of a thread
 
 
 @dataclass(frozen=True)
@@ -124,16 +125,26 @@ def list_messages(
     return MessagePage(items=_views(db, channel, rows, with_replies=True), next_cursor=cursor)
 
 
-def get_thread(db: Session, *, root: Message, channel: Channel) -> list[MessageView]:
-    """The root followed by its replies, oldest first (at most ``MAX_PAGE * 2`` replies)."""
+def get_thread(
+    db: Session,
+    *,
+    root: Message,
+    channel: Channel,
+    after: str | None = None,
+    limit: int = THREAD_PAGE,
+) -> list[MessageView]:
+    """The root followed by up to ``limit`` replies, oldest first. ``after`` (a reply's cursor)
+    gives the next page; the root's ``reply_count`` says how many there are in all, so a thread
+    longer than one page can be read to the end (review B14)."""
     if root.parent_id is not None:
         raise ConflictError("This message is a reply; open its thread root", code="not_a_root")
+    query = select(Message).where(Message.parent_id == root.id)
+    if after:
+        at, last_id = decode_cursor(after)
+        query = query.where(_later_than(at, last_id))
     replies = list(
         db.scalars(
-            select(Message)
-            .where(Message.parent_id == root.id)
-            .order_by(Message.created_at, Message.id)
-            .limit(MAX_PAGE * 2)
+            query.order_by(Message.created_at, Message.id).limit(max(1, min(limit, THREAD_PAGE)))
         )
     )
     return _views(db, channel, [root, *replies], with_replies=True)

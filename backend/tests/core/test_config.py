@@ -24,7 +24,7 @@ def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.environment is Environment.DEVELOPMENT
     assert settings.access_token_expire_minutes == 60
     assert settings.max_upload_size_bytes == 25 * 1024 * 1024
-    assert settings.similarity_threshold_default == 0.70
+    assert settings.similarity_threshold_default == 0.60
     assert settings.cors_allowed_origins == ["http://localhost:5173"]
     assert not settings.use_json_logs
 

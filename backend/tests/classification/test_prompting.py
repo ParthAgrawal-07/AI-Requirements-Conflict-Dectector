@@ -47,7 +47,7 @@ def test_every_prompt_file_has_a_system_and_user_part() -> None:
     } | {f"pair_{version}_{part}" for version in ("v3", "v4") for part in ("system", "user")} | {
         "single_v3_system",
         "single_v3_user",  # single checks after the first live run
-    }
+    } | {"group_v1_system", "group_v1_user"}  # NFR-28: one vs many
 
 
 def test_unknown_prompt_version_raises() -> None:

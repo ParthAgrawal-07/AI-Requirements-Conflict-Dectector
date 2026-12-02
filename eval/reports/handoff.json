@@ -1,0 +1,386 @@
+{
+ "labelled": [
+  {
+   "pair": "REQ-006/REQ-008",
+   "split": "dev",
+   "fires": true,
+   "direction_right": true,
+   "candidate": true
+  },
+  {
+   "pair": "REQ-027/REQ-008",
+   "split": "dev",
+   "fires": true,
+   "direction_right": true,
+   "candidate": false
+  },
+  {
+   "pair": "REQ-017/REQ-013",
+   "split": "dev",
+   "fires": true,
+   "direction_right": true,
+   "candidate": true
+  },
+  {
+   "pair": "REQ-050/REQ-040",
+   "split": "dev",
+   "fires": true,
+   "direction_right": true,
+   "candidate": true
+  },
+  {
+   "pair": "P-15/REQ-040",
+   "split": "dev",
+   "fires": true,
+   "direction_right": true,
+   "candidate": true
+  },
+  {
+   "pair": "P-15/REQ-041",
+   "split": "dev",
+   "fires": true,
+   "direction_right": true,
+   "candidate": true
+  },
+  {
+   "pair": "P-16/REQ-005",
+   "split": "dev",
+   "fires": true,
+   "direction_right": true,
+   "candidate": true
+  },
+  {
+   "pair": "P-16/REQ-019",
+   "split": "dev",
+   "fires": false,
+   "direction_right": false,
+   "candidate": true
+  },
+  {
+   "pair": "P-18/REQ-034",
+   "split": "dev",
+   "fires": true,
+   "direction_right": true,
+   "candidate": true
+  },
+  {
+   "pair": "P-19/REQ-027",
+   "split": "dev",
+   "fires": true,
+   "direction_right": true,
+   "candidate": true
+  },
+  {
+   "pair": "REQ-046/REQ-047",
+   "split": "heldout",
+   "fires": true,
+   "direction_right": true,
+   "candidate": true
+  },
+  {
+   "pair": "REQ-048/REQ-049",
+   "split": "heldout",
+   "fires": false,
+   "direction_right": false,
+   "candidate": true
+  },
+  {
+   "pair": "P-14/REQ-049",
+   "split": "heldout",
+   "fires": false,
+   "direction_right": false,
+   "candidate": true
+  },
+  {
+   "pair": "P-17/REQ-046",
+   "split": "heldout",
+   "fires": true,
+   "direction_right": true,
+   "candidate": true
+  }
+ ],
+ "fired": {
+  "document/REQ-040/REQ-050": [
+   [
+    "REQ-050",
+    "REQ-040",
+    "a locked account"
+   ]
+  ],
+  "document/REQ-041/REQ-050": [
+   [
+    "REQ-050",
+    "REQ-041",
+    "a locked account"
+   ]
+  ],
+  "document/REQ-013/REQ-017": [
+   [
+    "REQ-017",
+    "REQ-013",
+    "the period configured for"
+   ]
+  ],
+  "document/REQ-017/REQ-034": [
+   [
+    "REQ-017",
+    "REQ-034",
+    "the period configured for"
+   ]
+  ],
+  "document/REQ-017/REQ-058": [
+   [
+    "REQ-017",
+    "REQ-058",
+    "the period configured for"
+   ]
+  ],
+  "document/REQ-006/REQ-008": [
+   [
+    "REQ-006",
+    "REQ-008",
+    "an e-mail address to send to"
+   ]
+  ],
+  "document/REQ-006/REQ-047": [
+   [
+    "REQ-006",
+    "REQ-047",
+    "an e-mail address to send to"
+   ]
+  ],
+  "document/REQ-008/REQ-047": [
+   [
+    "REQ-008",
+    "REQ-047",
+    "a verified email address"
+   ]
+  ],
+  "document/REQ-008/REQ-027": [
+   [
+    "REQ-027",
+    "REQ-008",
+    "an e-mail address to send to"
+   ]
+  ],
+  "document/REQ-027/REQ-047": [
+   [
+    "REQ-027",
+    "REQ-047",
+    "an e-mail address to send to"
+   ]
+  ],
+  "document/REQ-008/REQ-046": [
+   [
+    "REQ-046",
+    "REQ-008",
+    "an e-mail address to send to"
+   ]
+  ],
+  "document/REQ-046/REQ-047": [
+   [
+    "REQ-046",
+    "REQ-047",
+    "an e-mail address to send to"
+   ]
+  ],
+  "post/P-02/REQ-017": [
+   [
+    "REQ-017",
+    "P-02",
+    "the period configured for"
+   ]
+  ],
+  "post/P-25/REQ-017": [
+   [
+    "REQ-017",
+    "P-25",
+    "the period configured for"
+   ]
+  ],
+  "post/P-31/REQ-017": [
+   [
+    "REQ-017",
+    "P-31",
+    "the period configured for"
+   ]
+  ],
+  "post/P-15/REQ-040": [
+   [
+    "P-15",
+    "REQ-040",
+    "when an account is locked"
+   ]
+  ],
+  "post/P-15/REQ-041": [
+   [
+    "P-15",
+    "REQ-041",
+    "when an account is locked"
+   ]
+  ],
+  "post/P-15/REQ-050": [
+   [
+    "P-15",
+    "REQ-050",
+    "when an account is locked"
+   ]
+  ],
+  "post/P-15/REQ-008": [
+   [
+    "P-15",
+    "REQ-008",
+    "an e-mail address to send to"
+   ]
+  ],
+  "post/P-15/REQ-047": [
+   [
+    "P-15",
+    "REQ-047",
+    "an e-mail address to send to"
+   ]
+  ],
+  "post/P-16/REQ-005": [
+   [
+    "P-16",
+    "REQ-005",
+    "where multi-factor authentication is enabled"
+   ]
+  ],
+  "post/P-17/REQ-046": [
+   [
+    "P-17",
+    "REQ-046",
+    "monthly usage report"
+   ]
+  ],
+  "post/P-18/REQ-034": [
+   [
+    "P-18",
+    "REQ-034",
+    "when an audit log entry reaches"
+   ]
+  ],
+  "post/P-02/P-18": [
+   [
+    "P-18",
+    "P-02",
+    "when an audit log entry reaches"
+   ]
+  ],
+  "post/P-18/P-31": [
+   [
+    "P-18",
+    "P-31",
+    "when an audit log entry reaches"
+   ]
+  ],
+  "post/P-18/REQ-013": [
+   [
+    "P-18",
+    "REQ-013",
+    "its retention period"
+   ]
+  ],
+  "post/P-18/REQ-017": [
+   [
+    "P-18",
+    "REQ-017",
+    "its retention period"
+   ]
+  ],
+  "post/P-18/REQ-058": [
+   [
+    "P-18",
+    "REQ-058",
+    "its retention period"
+   ]
+  ],
+  "post/P-18/P-25": [
+   [
+    "P-18",
+    "P-25",
+    "its retention period"
+   ]
+  ],
+  "post/P-19/REQ-027": [
+   [
+    "P-19",
+    "REQ-027",
+    "if a password reset email bounces"
+   ]
+  ]
+ },
+ "gate": {
+  "no gate|dev": {
+   "tp": 5,
+   "fp": 10,
+   "fn": 5,
+   "precision": 0.3333333333333333,
+   "recall": 0.5
+  },
+  "no gate|heldout": {
+   "tp": 3,
+   "fp": 7,
+   "fn": 1,
+   "precision": 0.3,
+   "recall": 0.75
+  },
+  "today's gate|dev": {
+   "tp": 5,
+   "fp": 5,
+   "fn": 5,
+   "precision": 0.5,
+   "recall": 0.5
+  },
+  "today's gate|heldout": {
+   "tp": 3,
+   "fp": 4,
+   "fn": 1,
+   "precision": 0.42857142857142855,
+   "recall": 0.75
+  },
+  "gate + hand-off|dev": {
+   "tp": 5,
+   "fp": 6,
+   "fn": 5,
+   "precision": 0.45454545454545453,
+   "recall": 0.5
+  },
+  "gate + hand-off|heldout": {
+   "tp": 3,
+   "fp": 4,
+   "fn": 1,
+   "precision": 0.42857142857142855,
+   "recall": 0.75
+  },
+  "hand-off as finding|dev": {
+   "tp": 10,
+   "fp": 10,
+   "fn": 0,
+   "precision": 0.5,
+   "recall": 1.0
+  },
+  "hand-off as finding|heldout": {
+   "tp": 4,
+   "fp": 15,
+   "fn": 0,
+   "precision": 0.21052631578947367,
+   "recall": 1.0
+  },
+  "gate + verified hand-off|dev": {
+   "tp": 9,
+   "fp": 6,
+   "fn": 1,
+   "precision": 0.6,
+   "recall": 0.9
+  },
+  "gate + verified hand-off|heldout": {
+   "tp": 4,
+   "fp": 6,
+   "fn": 0,
+   "precision": 0.4,
+   "recall": 1.0
+  }
+ }
+}

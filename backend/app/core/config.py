@@ -99,10 +99,11 @@ class Settings(BaseSettings):
     upload_dir: Path = Path("./uploads")
 
     # ── Pipeline defaults (FR-10, owned by Roles 2/3) ─────
-    # The threshold a new project starts with (US-06 lets its manager tune it). 0.70 since the
-    # embedding re-evaluation: 0.75 passed only half the labelled issue pairs (ADR-33).
+    # The threshold a new project starts with (US-06 lets its manager tune it). 0.75 passed only
+    # half the labelled issue pairs (ADR-33); 0.60 passes 85% (document) and 76% (posts) for about
+    # twice the pairs of 0.70, which one-vs-many calls (``llm_pair_group_size``) make affordable.
     similarity_threshold_default: float = Field(
-        default=0.70,
+        default=0.60,
         ge=0.0,
         le=1.0,
         # .env.example historically used SIMILARITY_THRESHOLD; docs use *_DEFAULT. Accept both.
@@ -131,6 +132,10 @@ class Settings(BaseSettings):
     llm_max_retries: int = Field(default=2, ge=0, le=6)  # transport retries (429, 5xx, network)
     # US-05: re-asks when a reply does not validate against the schema; then the pair is failed.
     llm_output_retries: int = Field(default=3, ge=0, le=5)
+    # NFR-28: candidate pairs that share a requirement are classified in one call, at most this
+    # many per call (the posted requirement against its neighbours: one call at top-k 10).
+    # 1 sends one call per pair, as before ADR-34.
+    llm_pair_group_size: int = Field(default=10, ge=1, le=20)
     # Keval (NFR-28, US-31): "redis" counts every call against the project's monthly budget;
     # "unlimited" switches the guard off (local experiments only).
     llm_budget_backend: Literal["redis", "unlimited"] = "redis"

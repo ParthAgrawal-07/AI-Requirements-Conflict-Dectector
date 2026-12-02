@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.classification.budget import CountingBudget, UnlimitedBudget
 from app.classification.llm_client import FakeTransport, LLMClient
+from app.core.config import get_settings
 from app.embeddings.model import HashingEmbedder
 from app.embeddings.store import embed_document
 from app.models import (
@@ -29,7 +30,14 @@ from app.models import (
 from app.realtime import bus
 from app.realtime.events import ANALYSIS_COMPLETED, GRAPH_DELTA
 from app.services import analysis_orchestrator as orchestrator
-from tests.analysis_helpers import Recorder, make_post, pair_reply, run_everything, single_reply
+from tests.analysis_helpers import (
+    Recorder,
+    group_reply,
+    make_post,
+    pair_reply,
+    run_everything,
+    single_reply,
+)
 
 BASELINE = "API requests shall time out after 2 seconds."
 POSTED = "API requests shall time out after 10 seconds."
@@ -332,7 +340,8 @@ def test_a_resumed_run_is_claimed_once_even_from_a_stale_copy(
     run.status = AnalysisRunStatus.WAITING_BUDGET
     second = Recorder()
     assert not orchestrator.resume_run(db_session, run.id, llm_configured=True, dispatch=second)
-    assert second.sent == [] and first.of(orchestrator.CLASSIFY_PAIR)
+    assert second.sent == []
+    assert first.of(orchestrator.CLASSIFY_PAIR) or first.of(orchestrator.CLASSIFY_GROUP)
 
 
 def test_a_run_resumed_without_an_llm_ends_and_says_so(
@@ -346,3 +355,62 @@ def test_a_run_resumed_without_an_llm_ends_and_says_so(
     db_session.refresh(run)
     assert run.status is AnalysisRunStatus.DONE and run.error_message == orchestrator.NO_LLM
     assert recorder.sent == []
+
+
+def test_a_post_with_several_neighbours_costs_one_pair_call(
+    db_session: Session,
+    project: Project,
+    user: User,
+    make_requirement: Callable[..., Requirement],
+) -> None:
+    """NFR-28: the post against all its neighbours in one call, not one call per neighbour."""
+    for label, seconds in (("REQ-011", 2), ("REQ-012", 5), ("REQ-013", 8)):
+        baseline = make_requirement(
+            f"API requests shall time out after {seconds} seconds.",
+            source_req_id=label,
+            state=RequirementState.APPROVED,
+        )
+    assert baseline.document_id is not None
+    embed_document(db_session, baseline.document_id, HashingEmbedder())
+    project.similarity_threshold = 0.3
+    db_session.commit()
+    post = make_post(db_session, project, user, POSTED, label="REQ-031")
+    run = queue(db_session, post)
+    recorder = Recorder()
+
+    start(db_session, run, recorder)
+
+    db_session.refresh(run)
+    assert run.pairs_total == 3
+    ((run_id, anchor_id, *pair_ids),) = recorder.of(orchestrator.CLASSIFY_GROUP)
+    assert (run_id, anchor_id, len(pair_ids)) == (str(run.id), str(post.id), 3)
+    assert recorder.of(orchestrator.CLASSIFY_PAIR) == []
+
+    verdicts = group_reply(("REQ-011", "Conflicting"), ("REQ-012", "None"), ("REQ-013", "None"))
+    transport = FakeTransport([verdicts, single_reply()])
+    run_everything(db_session, recorder, LLMClient(transport))
+
+    assert len(transport.calls) == 2  # the three pairs, then the wording check
+    db_session.refresh(run)
+    assert run.status is AnalysisRunStatus.DONE
+    assert (run.pairs_done, run.pairs_failed, run.checks_done) == (3, 0, 1)
+    finding = db_session.scalar(select(Finding).where(Finding.analysis_run_id == run.id))
+    assert finding is not None and finding.category is FindingCategory.CONFLICTING
+
+
+def test_a_group_size_of_one_sends_one_task_per_pair(
+    db_session: Session,
+    project: Project,
+    user: User,
+    approved: Requirement,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(get_settings(), "llm_pair_group_size", 1)
+    post = make_post(db_session, project, user, POSTED, label="REQ-031")
+    run = queue(db_session, post)
+    recorder = Recorder()
+
+    start(db_session, run, recorder)
+
+    assert len(recorder.of(orchestrator.CLASSIFY_PAIR)) == 1
+    assert recorder.of(orchestrator.CLASSIFY_GROUP) == []

@@ -177,6 +177,39 @@ describe("ChannelView", () => {
     expect(within(drawer).getByLabelText("Reply in thread")).toBeInTheDocument();
   });
 
+  it("opens a linked thread whose root is older than the loaded history (review B15)", async () => {
+    const old = message({ body: "An old question", reply_count: 1 });
+    const reply = message({ body: "An old answer", parent_id: old.id });
+    mockApi(
+      routes([message({ body: "recent" })], {
+        [`GET /api/v1/messages/${old.id}`]: old,
+        [`GET /api/v1/messages/${old.id}/thread`]: [old, reply],
+      }),
+    );
+    renderWithProviders(<ChannelView />, { route: `${VIEW}?thread=${old.id}`, path: PATH });
+
+    const drawer = await screen.findByRole("dialog", { name: "Thread" });
+    expect(await within(drawer).findByText("An old answer")).toBeInTheDocument();
+  });
+
+  it("follows a mention link to the reply, opening and marking it in its thread (review B15)", async () => {
+    const root = message({ body: "Which timeout applies?", reply_count: 2 });
+    const first = message({ body: "30 minutes", parent_id: root.id });
+    const mention = message({ body: "Riya, can you confirm?", parent_id: root.id });
+    mockApi(
+      routes([root], {
+        [`GET /api/v1/messages/${mention.id}`]: mention,
+        [`GET /api/v1/messages/${root.id}/thread`]: [root, first, mention],
+      }),
+    );
+    renderWithProviders(<ChannelView />, { route: `${VIEW}?message=${mention.id}`, path: PATH });
+
+    const drawer = await screen.findByRole("dialog", { name: "Thread" });
+    const marked = await within(drawer).findByText("Riya, can you confirm?");
+    expect(marked.closest("[aria-current='true']")).not.toBeNull();
+    expect(within(drawer).getByText("30 minutes").closest("[aria-current='true']")).toBeNull();
+  });
+
   it("offers Edit and Delete on your own chat messages only", async () => {
     mockApi(
       routes([

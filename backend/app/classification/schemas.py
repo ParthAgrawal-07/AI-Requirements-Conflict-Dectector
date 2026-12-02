@@ -4,7 +4,8 @@ The classifier makes two kinds of LLM call, mirroring the two kinds of ``Finding
 (see ``app/models/analysis.py``):
 
 * **Pairwise** — a candidate pair from the embedding pre-filter is classified as
-  Conflicting / Duplicate / Dependent, or ``None`` (no issue).
+  Conflicting / Duplicate / Dependent, or ``None`` (no issue). Several pairs that share one
+  requirement go in **one** call (``GroupClassificationOutput``, one verdict per pair).
 * **Single** — one requirement on its own is classified as Ambiguous / Incomplete,
   or ``None``.
 
@@ -16,7 +17,7 @@ Category strings match ``FindingCategory`` values and the labels in
 ``sample_docs/planted_conflicts/srs_v1_labels.json`` exactly, including ``"None"``.
 """
 
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -93,6 +94,36 @@ class PairClassificationOutput(_ClassificationOutput):
         if self.category != "Dependent" and self.dependency_direction is not None:
             raise ValueError("dependency_direction must be null unless category is Dependent")
         return self
+
+
+class GroupPairResult(PairClassificationOutput):
+    """One verdict of a one-vs-many call: the focus requirement (A) against listed requirement
+    ``id`` (B). Same fields and rules as a pair, plus the ID it answers for."""
+
+    id: str = Field(
+        min_length=1, description="The ID of the listed requirement B this verdict is for"
+    )
+
+
+class GroupClassificationOutput(BaseModel):
+    """What the LLM returns for one focus requirement against several others (one call).
+
+    Embedded in the prompt as the contract. Replies are parsed with :class:`GroupReply` and each
+    verdict validated on its own, so one bad verdict costs a re-ask for that requirement only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    results: list[GroupPairResult] = Field(
+        description="Exactly one verdict per listed requirement, in the order they were given"
+    )
+
+
+class GroupReply(BaseModel):
+    """The envelope of a group reply, before each verdict is validated."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    results: list[Any]
 
 
 class SingleClassificationOutput(_ClassificationOutput):
