@@ -11,13 +11,13 @@ before it causes rework. People make every decision. The analysis only points th
 [**Live demo**](https://rcd-demo.indiasouthcentral.cloudapp.azure.com/) ·
 [How it works](#how-it-works) ·
 [Run it locally](#run-it-locally) ·
-[Documentation](docs/engineering/INDEX.md) ·
-[Team](docs/engineering/project-status.md#4-team-and-areas-of-ownership)
+[Documentation](#documentation) ·
+[Team](#about-the-project)
 
 [![Backend CI](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/frontend-ci.yml)
 [![E2E](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/e2e.yml/badge.svg)](https://github.com/ParthAgrawal-07/AI-Requirements-Conflict-Detector/actions/workflows/e2e.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-6B0AFF.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-6B0AFF.svg)](#license)
 
 </div>
 
@@ -53,13 +53,21 @@ end a new baseline.
 
 ### Key screens and design specs
 
-| Screen | What it covers | Specification & wireframes |
-|---|---|---|
-| **Live map** | Requirements graph, colour-coded states, deltas, time slider and preview layer | [Feature deep-dive §6](docs/engineering/feature-deep-dive.md#6-us-14--live-requirements-map) · [Interface design §9](docs/planning/v5/IT314_RCD_Interface_Design_v5.md#9-the-live-requirements-map-us-14-us-50-us-55-fr-84-fr-85-fr-95-fr-96) |
-| **Composer** | EARS templates, live wording hints, similar requirements and pre-flight check | [Interface design §5](docs/planning/v5/IT314_RCD_Interface_Design_v5.md#5-the-requirement-composer-us-30-us-51-fr-55-fr-81-to-fr-83-fr-93) · [Upload wireframe (PDF)](docs/wireframes/upload-screen.pdf) |
-| **Findings** | Category, severity, confidence and provenance (`AI`, `Rule` or `Person`) | [Feature deep-dive §4](docs/engineering/feature-deep-dive.md#4-us-05--detect-requirement-issues-5-category-classification) · [Findings wireframe (PDF)](docs/wireframes/Findings%20List-screen.pdf) · [Conflict review (PDF)](docs/wireframes/Conflict%20Review-screen.pdf) |
-| **Change requests** | Word diff, consequence checks, reviews, clarifications and merge gate | [Feature deep-dive §7](docs/engineering/feature-deep-dive.md#7-us-34--consequence-checks-for-a-change-request) · [Interface design §7](docs/planning/v5/IT314_RCD_Interface_Design_v5.md#7-changing-a-requirement-change-editor-and-change-request-page-us-33-us-34-us-35-us-52-fr-62-to-fr-66-fr-88-fr-89) · [Clarification wireframe (PDF)](docs/wireframes/Clarification-screen.pdf) |
-| **Updated SRS** | Drafted from approved baseline, fidelity check and DOCX/PDF/MD export | [Feature deep-dive §10](docs/engineering/feature-deep-dive.md#10-us-61--generate-the-updated-srs-with-the-llm-and-review-it) · [Interface design §8d](docs/planning/v5/IT314_RCD_Interface_Design_v5.md#8d-updated-srs-revision-5-us-61-us-41-us-59-fr-106-fr-107) |
+| Screen | What it covers |
+|---|---|
+| **Live map** | Requirements graph, colour-coded states, deltas, time slider and preview layer |
+| **Composer** | EARS templates, live wording hints, similar requirements and pre-flight check |
+| **Findings** | Category, severity, confidence and provenance (`AI`, `Rule` or `Person`) |
+| **Change requests** | Word diff, consequence checks, reviews, clarifications and merge gate |
+| **Updated SRS** | Drafted from approved baseline, fidelity check and DOCX/PDF/MD export |
+
+Specs and wireframes: [Feature deep-dive](docs/engineering/feature-deep-dive.md),
+[Interface design (v5)](docs/planning/v5/IT314_RCD_Interface_Design_v5.md), and
+[UI wireframes](docs/wireframes/README.md)
+([Upload](docs/wireframes/upload-screen.pdf),
+[Findings list](docs/wireframes/Findings%20List-screen.pdf),
+[Conflict review](docs/wireframes/Conflict%20Review-screen.pdf),
+[Clarification](docs/wireframes/Clarification-screen.pdf)).
 
 ## How it works
 
@@ -231,50 +239,66 @@ Every variable is explained in [`.env.example`](.env.example). Production setup 
 ## Repository layout
 
 ```
+.github/             CI/Azure deployment workflows, ownership rules and templates
 backend/
   app/
     api/             HTTP routes: validate, check permissions, call a service
-    services/        business logic
+    services/, core/ business logic, auth, permissions, config, logging and Celery
+    models/, schemas/ SQLAlchemy models and Pydantic request/response contracts
     ingestion/       PDF and DOCX parsing, requirement segmentation
     embeddings/      embeddings, pgvector search, candidate pairs
     search/          rule-based cross-checks, similar requirements
     classification/  LLM client, versioned prompts, classifiers
     clarification/   clarification questions, change impact
     consequences/    checks run on a change request
+    context/         project brief and context helpers
     lint/, intake/   wording hints and EARS templates for the composer
     graph/           live map snapshots, deltas and the written change log
     srs/, export/    updated SRS generation, fidelity check, DOCX/PDF/MD export
+    notifications/   in-app notifications and delivery hooks
+    suggestions/     AI rewrite suggestions from findings
     realtime/        WebSocket gateway and Redis event bus
   alembic/           database migrations
   tests/             about 2,200 test functions, mirroring app/
 frontend/
-  public/brand/      CohereSpace logo and transparent app icons (32–512 px; source PNGs in frontend/public/)
+  public/brand/      CohereSpace horizontal banner and transparent app icons (32–512 px)
   src/features/      one folder per screen: composer, findings, map, changes, issues, srs, ...
+  tests/             Vitest and React Testing Library specs
 e2e/                 Playwright journeys (join and upload, collaboration, change request, a11y)
-eval/                accuracy benchmark, scripts and reports
+eval/                accuracy benchmark, NLI/prompt evals, scripts and reports
 load/                k6 load tests and reports
-docs/                design, API, data model, decisions, planning (start at docs/engineering/INDEX.md and docs/README.md)
+sample_docs/         sample SRS documents and planted-conflict labelling fixtures
+docs/                engineering specs, contracts, v5 planning, QA, spikes and wireframes
 ```
-
-## Brand assets
-
-| Asset | Source file | Used for |
-|---|---|---|
-| Full horizontal logo (cropped) | [`frontend/public/brand/coherespace-logo.png`](frontend/public/brand/coherespace-logo.png) | README banner and documents |
-| App mark (64 px, transparent corners) | [`frontend/public/brand/coherespace-icon-64.png`](frontend/public/brand/coherespace-icon-64.png) | Navigation bar and sign-in screens (`BrandMark`) |
-| Browser & PWA icons (32, 180, 192, 512 px) | [`coherespace-icon-32.png`](frontend/public/brand/coherespace-icon-32.png), [`coherespace-icon-180.png`](frontend/public/brand/coherespace-icon-180.png), [`coherespace-icon-192.png`](frontend/public/brand/coherespace-icon-192.png), [`coherespace-icon-512.png`](frontend/public/brand/coherespace-icon-512.png) | Favicon and touch/app icons (`frontend/index.html`) |
-| Uncropped source artwork | [`frontend/public/CohereSpace full logo.png`](frontend/public/CohereSpace%20full%20logo.png), [`frontend/public/CohereSpace icon.png`](frontend/public/CohereSpace%20icon.png) | Original full-resolution PNGs |
 
 ## Documentation
 
-Start at **[docs/engineering/INDEX.md](docs/engineering/INDEX.md)** (engineering catalogue and change-impact matrix) or **[docs/README.md](docs/README.md)** (planning documents index).
-The most useful ones:
+Start at **[docs/engineering/INDEX.md](docs/engineering/INDEX.md)** (engineering catalogue and
+change-impact matrix) or **[docs/README.md](docs/README.md)** (planning documents index).
+Additional references not already linked above:
 
-- [Product overview](docs/engineering/overview.md) and the [feature catalogue](docs/engineering/feature-catalog.md)
-- [System design](docs/engineering/system-design.md), [API reference](docs/engineering/api-reference.md), [data model](docs/engineering/data-model.md)
-- [Roles and permissions](docs/engineering/roles-and-access.md) and [UI wireframes](docs/wireframes/README.md)
-- [Design decisions](docs/engineering/decision-log.md): 30+ short records of what we chose and why
-- [Test plan](docs/engineering/test-plan.md) and [DevOps guide](docs/engineering/devops-guide.md)
+- **Product & planning**: [Product overview](docs/engineering/overview.md),
+  [feature catalogue](docs/engineering/feature-catalog.md),
+  [requirements specification](docs/engineering/requirements-spec.md),
+  [task breakdown](docs/engineering/task-breakdown.md) and the
+  [v5 planning suite](docs/planning/v5/)
+- **Architecture & contracts**: [Architecture](docs/engineering/architecture.md),
+  [object design](docs/engineering/object-design.md),
+  [diagrams](docs/engineering/diagrams.md),
+  [API reference](docs/engineering/api-reference.md),
+  [roles and permissions](docs/engineering/roles-and-access.md),
+  [interface contracts](docs/contracts/) and the
+  [decision log](docs/engineering/decision-log.md) (`ADR-01`–`ADR-37`)
+- **Module designs & spikes**: [Ingestion design](docs/ingestion-design.md),
+  [classification design](docs/classification-design.md),
+  [clarification & impact design](docs/clarification-impact-design.md) and
+  [technical spikes](docs/spikes/)
+- **Quality, history & samples**: [Test plan](docs/engineering/test-plan.md),
+  [migration runbook](docs/engineering/migration-runbook.md),
+  [QA checklists](docs/qa/),
+  [usability sessions](docs/usability/s2-sessions.md),
+  [project history](docs/engineering/history.md) and
+  [sample SRS fixtures](sample_docs/)
 
 ## About the project
 
