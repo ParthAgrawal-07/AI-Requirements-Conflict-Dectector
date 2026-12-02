@@ -204,7 +204,7 @@ function Comments({ issueId, canComment }: { issueId: string; canComment: boolea
         {(comments.data ?? []).map((comment) => (
           <li key={comment.id} className="comment">
             <p className="muted small">
-              <strong>{comment.author ? comment.author.full_name : "RCD"}</strong> · {when(comment.created_at)}
+              <strong>{comment.author ? comment.author.full_name : "CohereSpace"}</strong> · {when(comment.created_at)}
             </p>
             <p>{comment.body}</p>
           </li>

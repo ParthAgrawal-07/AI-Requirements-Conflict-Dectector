@@ -27,7 +27,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
       <aside className="auth-art" aria-hidden="true">
         <div className="auth-brand">
           <BrandMark size={28} />
-          Requirements Conflict Detector
+          CohereSpace
         </div>
         <AnalysisDemo />
         <div>
@@ -41,7 +41,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <div className="auth-form">
           <div className="auth-brand auth-brand-compact">
             <BrandMark />
-            Requirements Conflict Detector
+            CohereSpace
           </div>
           {children}
         </div>

@@ -55,9 +55,9 @@ export function AppShell() {
   return (
     <div className="shell">
       <header className="topbar">
-        <NavLink to="/" className="logo" aria-label="Requirements Conflict Detector home">
+        <NavLink to="/" className="logo" aria-label="CohereSpace home">
           <BrandMark />
-          <span className="logo-text">Conflict Detector</span>
+          <span className="logo-text">CohereSpace</span>
         </NavLink>
         <ProjectSwitcher workspaceId={workspaceId} projectId={projectId} />
         <div className="topbar-spacer" />
