@@ -6,19 +6,40 @@ the per-category sections (``prompts/<category>_v1.txt``), calls
 five categories or ``None`` (no issue). An invalid reply is re-asked up to ``LLM_OUTPUT_RETRIES``
 times (3) before :class:`~app.classification.llm_client.LLMOutputError`.
 
-The same two calls serve a whole document (``app.classification.tasks``) and, from Sprint 3, one
+The same calls serve a whole document (``app.classification.tasks``) and, from Sprint 3, one
 requirement against the baseline (US-31) and a proposed change (US-34): only the candidates differ.
+
+**One vs many** (:meth:`Classifier.classify_against`, NFR-28): the pairs that share a requirement
+are asked in one call — that requirement against all the others — so a posted requirement, a
+pre-flight or a change-request probe costs one pair call instead of one per neighbour, and a
+document run about one per requirement instead of one per pair. Free-tier rate limits count
+requests, so this is what keeps analysis inside them.
 
 Pure with respect to the database: callers load the requirements and the pack and decide what to
 store (``app.classification.tasks`` for document analysis; the live analyzer in Sprint 3).
 """
 
 import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 
+from pydantic import ValidationError
+
+from app.classification.budget import BudgetExceededError
 from app.classification.context_pack import ContextPack
-from app.classification.llm_client import LLMClient
-from app.classification.prompting import build_pair_messages, build_single_messages
+from app.classification.llm_client import (
+    LLMClient,
+    LLMError,
+    LLMOutputError,
+)
+from app.classification.prompting import (
+    build_group_messages,
+    build_pair_messages,
+    build_single_messages,
+)
 from app.classification.schemas import (
+    GroupPairResult,
+    GroupReply,
     PairClassificationOutput,
     RequirementInput,
     SingleClassificationOutput,
@@ -27,6 +48,47 @@ from app.core.config import get_settings
 from app.models import Requirement
 
 EMPTY_PACK = ContextPack(context_version=None, text="")
+MAX_PROBLEMS = 5  # validation problems quoted back in a re-ask
+
+
+@dataclass
+class GroupOutcome:
+    """The verdicts of :meth:`Classifier.classify_against`, by position in ``others``.
+
+    ``unanswered`` still has no valid verdict: because the re-asks ran out (``stopped`` is
+    ``None``: invalid output), or because a re-ask could not be made (``stopped`` says why)."""
+
+    results: dict[int, PairClassificationOutput] = field(default_factory=dict)
+    unanswered: list[int] = field(default_factory=list)
+    stopped: LLMError | BudgetExceededError | None = None
+
+
+def _unique_labels(anchor: str, labels: list[str]) -> list[str]:
+    """The labels the model sees: two requirements can share a printed ID (two documents both
+    with a REQ-001), and a verdict must map back to exactly one of them."""
+    taken = {anchor}
+    unique: list[str] = []
+    for label in labels:
+        candidate, n = label, 2
+        while candidate in taken:
+            candidate, n = f"{label} ({n})", n + 1
+        taken.add(candidate)
+        unique.append(candidate)
+    return unique
+
+
+def _short(error: Exception) -> str:
+    return str(error).splitlines()[0][:200] if str(error) else type(error).__name__
+
+
+def _explain(error: ValidationError) -> str:
+    """What to fix, for a re-ask: the field and the rule (the first line of a Pydantic error only
+    says how many errors there were). Never echoes the submitted values."""
+    parts = [
+        f"{'.'.join(str(p) for p in item['loc']) or 'verdict'}: {item['msg']}"
+        for item in error.errors(include_url=False, include_input=False)[:2]
+    ]
+    return "; ".join(parts)[:200]
 
 
 def as_input(requirement: Requirement) -> RequirementInput:
@@ -64,6 +126,91 @@ class Classifier:
         return self._llm.complete_json(
             system, user, PairClassificationOutput, project_id=project_id, retries=self._retries
         )
+
+    def classify_against(
+        self,
+        anchor: RequirementInput,
+        others: Sequence[RequirementInput],
+        *,
+        pack: ContextPack = EMPTY_PACK,
+        project_id: uuid.UUID | None = None,
+    ) -> GroupOutcome:
+        """``anchor`` against every requirement in ``others``: one call instead of one per pair.
+
+        Verdicts are oriented A = ``anchor``, B = the other one, and keyed by the position in
+        ``others``. Each verdict is validated on its own; a re-ask (up to ``retries`` times) lists
+        only the requirements still without a valid one. A group of one is a pair and uses the
+        measured pair prompt.
+
+        A failure of the *first* call raises, as :meth:`classify_pair` does (budget, refusal,
+        provider unavailable): nothing was answered. A failure of a re-ask stops there and is
+        returned in :attr:`GroupOutcome.stopped`, so the verdicts already paid for are kept."""
+        if not others:
+            return GroupOutcome()
+        if len(others) == 1:
+            try:
+                return GroupOutcome(
+                    results={
+                        0: self.classify_pair(anchor, others[0], pack=pack, project_id=project_id)
+                    }
+                )
+            except LLMOutputError:
+                return GroupOutcome(unanswered=[0])
+        labels = _unique_labels(anchor.id, [other.id for other in others])
+        index_of = {label: i for i, label in enumerate(labels)}
+        outcome = GroupOutcome(unanswered=list(range(len(others))))
+        note = ""
+        for attempt in range(self._retries + 1):
+            listed = [
+                RequirementInput(id=labels[i], text=others[i].text) for i in outcome.unanswered
+            ]
+            system, user = build_group_messages(anchor, listed, context_pack=pack.text, note=note)
+            try:
+                reply = self._llm.complete_json(
+                    system, user, GroupReply, project_id=project_id, retries=0
+                )
+            except LLMOutputError as error:
+                note = f"Your previous reply was not valid JSON for the schema: {_short(error)}"
+                continue
+            except (BudgetExceededError, LLMError) as error:  # refused, unavailable, rejected
+                if attempt == 0:
+                    raise
+                outcome.stopped = error
+                return outcome
+            problems = self._take_verdicts(reply, index_of, outcome)
+            if not outcome.unanswered:
+                return outcome
+            missing = ", ".join(labels[i] for i in outcome.unanswered)
+            note = (
+                "Your previous reply did not give a valid verdict for every listed requirement"
+                + (f" ({'; '.join(problems)})" if problems else "")
+                + f". Reply again with verdicts for only these requirements: {missing}."
+            )
+        return outcome
+
+    @staticmethod
+    def _take_verdicts(
+        reply: GroupReply, index_of: dict[str, int], outcome: GroupOutcome
+    ) -> list[str]:
+        """Move every valid verdict for a still-unanswered requirement into ``outcome``; return
+        what was wrong with the others (IDs and validation errors only, never requirement text)."""
+        problems: list[str] = []
+        for raw in reply.results:
+            label = raw.get("id") if isinstance(raw, dict) else None
+            index = index_of.get(label.strip()) if isinstance(label, str) else None
+            if index is None or index not in outcome.unanswered:
+                problems.append(f"unexpected verdict id {str(label)[:40]!r}")
+                continue
+            try:
+                verdict = GroupPairResult.model_validate(raw)
+            except ValidationError as error:
+                problems.append(f"{label}: {_explain(error)}")
+                continue
+            outcome.results[index] = PairClassificationOutput.model_validate(
+                verdict.model_dump(exclude={"id"})
+            )
+            outcome.unanswered.remove(index)
+        return problems[:MAX_PROBLEMS]
 
     def classify_single(
         self,

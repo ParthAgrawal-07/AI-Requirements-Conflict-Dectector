@@ -30,7 +30,8 @@
 | `GET/POST /channels/{c}/members` · `DELETE /channels/{c}/members/{u}` | `view` · `channel.manage` | private channels only (409 `channel_public` otherwise) |
 | `GET /channels/{c}/messages?before=&after=&limit=` | `view` | top-level messages, oldest first in the page; `next_cursor` |
 | `POST /channels/{c}/messages` | `message.post` | `{body, parent_id?}`; rate-limited (`MESSAGES_PER_MINUTE`, 30) |
-| `GET /messages/{id}` · `GET /messages/{id}/thread` | `view` | the thread: its root then the replies |
+| `GET /messages/{id}` | `view` | one message (links resolve their target with it) |
+| `GET /messages/{id}/thread?after=&limit=` | `view` | the root, then up to `limit` (≤ 200, the default) replies oldest first; `after=` a reply's `cursor` gives the next page (every page repeats the root, whose `reply_count` is the total) |
 | `PATCH /messages/{id}` · `DELETE /messages/{id}` | `message.post` | your own **chat** messages only (403 / 409 `not_editable`) |
 | `POST /channels/{c}/requirement-posts` | `req.propose` | Bansil: a `requirement_post` card plus a Proposed requirement |
 
@@ -45,5 +46,8 @@
   `author.is_member: false` ("former member").
 * **Unread** counts top-level messages by others since the caller's read marker (or since they joined).
 * **Cursors** are opaque; every message carries its own `cursor` for `after=` catch-up after a reconnect.
+* **Links** into a channel: `…/channels/{c}?thread=<root id>` opens a thread; `…/channels/{c}?message=<id>` (what
+  mention notifications send) opens the thread the message is in — its parent's for a reply — and marks it. The client
+  reads the target with `GET /messages/{id}`, so links work for messages older than the loaded history.
 
 Events: see `realtime.md` (`channel.*`, `message.*`; ids only, `private` flag).

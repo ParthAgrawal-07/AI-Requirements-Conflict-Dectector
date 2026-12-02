@@ -17,19 +17,31 @@ Usage (from the repository root)::
         --llm replay:eval/reports/pair_v3_pack.json
     python eval/pair_prompt_eval.py --version v3 --split dev --llm live \\
         --record eval/reports/pair_v3_pack.json --json eval/reports/pair_v3_dev.json
+
+``--mode group`` (NFR-28) asks every candidate pair that shares a requirement in one call, as the
+app does (``app.classification.grouping``, ``Classifier.classify_against``), and reports the calls
+next to the scores. ``--dry-run`` only counts calls and estimated prompt tokens, for both modes::
+
+    python eval/pair_prompt_eval.py --mode group --threshold 0.60 --dry-run
+    python eval/pair_prompt_eval.py --mode group --threshold 0.60 --split all --llm live \\
+        --record eval/reports/group_v1_pack.json --json eval/reports/group_v1_all.json
 """
 
 import argparse
 import hashlib
 import json
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import run_benchmark as rb
+from single_prompt_eval import make_llm
 
-from app.classification.classifier import Classifier
-from app.classification.llm_client import LLMError
+from app.classification.classifier import Classifier, GroupOutcome
+from app.classification.grouping import plan_groups
+from app.classification.llm_client import LLMError, LLMUnavailableError
+from app.classification.prompting import build_group_messages, build_pair_messages
 from app.classification.schemas import RequirementInput
 from app.embeddings.model import SentenceTransformerEmbedder
 
@@ -66,7 +78,8 @@ def candidate_items(threshold: float) -> list[dict[str, Any]]:
                 split = "dev" if digest % 2 == 0 else "heldout"
             result.append(
                 {"style": style, "a": a, "b": b, "text_a": data.text[a], "text_b": data.text[b],
-                 "truth": truth, "split": split, "direction": direction}
+                 "truth": truth, "split": split, "direction": direction,
+                 "similarity": round(pairs[(a, b)], 4)}
             )
     return result
 
@@ -91,11 +104,146 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def run(args: argparse.Namespace) -> dict[str, Any]:
+def groups_by_style(
+    items: list[dict[str, Any]], size: int
+) -> list[tuple[str, list[str], list[dict[str, Any]], dict[str, str]]]:
+    """``(anchor, others, items, texts)`` per one-vs-many call, planned as the app plans them."""
+    result = []
+    for style in ("document", "post"):
+        mine = [item for item in items if item["style"] == style]
+        texts = {item["a"]: item["text_a"] for item in mine} | {
+            item["b"]: item["text_b"] for item in mine
+        }
+        for group in plan_groups([(i, it["a"], it["b"]) for i, it in enumerate(mine)], size):
+            result.append(
+                (group.anchor, list(group.others), [mine[i] for i in group.pairs], texts)
+            )
+    return result
+
+
+def dry_run(args: argparse.Namespace) -> dict[str, Any]:
+    """Calls and estimated prompt tokens (4 characters a token) per mode — no model, no cost."""
     brief = json.loads((rb.BENCHMARK / "brief.json").read_text(encoding="utf-8"))
-    llm, recorder = rb.make_llm(args.llm, args.record)
-    if llm is None:
-        raise SystemExit("--llm none classifies nothing; use live or replay:<file>")
+    items = candidate_items(args.threshold)
+
+    def tokens(system: str, user: str) -> int:
+        return (len(system) + len(user)) // 4
+
+    pair_tokens = sum(
+        tokens(*build_pair_messages(
+            RequirementInput(id=it["a"], text=it["text_a"]),
+            RequirementInput(id=it["b"], text=it["text_b"]),
+            context_pack=rb.render_pack(brief, f"{it['text_a']}\n{it['text_b']}").text,
+        ))
+        for it in items
+    )
+    groups = groups_by_style(items, args.group_size)
+    group_tokens = sum(
+        tokens(*build_group_messages(
+            RequirementInput(id=anchor, text=texts[anchor]),
+            [RequirementInput(id=o, text=texts[o]) for o in others],
+            context_pack=rb.render_pack(
+                brief, "\n".join([texts[anchor], *(texts[o] for o in others)])
+            ).text,
+        ))
+        for anchor, others, _, texts in groups
+    )
+    return {
+        "similarity_threshold": args.threshold,
+        "candidates": len(items),
+        "labelled_issue_pairs_among_candidates": sum(it["truth"] != "None" for it in items),
+        "pair_mode": {"calls": len(items), "prompt_tokens": pair_tokens},
+        "group_mode": {
+            "calls": len(groups),
+            "prompt_tokens": group_tokens,
+            "group_sizes": sorted((len(others) for _, others, _, _ in groups), reverse=True),
+        },
+    }
+
+
+def classify_patiently(
+    call: Any, wait: float, attempts: int
+) -> GroupOutcome | None:
+    """A rate-limited free tier answers 429 for a minute: wait and ask again, then give up (the
+    run can be finished later with ``--llm resume:``)."""
+    for attempt in range(attempts):
+        try:
+            outcome: GroupOutcome = call()
+            return outcome
+        except LLMUnavailableError:
+            if attempt + 1 < attempts:
+                time.sleep(wait)
+        except LLMError:
+            return None
+    return None
+
+
+def run_groups(args: argparse.Namespace) -> dict[str, Any]:
+    brief = json.loads((rb.BENCHMARK / "brief.json").read_text(encoding="utf-8"))
+    llm, recorder = make_llm(args.llm, args.record)
+    classifier = Classifier(llm, pair_version=args.version)
+    items = candidate_items(args.threshold)
+    rows, failures, calls_by_group = [], 0, []
+    for anchor, others, members, texts in groups_by_style(items, args.group_size):
+        before = llm.calls
+        outcome = classify_patiently(
+            lambda: classifier.classify_against(
+                RequirementInput(id=anchor, text=texts[anchor]),
+                [RequirementInput(id=o, text=texts[o]) for o in others],
+                pack=rb.render_pack(
+                    brief, "\n".join([texts[anchor], *(texts[o] for o in others)])
+                ),
+            ),
+            args.wait,
+            args.attempts,
+        )
+        calls_by_group.append(llm.calls - before)
+        for position, item in enumerate(members):
+            output = outcome.results.get(position) if outcome is not None else None
+            if output is None:
+                failures += 1
+                predicted, direction, confidence = "None", None, 0.0
+            else:
+                predicted, confidence = output.category, output.confidence
+                direction = output.dependency_direction
+                if direction is not None and anchor == item["b"]:  # verdict read anchor-first
+                    direction = "B_depends_on_A" if direction == "A_depends_on_B" else "A_depends_on_B"
+            rows.append(
+                {"style": item["style"], "pair": f"{item['a']}/{item['b']}", "split": item["split"],
+                 "similarity": item["similarity"], "truth": item["truth"], "predicted": predicted,
+                 "confidence": confidence, "direction": item["direction"], "dir": direction,
+                 "failed": output is None}
+            )
+        if recorder is not None and args.record is not None:  # after every call: resumable
+            args.record.write_text(json.dumps(recorder.replies, indent=1), encoding="utf-8")
+    chosen = [r for r in rows if args.split == "all" or r["split"] == args.split]
+    result: dict[str, Any] = {
+        "mode": "group",
+        "group_size": args.group_size,
+        "prompt_version": f"group-v1 (pair sections {args.version})",
+        "split": args.split,
+        "similarity_threshold": args.threshold,
+        "candidates": len(chosen),
+        "llm_calls": llm.calls,
+        "groups": len(calls_by_group),
+        "re_asks": sum(calls_by_group) - len(calls_by_group),
+        "failed_items": failures,
+        "scores": score(chosen),
+    }
+    if args.threshold < 0.70:  # the pairs a 0.70 threshold sends too, and the ones 0.60 adds
+        result["scores_similarity_ge_0.70"] = score([r for r in chosen if r["similarity"] >= 0.70])
+        result["scores_similarity_lt_0.70"] = score([r for r in chosen if r["similarity"] < 0.70])
+    result["errors"] = [r for r in chosen if r["predicted"] != r["truth"]]
+    return result
+
+
+def run(args: argparse.Namespace) -> dict[str, Any]:
+    if args.dry_run:
+        return dry_run(args)
+    if args.mode == "group":
+        return run_groups(args)
+    brief = json.loads((rb.BENCHMARK / "brief.json").read_text(encoding="utf-8"))
+    llm, recorder = make_llm(args.llm, args.record)
     classifier = Classifier(llm, pair_version=args.version)
     rows, failures = [], 0
     for item in candidate_items(args.threshold):
@@ -136,8 +284,15 @@ def main() -> None:
     parser.add_argument("--version", default="v2", help="pair prompt version (v2, v3, v4)")
     parser.add_argument("--split", choices=["dev", "heldout", "all"], default="dev")
     parser.add_argument("--threshold", type=float, default=0.70)
-    parser.add_argument("--llm", required=True, help="live | replay:<file>")
-    parser.add_argument("--record", type=Path, default=None, help="save replies (live)")
+    parser.add_argument("--llm", default=None, help="live | replay:<a.json,b.json> | resume:<file>")
+    parser.add_argument("--mode", choices=["pair", "group"], default="pair",
+                        help="one call per pair, or one per group sharing a requirement (NFR-28)")
+    parser.add_argument("--group-size", type=int, default=10, help="pairs per call (group mode)")
+    parser.add_argument("--dry-run", action="store_true", help="count calls and tokens, no model")
+    parser.add_argument("--wait", type=float, default=65.0,
+                        help="seconds to wait on a rate limit before asking again (group mode)")
+    parser.add_argument("--attempts", type=int, default=4, help="tries per group on a rate limit")
+    parser.add_argument("--record", type=Path, default=None, help="save replies (live / resume)")
     parser.add_argument("--json", type=Path, default=None, help="write the result here")
     args = parser.parse_args()
     result = run(args)

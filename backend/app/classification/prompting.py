@@ -19,6 +19,7 @@ from string import Template
 from pydantic import BaseModel
 
 from app.classification.schemas import (
+    GroupClassificationOutput,
     PairClassificationOutput,
     RequirementInput,
     SingleClassificationOutput,
@@ -26,6 +27,10 @@ from app.classification.schemas import (
 
 PROMPTS_DIR = Path(__file__).parent / "prompts"
 PROMPT_VERSION = "v2"  # pair classification
+# One requirement against several others in one call (``build_group_messages``). Its category
+# sections are the active pair version's, so a pair-prompt change carries over to groups.
+GROUP_PROMPT_VERSION = "v1"
+GROUP_PROMPT_LABEL = f"group-{GROUP_PROMPT_VERSION}"  # stored as findings.prompt_version
 # Per-section overrides for pair prompt versions: v3 only rewrites the Dependent section
 # (presupposition), so Conflicting and Duplicate — precision 1.00 in the live run — keep their v1
 # text. Switched on only once it is measured.
@@ -148,6 +153,36 @@ def build_pair_messages(
         a_text=_as_data(a.text),
         b_id=_as_data(b.id),
         b_text=_as_data(b.text),
+    )
+    return system, user
+
+
+def build_group_messages(
+    anchor: RequirementInput,
+    others: list[RequirementInput],
+    *,
+    context_pack: str = "",
+    note: str = "",
+) -> tuple[str, str]:
+    """One focus requirement (A) against every requirement in ``others`` (each a B), for one
+    call. ``note`` is appended when a reply is re-asked (what was wrong, which IDs are left)."""
+    system = load_prompt("group_system", GROUP_PROMPT_VERSION).substitute(
+        output_schema=_schema_json(GroupClassificationOutput),
+        category_guidance=category_guidance(
+            PAIR_SECTIONS, SECTION_VERSION, PAIR_SECTION_OVERRIDES.get(PROMPT_VERSION, ())
+        ),
+    )
+    listed = "\n\n".join(
+        f'<requirement label="B" id="{_as_data(other.id)}">\n{_as_data(other.text)}\n</requirement>'
+        for other in others
+    )
+    user = load_prompt("group_user", GROUP_PROMPT_VERSION).substitute(
+        context_pack=_pack(context_pack),
+        count=len(others),
+        a_id=_as_data(anchor.id),
+        a_text=_as_data(anchor.text),
+        listed=listed,
+        note=f"\n{note}\n" if note else "",
     )
     return system, user
 

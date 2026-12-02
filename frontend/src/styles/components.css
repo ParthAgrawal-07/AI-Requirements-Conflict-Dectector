@@ -725,6 +725,8 @@
   transition: background-color var(--dur-1) ease;
 }
 .message:hover { background: var(--hover); }
+/* The message a notification or link pointed at. */
+.message-target > .message { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .message-requirement_post {
   border-left: 3px solid var(--proposed);
   padding-left: var(--space-3);

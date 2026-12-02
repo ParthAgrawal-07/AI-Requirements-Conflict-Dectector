@@ -43,7 +43,7 @@ class TestCreate:
         assert project["workspace_id"] == str(workspace.id)
         assert project["description"] is None
         # the defaults of FR-47
-        assert (project["similarity_threshold"], project["confidence_threshold"]) == (0.70, 0.5)
+        assert (project["similarity_threshold"], project["confidence_threshold"]) == (0.60, 0.5)
         assert project["llm_budget_monthly_calls"] == 2000
         assert project["required_approvals"] == 1
         assert project["chat_detection_enabled"] is False

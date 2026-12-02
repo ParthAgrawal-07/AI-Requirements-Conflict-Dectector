@@ -2,7 +2,8 @@
 // docs/contracts/channels.md and docs/contracts/realtime.md).
 //
 // Query keys: ["channels", projectId] (sidebar, with unread counts), ["messages", channelId]
-// (infinite, newest page first), ["thread", rootId], ["members", workspaceId] (mention picker;
+// (infinite, newest page first), ["thread", rootId] (infinite: root + a page of replies each),
+// ["message", id] (one message, for links into a channel), ["members", workspaceId] (mention picker;
 // the same key as the Members tab, so they share one cache entry).
 
 import {
@@ -141,11 +142,39 @@ export function useMessages(channelId: string) {
   });
 }
 
+/** Replies per thread page; the server's maximum. */
+export const THREAD_PAGE = 200;
+
+/** A thread, a page of replies at a time (each page repeats the root). The root's reply_count
+ *  says whether more pages follow, so a thread longer than a page can be read to the end
+ *  (review B14). */
 export function useThread(rootId: string | null) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ["thread", rootId],
     enabled: Boolean(rootId),
-    queryFn: () => apiFetch<Message[]>(`/messages/${rootId}/thread`),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      apiFetch<Message[]>(
+        `/messages/${rootId}/thread${pageParam ? `?after=${encodeURIComponent(pageParam)}` : ""}`,
+      ),
+    getNextPageParam: (page) => (page.length - 1 === THREAD_PAGE ? page[page.length - 1].cursor : undefined),
+  });
+}
+
+/** The thread's messages once: the root, then every loaded reply in order. */
+export function threadMessages(pages: Message[][] | undefined): Message[] {
+  const seen = new Set<UUID>();
+  return (pages ?? []).flat().filter((message) => !seen.has(message.id) && Boolean(seen.add(message.id)));
+}
+
+/** One message, read on its own (access is checked again): how a link to a message or thread
+ *  finds its target when it is not in the loaded history (review B15). */
+export function useMessage(id: string | null) {
+  return useQuery({
+    queryKey: ["message", id],
+    enabled: Boolean(id),
+    queryFn: () => apiFetch<Message>(`/messages/${id}`),
+    retry: false,
   });
 }
 
@@ -199,11 +228,24 @@ export function upsertMessage(queryClient: QueryClient, message: Message): void 
   } else {
     void queryClient.invalidateQueries({ queryKey: ["messages", message.channel_id] }); // reply counts
   }
+  queryClient.setQueryData<Message>(["message", message.id], (current) => (current ? message : current));
   const threadKey = ["thread", message.parent_id ?? message.id];
-  queryClient.setQueryData<Message[]>(threadKey, (thread) => {
+  const loaded = queryClient.getQueryData<InfiniteData<Message[]>>(threadKey);
+  const last = loaded?.pages[loaded.pages.length - 1];
+  const known = loaded?.pages.some((page) => page.some((item) => item.id === message.id));
+  if (last && !known && last.length - 1 >= THREAD_PAGE) {
+    // Replies may be waiting on unloaded pages: appending here would skip them. Re-read instead.
+    void queryClient.invalidateQueries({ queryKey: threadKey });
+    return;
+  }
+  queryClient.setQueryData<InfiniteData<Message[]>>(threadKey, (thread) => {
     if (!thread) return thread;
-    return thread.some((item) => item.id === message.id)
-      ? thread.map((item) => (item.id === message.id ? message : item))
-      : [...thread, message];
+    const exists = thread.pages.some((page) => page.some((item) => item.id === message.id));
+    const pages = thread.pages.map((page, index) => {
+      if (exists) return page.map((item) => (item.id === message.id ? message : item));
+      // A new reply follows the last loaded page.
+      return index === thread.pages.length - 1 ? [...page, message] : page;
+    });
+    return { ...thread, pages };
   });
 }

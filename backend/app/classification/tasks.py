@@ -1,7 +1,8 @@
 """Classification of candidate pairs and single requirements (Keval — US-05, US-07; G1).
 
 ``classify_candidate_pair`` (Conflicting / Duplicate / Dependent) and ``classify_requirement``
-(Ambiguous / Incomplete) each:
+(Ambiguous / Incomplete) each — and ``classify_pair_group``, which asks every pair sharing one
+requirement in a single call (one vs many, NFR-28), per pair:
 
 1. lock their subject row, and skip it if it was already classified for the current requirement
    versions (no second LLM call for an unchanged pair or requirement);
@@ -31,7 +32,7 @@ from sqlalchemy.orm import Session
 from app.classification import severity
 from app.classification.budget import BudgetExceededError
 from app.classification.classifier import Classifier, as_input
-from app.classification.context_pack import ContextPackBuilder
+from app.classification.context_pack import ContextPack, ContextPackBuilder
 from app.classification.explain import Subject, explain_pair, explain_single
 from app.classification.llm_client import (
     LLMClient,
@@ -41,7 +42,12 @@ from app.classification.llm_client import (
     LLMUnavailableError,
     get_llm_client,
 )
-from app.classification.prompting import PROMPT_VERSION, SINGLE_PROMPT_VERSION
+from app.classification.prompting import (
+    GROUP_PROMPT_LABEL,
+    PROMPT_VERSION,
+    SINGLE_PROMPT_VERSION,
+)
+from app.classification.schemas import PairClassificationOutput
 from app.context import service as context_service
 from app.core.celery_app import celery_app
 from app.core.database import session_scope
@@ -59,6 +65,7 @@ from app.models import (
 logger = logging.getLogger(__name__)
 
 NOT_ANALYSED = (RequirementState.REJECTED, RequirementState.DEPRECATED)
+LLM_ERROR = "llm_error"  # the provider rejected the request (bad request, credentials, model)
 
 
 def _subject(requirement: Requirement) -> Subject:
@@ -91,7 +98,7 @@ def _fail(pair: CandidatePair, code: str) -> None:
     pair.last_error = code
 
 
-def _pair_still_current(
+def _requirements_current(
     db: Session, a: Requirement, b: Requirement, versions: tuple[int, int]
 ) -> bool:
     # Lock in canonical order after the model call. A merge either precedes this write
@@ -102,12 +109,237 @@ def _pair_still_current(
             attribute_names=["current_version", "state"],
             with_for_update={"key_share": True},
         )
-    if (a.current_version, b.current_version) == versions and not (
+    return (a.current_version, b.current_version) == versions and not (
         a.state in NOT_ANALYSED or b.state in NOT_ANALYSED
-    ):
+    )
+
+
+def _pair_still_current(
+    db: Session, a: Requirement, b: Requirement, versions: tuple[int, int]
+) -> bool:
+    if _requirements_current(db, a, b, versions):
         return True
     db.rollback()
     return False
+
+
+def _already_classified(
+    db: Session, pair: CandidatePair, a: Requirement, b: Requirement
+) -> tuple[bool, Finding | None]:
+    """True when the pair needs no LLM call: classified for these versions, or a live AI finding
+    stands for it."""
+    versions = (a.current_version, b.current_version)
+    classified_versions = (pair.a_version, pair.b_version)
+    live = _live_pair_finding(db, pair.id)
+    legacy_match = live is not None and classified_versions == (None, None) and versions == (1, 1)
+    if (
+        classified_versions == versions
+        and (live is not None or pair.classification_status is ClassificationStatus.DONE)
+        or legacy_match
+    ):
+        if pair.classification_status is not ClassificationStatus.DONE or legacy_match:
+            _finish(pair, a, b)  # classified before G1 existed (Sprint 1 findings)
+        return True, live
+    return False, live
+
+
+def _store_pair_result(
+    db: Session,
+    pair: CandidatePair,
+    a: Requirement,
+    b: Requirement,
+    output: PairClassificationOutput,
+    *,
+    project: Project,
+    pack: ContextPack,
+    run_id: uuid.UUID | None,
+    llm: LLMClient,
+    prompt_version: str,
+    live: Finding | None = None,
+    extra: dict[str, str] | None = None,
+) -> Finding | None:
+    """Mark the pair done and store its finding when there is an issue. ``output`` is oriented
+    A = ``pair.requirement_a``, as everything that reads a stored direction expects."""
+    if live is not None:
+        live.is_stale = True  # repair old findings written after their requirement was edited
+    _finish(pair, a, b)
+    if not output.is_issue:
+        return None
+    explanation = explain_pair(output, _subject(a), _subject(b))
+    finding = Finding(
+        project_id=project.id,
+        document_id=a.document_id or b.document_id,
+        candidate_pair_id=pair.id,
+        analysis_run_id=run_id,
+        category=FindingCategory(output.category),
+        confidence=output.confidence,
+        rationale=output.rationale,
+        explanation=explanation.text,
+        evidence_spans=explanation.evidence_spans,
+        original_ai_output={**output.model_dump(mode="json"), **(extra or {})},
+        context_version=pack.context_version,
+        prompt_version=prompt_version,
+        llm_model=llm.model,
+    )
+    severity.apply_proposal(finding, [a, b])  # US-08: how bad, beside how sure
+    try:
+        with db.begin_nested():
+            db.add(finding)
+            db.flush()
+    except IntegrityError:  # another delivery of this task stored it first
+        return None
+    return finding
+
+
+def _flipped(output: PairClassificationOutput) -> PairClassificationOutput:
+    """The same verdict with A and B swapped (only a Dependent direction changes)."""
+    if output.dependency_direction is None:
+        return output
+    swapped = (
+        "B_depends_on_A" if output.dependency_direction == "A_depends_on_B" else "A_depends_on_B"
+    )
+    return output.model_copy(update={"dependency_direction": swapped})
+
+
+def classify_pair_group(
+    db: Session,
+    anchor_id: uuid.UUID,
+    pair_ids: list[uuid.UUID],
+    llm: LLMClient,
+    *,
+    run_id: uuid.UUID | None = None,
+) -> list[Finding]:
+    """Classify every pair of ``pair_ids`` — each contains ``anchor_id`` — in one LLM call: the
+    anchor against the other requirement of each pair (``Classifier.classify_against``).
+
+    Per pair the result is what :func:`classify_candidate_pair` would record: ``done`` (with or
+    without a finding), ``failed`` (invalid output after the re-asks, or refused), or left
+    ``pending`` (budget exhausted, or the provider unavailable — then this raises after the
+    verdicts already received are stored, so a retry only pays for the rest)."""
+    pairs = list(
+        db.scalars(
+            select(CandidatePair)
+            .where(CandidatePair.id.in_(pair_ids), CandidatePair.is_active)
+            .order_by(CandidatePair.id)  # one lock order, so two groups never deadlock
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    )
+    anchor = db.get(Requirement, anchor_id, populate_existing=True)
+    if anchor is None or anchor.state in NOT_ANALYSED:
+        db.commit()
+        return []
+    todo: list[
+        tuple[CandidatePair, Requirement, Requirement, Requirement, tuple[int, int], Finding | None]
+    ] = []
+    for pair in sorted(pairs, key=lambda p: pair_ids.index(p.id)):
+        a = db.get(Requirement, pair.requirement_a_id, populate_existing=True)
+        b = db.get(Requirement, pair.requirement_b_id, populate_existing=True)
+        if (
+            a is None
+            or b is None
+            or anchor.id not in (a.id, b.id)
+            or a.state in NOT_ANALYSED
+            or b.state in NOT_ANALYSED
+        ):
+            continue
+        done, live = _already_classified(db, pair, a, b)
+        if not done:
+            other = b if a.id == anchor.id else a
+            todo.append((pair, a, b, other, (a.current_version, b.current_version), live))
+    project = db.get(Project, anchor.project_id)
+    if not todo or project is None:
+        db.commit()
+        return []
+    context_service.ensure_analysis_allowed(db, project)  # 409 project_in_setup in Setup
+
+    others = [other for _, _, _, other, _, _ in todo]
+    vector = (
+        anchor.embedding.vector
+        if anchor.embedding
+        else next((other.embedding.vector for other in others if other.embedding), None)
+    )
+    pack = ContextPackBuilder(db).build(
+        project,
+        query_text="\n".join([anchor.body, *(other.body for other in others)]),
+        query_vector=vector,
+    )
+    try:
+        outcome = Classifier(llm).classify_against(
+            as_input(anchor),
+            [as_input(other) for other in others],
+            pack=pack,
+            project_id=project.id,
+        )
+    except LLMRefusedError:
+        for pair, a, b, _, versions, _ in todo:
+            if _requirements_current(db, a, b, versions):
+                _fail(pair, "refused")
+        db.commit()
+        return []
+    except BudgetExceededError:
+        for pair, a, b, _, versions, _ in todo:
+            if _requirements_current(db, a, b, versions):
+                pair.last_error = "budget_exhausted"  # stays pending
+        db.commit()
+        raise
+    except LLMUnavailableError:
+        raise
+    except LLMError:  # e.g. the provider rejected the request (Groq: JSON mode failed)
+        for pair, a, b, _, versions, _ in todo:
+            if _requirements_current(db, a, b, versions):
+                _fail(pair, LLM_ERROR)
+        db.commit()
+        logger.warning("Group of %s failed: the provider rejected the request", anchor.id)
+        return []
+
+    grouped = len(todo) > 1  # a group of one was asked with the pair prompt
+    findings: list[Finding] = []
+    for index, output in outcome.results.items():
+        pair, a, b, _, versions, live = todo[index]
+        if not _requirements_current(db, a, b, versions):
+            continue
+        finding = _store_pair_result(
+            db,
+            pair,
+            a,
+            b,
+            output if a.id == anchor.id else _flipped(output),
+            project=project,
+            pack=pack,
+            run_id=run_id,
+            llm=llm,
+            prompt_version=GROUP_PROMPT_LABEL if grouped else PROMPT_VERSION,
+            live=live,
+            # FR-20: how it was asked — the focus requirement was A in the model's verdict
+            extra={"focus_requirement": as_input(anchor).id} if grouped else None,
+        )
+        if finding is not None:
+            findings.append(finding)
+    for index in outcome.unanswered:
+        pair, a, b, _, versions, _ = todo[index]
+        if not _requirements_current(db, a, b, versions):
+            continue
+        if outcome.stopped is None:
+            _fail(pair, "invalid_output")
+        elif isinstance(outcome.stopped, LLMRefusedError):
+            _fail(pair, "refused")
+        elif isinstance(outcome.stopped, BudgetExceededError):
+            pair.last_error = "budget_exhausted"
+        elif not isinstance(outcome.stopped, LLMUnavailableError):
+            _fail(pair, LLM_ERROR)
+        # LLMUnavailableError: stays pending for the task's retry
+    db.commit()
+    if isinstance(outcome.stopped, (BudgetExceededError, LLMUnavailableError)):
+        raise outcome.stopped
+    if outcome.unanswered and outcome.stopped is None:
+        logger.warning(
+            "Group of %s: %d of %d pairs failed (invalid output after retries)",
+            anchor.id,
+            len(outcome.unanswered),
+            len(todo),
+        )
+    return findings
 
 
 def classify_candidate_pair(
@@ -128,16 +360,8 @@ def classify_candidate_pair(
     if a is None or b is None or a.state in NOT_ANALYSED or b.state in NOT_ANALYSED:
         return None
     versions = (a.current_version, b.current_version)
-    classified_versions = (pair.a_version, pair.b_version)
-    live = _live_pair_finding(db, pair.id)
-    legacy_match = live is not None and classified_versions == (None, None) and versions == (1, 1)
-    if (
-        classified_versions == versions
-        and (live is not None or pair.classification_status is ClassificationStatus.DONE)
-        or legacy_match
-    ):
-        if pair.classification_status is not ClassificationStatus.DONE or legacy_match:
-            _finish(pair, a, b)
+    done, live = _already_classified(db, pair, a, b)
+    if done:
         db.commit()
         return None
     project = db.get(Project, a.project_id)
@@ -172,37 +396,33 @@ def classify_candidate_pair(
         pair.last_error = "budget_exhausted"  # stays pending
         db.commit()
         raise
+    except LLMUnavailableError:
+        raise
+    except LLMError:
+        # Not an outage, so no retry — but counted and visible (G1): uncaught, it ended the
+        # Celery task before the pair was counted and the run never closed.
+        if not _pair_still_current(db, a, b, versions):
+            return None
+        _fail(pair, LLM_ERROR)
+        db.commit()
+        logger.warning("Pair %s failed: the provider rejected the request", pair.id)
+        return None
 
     if not _pair_still_current(db, a, b, versions):
         return None
-    if live is not None:
-        live.is_stale = True  # repair old findings written after their requirement was edited
-    _finish(pair, a, b)
-    finding: Finding | None = None
-    if output.is_issue:
-        explanation = explain_pair(output, _subject(a), _subject(b))
-        finding = Finding(
-            project_id=project.id,
-            document_id=a.document_id or b.document_id,
-            candidate_pair_id=pair.id,
-            analysis_run_id=run_id,
-            category=FindingCategory(output.category),
-            confidence=output.confidence,
-            rationale=output.rationale,
-            explanation=explanation.text,
-            evidence_spans=explanation.evidence_spans,
-            original_ai_output=output.model_dump(mode="json"),
-            context_version=pack.context_version,
-            prompt_version=PROMPT_VERSION,
-            llm_model=llm.model,
-        )
-        severity.apply_proposal(finding, [a, b])  # US-08: how bad, beside how sure
-        try:
-            with db.begin_nested():
-                db.add(finding)
-                db.flush()
-        except IntegrityError:  # another delivery of this task stored it first
-            finding = None
+    finding = _store_pair_result(
+        db,
+        pair,
+        a,
+        b,
+        output,
+        project=project,
+        pack=pack,
+        run_id=run_id,
+        llm=llm,
+        prompt_version=PROMPT_VERSION,
+        live=live,
+    )
     db.commit()
     return finding
 
