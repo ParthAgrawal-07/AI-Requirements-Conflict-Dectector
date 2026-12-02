@@ -78,6 +78,11 @@ export function AccountPage() {
             </tbody>
           </table>
         )}
+        {memberships.length > 0 && (
+          <p>
+            <Link to="/join">Join another workspace or project with a code</Link>
+          </p>
+        )}
       </section>
     </div>
   );
