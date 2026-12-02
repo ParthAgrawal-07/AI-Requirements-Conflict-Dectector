@@ -1461,6 +1461,28 @@ mark.tbd { background: var(--proposed-soft); color: var(--proposed); font-weight
 .donut-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .donut-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
 
+/* ── AI usage (meter, chip, banners) ── */
+.usage-chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border, #d0d7de); text-decoration: none; margin-right: 8px; white-space: nowrap; }
+.usage-chip.usage-ok { background: #dafbe1; color: #116329; border-color: #aceebb; }
+.usage-chip.usage-low { background: #fff8c5; color: #7d4e00; border-color: #eac54f; }
+.usage-chip.usage-out { background: #ffebe9; color: #a40e26; border-color: #ff8182; }
+.usage-card { padding: 20px; }
+.usage-head { display: flex; justify-content: space-between; align-items: center; }
+.usage-head h2 { margin: 0; font-size: 18px; }
+.usage-tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.usage-tag.usage-ok { background: #dafbe1; color: #116329; }
+.usage-tag.usage-low { background: #fff8c5; color: #7d4e00; }
+.usage-tag.usage-out { background: #ffebe9; color: #a40e26; }
+.usage-figures { margin: 12px 0 8px; }
+.meter { height: 10px; border-radius: 999px; background: #eaeef2; overflow: hidden; }
+.meter > span { display: block; height: 100%; border-radius: 999px; }
+.meter-ok > span { background: #2da44e; }
+.meter-low > span { background: #d4a72c; }
+.meter-out > span { background: #cf222e; }
+.banner-usage { margin: 12px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid; }
+.banner-usage-low { background: #fff8c5; border-color: #eac54f; color: #5c3b00; }
+.banner-usage-out { background: #ffebe9; border-color: #ff8182; color: #82071e; }
+.usage-log { margin-top: 12px; width: 100%; }
 /* Disclosure and link touches shared by the Sprint 3-6 screens. */
 details > summary { cursor: pointer; color: var(--ink); font-weight: 550; }
 details > summary:hover { color: var(--accent); }

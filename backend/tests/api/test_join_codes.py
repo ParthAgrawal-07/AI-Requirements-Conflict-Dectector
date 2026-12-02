@@ -40,10 +40,17 @@ def role_id(db_session: Session) -> Callable[[DefaultRole], str]:
 
 @pytest.fixture
 def create(
-    client: TestClient, workspace: Workspace, manager: User, role_id: Callable[[DefaultRole], str]
+    client: TestClient,
+    workspace: Workspace,
+    manager: User,
+    role_id: Callable[[DefaultRole], str],
+    project: Project,
 ) -> Callable[..., dict[str, object]]:
     def build(**body: object) -> dict[str, object]:
-        payload: dict[str, object] = {"role_id": role_id(DefaultRole.DEVELOPER)}
+        payload: dict[str, object] = {
+            "role_id": role_id(DefaultRole.DEVELOPER),
+            "project_id": str(project.id),
+        }
         payload.update(body)
         response = client.post(
             f"{API}/workspaces/{workspace.id}/join-codes",
@@ -94,20 +101,44 @@ class TestCreateAndList:
         manager: User,
         role_id: Callable[[DefaultRole], str],
         role: DefaultRole,
+        project: Project,
     ) -> None:
         response = client.post(
             f"{API}/workspaces/{workspace.id}/join-codes",
-            json={"role_id": role_id(role)},
+            json={"role_id": role_id(role), "project_id": str(project.id)},
             headers=headers_for(manager),
         )
         assert response.status_code == 409
 
-    def test_only_1_7_or_30_days(
-        self, client: TestClient, workspace: Workspace, manager: User, role_id: Callable
+    def test_a_code_must_name_a_project(
+        self,
+        client: TestClient,
+        workspace: Workspace,
+        manager: User,
+        role_id: Callable[[DefaultRole], str],
     ) -> None:
         response = client.post(
             f"{API}/workspaces/{workspace.id}/join-codes",
-            json={"role_id": role_id(DefaultRole.DEVELOPER), "expires_in_days": 3},
+            json={"role_id": role_id(DefaultRole.DEVELOPER)},
+            headers=headers_for(manager),
+        )
+        assert response.status_code == 422
+
+    def test_only_1_7_or_30_days(
+        self,
+        client: TestClient,
+        workspace: Workspace,
+        manager: User,
+        role_id: Callable,
+        project: Project,
+    ) -> None:
+        response = client.post(
+            f"{API}/workspaces/{workspace.id}/join-codes",
+            json={
+                "role_id": role_id(DefaultRole.DEVELOPER),
+                "project_id": str(project.id),
+                "expires_in_days": 3,
+            },
             headers=headers_for(manager),
         )
         assert response.status_code == 422
@@ -118,11 +149,16 @@ class TestCreateAndList:
         workspace: Workspace,
         make_user: Callable[..., User],
         role_id: Callable[[DefaultRole], str],
+        project: Project,
     ) -> None:
         developer = headers_for(make_user(role=DefaultRole.DEVELOPER))
         url = f"{API}/workspaces/{workspace.id}/join-codes"
         assert client.get(url, headers=developer).status_code == 403
-        posted = client.post(url, json={"role_id": role_id(DefaultRole.VIEWER)}, headers=developer)
+        posted = client.post(
+            url,
+            json={"role_id": role_id(DefaultRole.VIEWER), "project_id": str(project.id)},
+            headers=developer,
+        )
         assert posted.status_code == 403
 
     def test_another_workspace_is_not_found(
@@ -131,12 +167,15 @@ class TestCreateAndList:
         make_workspace: Callable[..., Workspace],
         manager: User,
         role_id: Callable[[DefaultRole], str],
+        project: Project,
     ) -> None:
         other = make_workspace()
         url = f"{API}/workspaces/{other.id}/join-codes"
         assert client.get(url, headers=headers_for(manager)).status_code == 404
         posted = client.post(
-            url, json={"role_id": role_id(DefaultRole.VIEWER)}, headers=headers_for(manager)
+            url,
+            json={"role_id": role_id(DefaultRole.VIEWER), "project_id": str(project.id)},
+            headers=headers_for(manager),
         )
         assert posted.status_code == 404
 
@@ -205,6 +244,7 @@ class TestSignupAndJoin:
         make_workspace: Callable[..., Workspace],
         create: Callable[..., dict],
         workspace: Workspace,
+        project: Project,
         limiter: object,
     ) -> None:
         elsewhere = make_user(role=DefaultRole.DEVELOPER, workspace=make_workspace())
@@ -218,7 +258,7 @@ class TestSignupAndJoin:
         assert response.json() == {
             "status": "joined",
             "workspace_id": str(workspace.id),
-            "project_id": None,
+            "project_id": str(project.id),
             "join_request_id": None,
         }
 

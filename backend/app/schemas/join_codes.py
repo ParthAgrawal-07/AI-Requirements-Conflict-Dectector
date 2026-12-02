@@ -13,8 +13,8 @@ from app.services.join_codes import effective_status
 
 class JoinCodeCreate(BaseModel):
     role_id: uuid.UUID
-    # Omit for a workspace-wide code; set to add the person to one project's team as well.
-    project_id: uuid.UUID | None = None
+    # A code belongs to exactly one project: it adds the person to that project's team only.
+    project_id: uuid.UUID
     expires_in_days: Literal[1, 7, 30] = 7
     max_uses: int | None = Field(default=None, ge=1, le=10_000)
     requires_approval: bool = False

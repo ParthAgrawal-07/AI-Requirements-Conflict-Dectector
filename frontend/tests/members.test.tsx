@@ -45,7 +45,7 @@ const REQUEST = {
 
 const baseRoutes = {
   "GET /api/v1/workspaces/w1/roles": ROLES,
-  "GET /api/v1/workspaces/w1/projects": { items: [], total: 0, limit: 100, offset: 0 },
+  "GET /api/v1/workspaces/w1/projects": { items: [{ id: "p1", workspace_id: "w1", name: "Billing", status: "active" }], total: 1, limit: 100, offset: 0 },
   "GET /api/v1/workspaces/w1/join-codes": [CODE],
   "GET /api/v1/workspaces/w1/join-requests": [REQUEST],
 };
@@ -79,7 +79,7 @@ describe("JoinCodesTab", () => {
     const body = JSON.parse(String(calls.find((c) => c.method === "POST")!.body));
     expect(body).toEqual({
       role_id: "r-dev",
-      project_id: null,
+      project_id: "p1",
       expires_in_days: 30,
       max_uses: 20,
       requires_approval: true,

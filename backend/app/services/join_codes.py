@@ -232,7 +232,9 @@ def redeem(db: Session, code: str, user: User) -> Membership | JoinRequest:
     if join_code.max_uses is not None and join_code.uses >= join_code.max_uses:
         join_code.status = JoinCodeStatus.EXHAUSTED
 
-    if join_code.requires_approval:
+    # Someone who is already in the workspace (e.g. on another project) never walks into this
+    # project directly: they wait for its managers, whatever the code's own setting says.
+    if join_code.requires_approval or (existing is not None and join_code.project_id is not None):
         request = JoinRequest(
             workspace_id=join_code.workspace_id,
             project_id=join_code.project_id,

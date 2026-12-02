@@ -56,11 +56,10 @@ def create_join_code(
     ctx: Annotated[AccessContext, requires("joincode.manage")],
     db: DbSession,
 ) -> JoinCodeCreated:
-    if body.project_id is not None:
-        # The project-level role (FR-79) decides for a project code; a foreign project is a 404.
-        project_ctx = build_access_context(db, ctx.user, Scope(workspace_id, body.project_id))
-        if not project_ctx.can("joincode.manage"):
-            raise ForbiddenError()
+    # The project-level role (FR-79) decides; a foreign project is a 404.
+    project_ctx = build_access_context(db, ctx.user, Scope(workspace_id, body.project_id))
+    if not project_ctx.can("joincode.manage"):
+        raise ForbiddenError()
     created = join_code_service.create_code(
         db,
         workspace_id=workspace_id,

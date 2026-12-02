@@ -228,7 +228,23 @@ class TestRedeem:
 
         assert db_session.get(ProjectMember, (project.id, newcomer.id)) is not None
 
-    def test_a_team_member_cannot_burn_a_project_codes_uses(
+    def test_someone_from_another_project_must_wait_for_approval(
+        self,
+        issue: Callable[..., service.CreatedCode],
+        db_session: Session,
+        make_user: Callable[..., User],
+        project: Project,
+    ) -> None:
+        created = issue(project_id=project.id)
+        member = make_user(role=DefaultRole.DEVELOPER)  # in the workspace, not on this project
+
+        outcome = service.redeem(db_session, created.code, member)
+
+        assert isinstance(outcome, JoinRequest)
+        assert outcome.project_id == project.id
+        assert db_session.get(ProjectMember, (project.id, member.id)) is None
+
+    def test_a_waiting_member_cannot_burn_a_project_codes_uses(
         self,
         issue: Callable[..., service.CreatedCode],
         db_session: Session,
@@ -238,7 +254,6 @@ class TestRedeem:
         created = issue(project_id=project.id, max_uses=2)
         member = make_user(role=DefaultRole.DEVELOPER)
         service.redeem(db_session, created.code, member)
-        assert db_session.get(ProjectMember, (project.id, member.id)) is not None
 
         with pytest.raises(ConflictError):
             service.redeem(db_session, created.code, member)
