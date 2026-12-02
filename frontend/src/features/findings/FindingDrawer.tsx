@@ -141,11 +141,19 @@ export function FindingDrawer({ projectId, findingId, onClose }: FindingDrawerPr
               <span aria-hidden="true">⚠ </span>Low confidence — recommend manual review
             </p>
           )}
-          <div className={data.requirements.length === 2 ? "finding-sides two" : "finding-sides"}>
-            {data.requirements.map((requirement) => (
-              <RequirementPanel key={requirement.id} finding={data} requirement={requirement} />
-            ))}
-          </div>
+          {data.requirements.length === 2 ? (
+            <div className="finding-sides two">
+              <RequirementPanel finding={data} requirement={data.requirements[0]} />
+              <span className="finding-link" data-category={data.category} aria-hidden="true" />
+              <RequirementPanel finding={data} requirement={data.requirements[1]} />
+            </div>
+          ) : (
+            <div className="finding-sides">
+              {data.requirements.map((requirement) => (
+                <RequirementPanel key={requirement.id} finding={data} requirement={requirement} />
+              ))}
+            </div>
+          )}
           <h3>Why</h3>
           <p>{data.explanation}</p>
           {data.vague_terms.length > 0 && (
@@ -163,7 +171,7 @@ export function FindingDrawer({ projectId, findingId, onClose }: FindingDrawerPr
               </ul>
             </>
           )}
-          <p className="muted small">
+          <p className="small finding-provenance">
             Produced by AI analysis{data.context_version ? ` with project context v${data.context_version}` : ""}
             {data.prompt_version ? ` · prompts ${data.prompt_version}` : ""}. People decide what to do with it.
           </p>

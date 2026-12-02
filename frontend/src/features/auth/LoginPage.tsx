@@ -75,7 +75,7 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
-      <p className="muted" style={{ marginTop: 24 }}>
+      <p className="muted auth-footnote">
         New here? You need a join code from your project manager.{" "}
         <Link to="/signup">Use a code</Link>
       </p>

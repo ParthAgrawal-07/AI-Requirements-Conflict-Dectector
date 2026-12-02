@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import { Icon } from "../../components/Icon";
 import { useNotificationCounts } from "./api";
 
 /** The bell in the top bar (US-38): the unread count, live, linking to the inbox. */
@@ -11,7 +12,7 @@ export function Bell() {
       className="bell"
       aria-label={total ? `Inbox, ${total} unread` : "Inbox, nothing unread"}
     >
-      <span aria-hidden="true">🔔</span>
+      <Icon name="bell" size={18} />
       {total > 0 && (
         <span className="bell-count" aria-hidden="true">
           {total > 99 ? "99+" : total}
