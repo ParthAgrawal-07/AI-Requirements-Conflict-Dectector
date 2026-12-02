@@ -40,6 +40,14 @@
 no longer exist; documents belong to a project, and requirements are listed per project
 (`GET /projects/{p}/requirements?document_id=`). `GET /documents/{id}` is unchanged apart from new fields.
 
+### `POST /auth/login`  *(US-19)*
+
+OAuth2 password form (`username` = e-mail). One answer, `401 invalid_credentials`, for an unknown e-mail, a wrong
+password and a deactivated account. `429 too_many_requests` with `Retry-After` after 10 attempts per minute per e-mail
+(`LOGIN_ATTEMPTS_PER_MINUTE`) or 30 per client address (`LOGIN_IP_ATTEMPTS_PER_MINUTE`, NFR-35); attempts are counted
+before the password is checked, so a correct password past the limit is refused too. A password longer than 128
+characters is refused without being hashed.
+
 ### `POST /auth/signup`  *(US-19)*
 
 ```
@@ -179,12 +187,12 @@ from the baseline (`deprecate`). It records `base_version`, the version the prop
 
 | Method & path | Permission | Purpose |
 |---|---|---|
-| `PATCH /change-requests/{id}` | `rcr.open`, proposer only | `{proposed_body?, reason?, rebase?, open?}`: a new proposal revision (earlier approvals are dismissed), write it against the current version, or open a draft |
+| `PATCH /change-requests/{id}` | `rcr.open`, proposer only | `{proposed_body?, reason?, rebase?, open?}`: a new proposal revision (earlier approvals are dismissed), write it against the current version, or open a draft. An unfilled `[TBD — confirm]` returns 400 `tbd_unfilled` |
 | `GET /change-requests/{id}/reviews` | `view` | `{requests, reviews}`: who was asked and why, every review with its inline comments, `dismissed` when given on an earlier revision or base |
 | `POST /change-requests/{id}/reviews` | `rcr.review` | `{decision: approve\|request_changes\|comment, proposal_revision, base_version, rationale?, comments?}`; `request_changes` needs a rationale, and a proposer cannot approve their own request (403). A changed proposal or base returns 409 `review_revision_changed`. |
 | `POST /change-requests/{id}/reviewers` | `rcr.open`; the proposer, or a holder of `rcr.merge` | `{reviewer_id}`: ask another member |
 | `GET /change-requests/{id}/agreement` | `view` | `{mergeable, unmet: [{code, message}]}`: the merge box |
-| `POST /change-requests/{id}/merge` | `rcr.merge` | `{accepted_risk_reason?}`; `409 merge_blocked` with the unmet conditions in `details` |
+| `POST /change-requests/{id}/merge` | `rcr.merge` | `{accepted_risk_reason?}`; `409 merge_blocked` with the unmet conditions in `details`; `409 target_retired` when the requirement was deprecated or rejected since |
 | `POST /change-requests/{id}/close` | `rcr.merge` | `{reason}`: closed without merging |
 | `POST /change-requests/{id}/withdraw` | proposer only | Withdrawn by its author |
 
@@ -348,6 +356,12 @@ Response 403: finding involves a protected requirement and the caller lacks
               `protected.signoff` (DR-05)
 ```
 
+### Change request edits and merges  *(implemented — US-33, FR-98)*
+
+Editing a request (`PATCH /change-requests/{id}`) refuses an unfilled `[TBD — confirm]` with 400 `tbd_unfilled`, as
+creation does; merging checks it again (B12). `POST /change-requests/{id}/merge` answers 409 `target_retired` when the
+requirement was deprecated or rejected in the meantime, and such requests stay `needs_update` (B05).
+
 ## 3. Deferred (Post-MVP) API Surface
 
 US-20 calls for a documented, versioned, public REST API for third-party consumers with configurable per-consumer rate limits (FR-40). This is explicitly deferred beyond the semester MVP — the 10 endpoints above are for the product's own frontend only, not a public integration surface.
@@ -357,6 +371,13 @@ US-20 calls for a documented, versioned, public REST API for third-party consume
 - All endpoints return a consistent `{ "error": { "code", "message", "request_id" } }` body on failure (`details` is added on 422). `request_id` matches the `X-Request-ID` response header — quote it when reporting a problem.
 - LLM classification failures retry up to 3x with exponential backoff (NFR-07) before the finding is marked failed rather than silently dropped.
 - Validation errors (Pydantic) return 422 with per-field detail.
+- Responses over 1 KiB are gzip-compressed when the client sends `Accept-Encoding: gzip`.
+- `GET /projects/{p}/graph` is built once per `graph_revision` and served from Redis to every viewer (ADR-32).
+- Any request body other than a document upload is capped at 2 MiB: `413 payload_too_large`.
+- Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`
+  and a `Content-Security-Policy` that allows nothing (the API never serves pages; `/docs` is exempt in development).
+  `/api/*` responses are `Cache-Control: no-store` unless the route sets its own policy. Staging and production add
+  `Strict-Transport-Security`.
 
 ## Appendix A — Every Implemented Operation
 

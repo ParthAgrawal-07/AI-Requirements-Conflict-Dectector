@@ -111,6 +111,25 @@ describe("IssueList", () => {
     expect(screen.queryByRole("button", { name: "New issue" })).not.toBeInTheDocument(); // a viewer
   });
 
+  it("goes back to the first page when 'assigned to me' changes (review B18)", async () => {
+    const { calls } = mockApi({
+      "GET /api/v1/projects/p1/issues": { ...page([issue()]), total: 30 },
+      "GET /api/v1/me/permissions?project=p1": permissions(["view"]),
+    });
+    const { user } = renderWithProviders(<IssueList />, { route: LIST, path: LIST_PATH });
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    await waitFor(() => expect(calls.some((c) => c.path.includes("offset=25"))).toBe(true));
+
+    await user.click(screen.getByRole("button", { name: "Assigned to me" }));
+
+    await waitFor(() => {
+      const listed = calls.filter((c) => c.path.startsWith("/api/v1/projects/p1/issues"));
+      const last = listed[listed.length - 1];
+      expect(last?.path).toContain("assignee=u-me");
+      expect(last?.path).toContain("offset=0");
+    });
+  });
+
   it("opens a new issue about chosen requirements", async () => {
     const { calls } = mockApi({
       "GET /api/v1/projects/p1/issues": page([]),

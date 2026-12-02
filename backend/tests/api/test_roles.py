@@ -312,6 +312,44 @@ class TestProjectRoles:
             )
             assert response.status_code == 403, role
 
+    def test_clearing_an_override_cannot_restore_more_than_the_caller_holds(
+        self,
+        client: TestClient,
+        db_session: Session,
+        project: Project,
+        owner: User,
+        make_user: Callable[..., User],
+    ) -> None:
+        """Review B01: an Admin limited to Project Manager in one project must not be able to
+        clear that limit (their own or anyone's) and get Admin back there."""
+        admin = make_user(role=DefaultRole.ADMIN)
+        manager = str(get_default_role(db_session, DefaultRole.PROJECT_MANAGER).id)
+        limited = client.put(
+            self.team_url(project, admin),
+            json={"role_override_id": manager},
+            headers=headers_for(owner),
+        )
+        assert limited.status_code == 200
+
+        self_cleared = client.put(
+            self.team_url(project, admin),
+            json={"role_override_id": None},
+            headers=headers_for(admin),
+        )
+        assert self_cleared.status_code == 403
+        assert (
+            permissions_of(client, admin, project=str(project.id))["role"]["name"]
+            == "Project Manager"
+        )
+
+        by_owner = client.put(
+            self.team_url(project, admin),
+            json={"role_override_id": None},
+            headers=headers_for(owner),
+        )
+        assert by_owner.status_code == 200
+        assert permissions_of(client, admin, project=str(project.id))["role"]["name"] == "Admin"
+
     def test_ownership_is_never_per_project(
         self,
         client: TestClient,

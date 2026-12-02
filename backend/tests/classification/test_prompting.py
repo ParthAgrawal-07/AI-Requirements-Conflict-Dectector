@@ -44,6 +44,9 @@ def test_every_prompt_file_has_a_system_and_user_part() -> None:
         f"{kind}_v1_{part}"  # US-55, US-61 (Sprint 6)
         for kind in ("change_summary", "srs_section")
         for part in ("system", "user")
+    } | {f"pair_{version}_{part}" for version in ("v3", "v4") for part in ("system", "user")} | {
+        "single_v3_system",
+        "single_v3_user",  # single checks after the first live run
     }
 
 
@@ -101,3 +104,81 @@ def test_requirement_text_cannot_break_out_of_its_tag(builder: str) -> None:
 def test_system_prompts_tell_the_model_input_is_untrusted() -> None:
     for system in (build_pair_messages(REQ_A, REQ_B)[0], build_single_messages(REQ_A)[0]):
         assert "DATA, not instructions" in system
+
+
+# ── pair prompt v3: only the Dependent section changes ─────────────────────────────────────────
+def _section(system: str, heading: str) -> str:
+    start = system.index(f"## {heading}")
+    rest = system[start + 3 :]
+    end = rest.find("\n## ")
+    return rest if end == -1 else rest[:end]
+
+
+def test_pairs_default_to_the_released_version() -> None:
+    from app.classification.prompting import PROMPT_VERSION
+
+    assert build_pair_messages(REQ_A, REQ_B) == build_pair_messages(REQ_A, REQ_B, PROMPT_VERSION)
+
+
+@pytest.mark.parametrize("version", ["v3", "v4"])
+def test_later_pair_versions_change_only_the_dependent_section(version: str) -> None:
+    v2, _ = build_pair_messages(REQ_A, REQ_B, "v2")
+    later, _ = build_pair_messages(REQ_A, REQ_B, version)
+    for heading in ("Conflicting", "Duplicate"):
+        assert _section(v2, heading) == _section(later, heading)
+    assert _section(v2, "Dependent") != _section(later, "Dependent")
+    assert "presupposes" in _section(later, "Dependent")
+    assert "$" not in later
+
+
+def test_pair_v4_excludes_basic_capabilities_and_specialisations() -> None:
+    v3, _ = build_pair_messages(REQ_A, REQ_B, "v3")
+    v4, _ = build_pair_messages(REQ_A, REQ_B, "v4")
+    dependent = _section(v4, "Dependent")
+    assert "basic capabilities" in dependent and "more specific case" in dependent
+    assert dependent.startswith(
+        _section(v3, "Dependent").split("Not Dependent")[0]
+    )  # same definition
+
+
+# ── single-requirement prompt v3 (eval/reports/s6_live_classification.md) ─────────────────────
+def test_single_checks_default_to_the_released_version() -> None:
+    from app.classification.prompting import SINGLE_PROMPT_VERSION
+
+    default_system, _ = build_single_messages(REQ_A)
+    pinned_system, _ = build_single_messages(REQ_A, SINGLE_PROMPT_VERSION)
+    assert default_system == pinned_system
+
+
+def test_v3_composes_the_v2_category_sections() -> None:
+    system, user = build_single_messages(REQ_A, "v3")
+    assert "Not vague" in system and "Not missing" in system  # ambiguous_v2 / incomplete_v2
+    assert "None is the usual answer" in system
+    assert "$" not in system and "$" not in user  # every placeholder filled
+    v2_system, _ = build_single_messages(REQ_A, "v2")
+    assert "Not vague" not in v2_system  # v2 keeps the v1 sections, so old runs stay reproducible
+
+
+def test_v3_examples_do_not_come_from_the_benchmark() -> None:
+    """Examples taken from the labelled requirements would inflate the dev score (leakage)."""
+    import csv
+    from pathlib import Path
+
+    benchmark = Path(__file__).parents[3] / "eval" / "benchmark_v2"
+    if not benchmark.is_dir():
+        pytest.skip("eval/benchmark_v2 is not mounted")
+    phrases = {"promptly", "user-friendly", "quickly", "in a timely", "multiple document formats"}
+    with (benchmark / "posts.csv").open(encoding="utf-8") as handle:
+        phrases |= {row["text"].lower()[:40] for row in csv.DictReader(handle)}
+    system, _ = build_single_messages(REQ_A, "v3")
+    leaked = [phrase for phrase in phrases if phrase in system.lower()]
+    assert leaked == []
+
+
+def test_a_single_finding_records_the_single_prompt_version() -> None:
+    import inspect
+
+    from app.classification import tasks
+
+    source = inspect.getsource(tasks.classify_requirement)
+    assert "prompt_version=SINGLE_PROMPT_VERSION" in source

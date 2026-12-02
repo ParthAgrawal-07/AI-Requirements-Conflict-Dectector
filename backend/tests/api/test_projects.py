@@ -43,10 +43,33 @@ class TestCreate:
         assert project["workspace_id"] == str(workspace.id)
         assert project["description"] is None
         # the defaults of FR-47
-        assert (project["similarity_threshold"], project["confidence_threshold"]) == (0.75, 0.5)
+        assert (project["similarity_threshold"], project["confidence_threshold"]) == (0.70, 0.5)
         assert project["llm_budget_monthly_calls"] == 2000
         assert project["required_approvals"] == 1
         assert project["chat_detection_enabled"] is False
+
+    def test_the_similarity_threshold_starts_from_the_deployment_default(
+        self,
+        client: TestClient,
+        manager: User,
+        workspace: Workspace,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """SIMILARITY_THRESHOLD_DEFAULT decides where a new project starts (ADR-33); a value
+        sent with the request still wins."""
+        from app.core.config import get_settings
+
+        monkeypatch.setattr(get_settings(), "similarity_threshold_default", 0.62)
+        default = client.post(
+            projects_url(workspace), json={"name": "Defaulted"}, headers=headers_for(manager)
+        )
+        chosen = client.post(
+            projects_url(workspace),
+            json={"name": "Chosen", "similarity_threshold": 0.8},
+            headers=headers_for(manager),
+        )
+        assert default.json()["similarity_threshold"] == 0.62
+        assert chosen.json()["similarity_threshold"] == 0.8
 
     def test_settings_can_be_set_at_creation(
         self, client: TestClient, manager: User, workspace: Workspace

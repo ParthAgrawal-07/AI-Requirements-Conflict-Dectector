@@ -24,6 +24,7 @@ from app.models import (
 )
 from app.models.suggestion import READY, Suggestion
 from app.realtime import bus
+from app.realtime.events import GRAPH_DELTA
 from tests.api.conftest import headers_for
 from tests.api.test_composer import FIELDS
 
@@ -161,12 +162,18 @@ def test_unfilled_placeholders_are_refused(
 
 
 def test_a_post_supersedes_ones_own_proposal(
-    client: TestClient, db_session: Session, setup: dict[str, Any], people: dict[str, User]
+    client: TestClient,
+    db_session: Session,
+    setup: dict[str, Any],
+    people: dict[str, User],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     setup["a"].state = RequirementState.PROPOSED
     db_session.commit()
     prefill = accept(client, setup["suggestion"], people["riya"])
     assert prefill["kind"] == "post"
+    published: list[Any] = []
+    monkeypatch.setattr(bus, "publish", published.append)
 
     response = client.post(
         f"/api/v1/projects/{setup['a'].project_id}/requirements",
@@ -178,6 +185,10 @@ def test_a_post_supersedes_ones_own_proposal(
     assert response.status_code == 201, response.text
     db_session.refresh(setup["a"])
     assert setup["a"].state is RequirementState.REJECTED
+    # Review B13: connected maps hear about the superseded node, not only the new one.
+    (delta,) = [e for e in published if e.type == GRAPH_DELTA]
+    changed = {node["id"]: node["state"] for node in delta.data["changed"]["nodes"]}
+    assert changed == {str(setup["a"].id): "Rejected"}
 
 
 def test_only_the_owner_supersedes_a_proposal(

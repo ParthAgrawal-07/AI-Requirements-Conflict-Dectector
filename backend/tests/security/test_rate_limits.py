@@ -66,7 +66,11 @@ class Stack:
 def stack() -> Iterator[Stack]:
     from app.main import app
 
-    state = Stack(limiter=InMemoryRateLimiter(), transport=FakeTransport([]))
+    # A frozen clock: the windows are fixed, and a test that sends a minute's worth of requests
+    # must not straddle a window boundary and see the count start again.
+    state = Stack(
+        limiter=InMemoryRateLimiter(clock=lambda: 1_000_020.0), transport=FakeTransport([])
+    )
     llm = LLMClient(state.transport, CountingBudget(100))
     app.dependency_overrides[get_rate_limiter] = lambda: state.limiter
     app.dependency_overrides[get_embedder] = HashingEmbedder

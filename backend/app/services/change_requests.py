@@ -32,6 +32,7 @@ from app.consequences import tasks as consequence_tasks
 from app.core.errors import AppError, BadRequestError, ConflictError, ForbiddenError
 from app.graph import deltas, narrator
 from app.intake.change_intake import resolves
+from app.intake.from_suggestion import refuse_placeholders
 from app.models import (
     AuditAction,
     AuditLog,
@@ -73,6 +74,8 @@ from app.services.baselines import advance_revision
 from app.services.reviews import ReviewPolicy
 
 BASELINE = (RequirementState.APPROVED, RequirementState.IMPLEMENTED)
+# A change request on a retired requirement can neither be approved nor merged (review B05).
+RETIRED = (RequirementState.DEPRECATED, RequirementState.REJECTED)
 
 
 def announce(
@@ -102,7 +105,12 @@ def refresh_status(db: Session, change_request: ChangeRequest) -> str:
     if change_request.status not in (OPEN, APPROVED, NEEDS_UPDATE):
         return change_request.status
     requirement = db.get(Requirement, change_request.requirement_id)
-    if requirement is not None and change_request.base_version != requirement.current_version:
+    if requirement is not None and (
+        change_request.base_version != requirement.current_version
+        # Deprecating keeps the version, so the version check alone would let a competing
+        # request become approved again on the deprecated text (review B05).
+        or requirement.state in RETIRED
+    ):
         status = NEEDS_UPDATE
     elif AgreementGuard(db).approved_by_policy(change_request):
         status = APPROVED
@@ -169,6 +177,7 @@ def update_proposal(
             raise BadRequestError("Write the proposed text", code="proposed_body_required")
         if text == requirement.body.strip():
             raise BadRequestError("The proposed text is the current text", code="no_change")
+        refuse_placeholders(text)  # as on creation (review B12)
     changed = (
         (text is not None and text != change_request.proposed_body)
         or (reason is not None and reason.strip() != change_request.reason)
@@ -305,6 +314,18 @@ def merge(
     )
     if project is None:  # pragma: no cover
         raise ConflictError("The project is gone", code="decided")
+    if requirement.state in RETIRED:  # checked under the lock: a deprecation may have won
+        db.rollback()
+        raise ConflictError(
+            f"The requirement is {requirement.state.value}; this change can no longer merge",
+            code="target_retired",
+        )
+    if change_request.kind == "modify":
+        try:  # never merge an unfilled AI placeholder, however the text got there (review B12)
+            refuse_placeholders(change_request.proposed_body)
+        except BadRequestError:
+            db.rollback()
+            raise
     accepted = bool(accepted_risk_reason and accepted_risk_reason.strip())
     unmet = AgreementGuard(db).unmet(change_request, accepted_risk=accepted)
     if unmet:

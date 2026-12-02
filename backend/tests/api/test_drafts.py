@@ -114,6 +114,17 @@ class TestDrafts:
         )
         assert proposed.status_code == 422
 
+    def test_a_half_written_criterion_is_kept(
+        self, client: TestClient, project: Project, user: User
+    ) -> None:
+        """Review B09: Given and When typed, Then not yet: a reload must show both."""
+        partial = {"given": "a logged-in user", "when": "no input for 5 min", "then": ""}
+        draft = _create(client, user, project, {"acceptance_criteria": [partial]})
+
+        assert draft.status_code == 201, draft.text
+        reread = client.get(f"{DRAFTS}/{draft.json()['id']}", headers=headers_for(user)).json()
+        assert reread["fields"]["acceptance_criteria"] == [partial]
+
     def test_drafts_are_private(
         self, client: TestClient, project: Project, user: User, make_user: Callable[..., User]
     ) -> None:

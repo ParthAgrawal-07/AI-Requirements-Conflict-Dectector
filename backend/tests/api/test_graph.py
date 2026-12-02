@@ -1,5 +1,6 @@
 """Graph API v0 (US-14 groundwork): ``GET /projects/{p}/graph`` from stored findings."""
 
+import uuid
 from collections.abc import Callable
 
 import pytest
@@ -7,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.permissions import DefaultRole
+from app.graph.schemas import GraphSnapshot
 from app.models import (
     CandidatePair,
     Finding,
@@ -254,3 +256,62 @@ def test_positions_must_be_finite(
     )
 
     assert response.status_code == 422
+
+
+# ── Snapshot cache (NFR-02, CP2 report §2) ────────────────────────────────────────────────
+def test_viewers_of_one_revision_share_one_build_and_a_change_makes_a_new_one(
+    client: TestClient,
+    db_session: Session,
+    project: Project,
+    user: User,
+    make_requirement: Callable[..., Requirement],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.graph import deltas
+    from app.graph import service as graph_service
+
+    monkeypatch.setattr(bus, "get_bus", lambda: bus.InProcessEventBus())
+    builds: list[int] = []
+    real_snapshot = graph_service.snapshot
+
+    def counting_snapshot(
+        db: Session, project_id: uuid.UUID, *, include_dismissed: bool = False
+    ) -> GraphSnapshot:
+        builds.append(1)
+        return real_snapshot(db, project_id, include_dismissed=include_dismissed)
+
+    monkeypatch.setattr(graph_service, "snapshot", counting_snapshot)
+    url = f"/api/v1/projects/{project.id}/graph"
+    first = make_requirement("Sessions expire after 30 minutes.", source_req_id="REQ-001")
+    deltas.publish(db_session, project.id, deltas.Change(new_requirements={first.id}))
+
+    views = [client.get(url, headers=headers_for(user)).json() for _ in range(3)]
+    assert len(builds) == 1
+    assert [len(v["nodes"]) for v in views] == [1, 1, 1]
+
+    second = make_requirement("Sessions expire after 5 minutes.", source_req_id="REQ-002")
+    deltas.publish(db_session, project.id, deltas.Change(new_requirements={second.id}))
+
+    after = client.get(url, headers=headers_for(user)).json()
+    assert len(builds) == 2
+    assert after["revision"] == views[0]["revision"] + 1
+    assert {n["label"] for n in after["nodes"]} == {"REQ-001", "REQ-002"}
+
+
+def test_the_snapshot_is_the_same_with_and_without_compression(
+    client: TestClient,
+    project: Project,
+    user: User,
+    make_requirement: Callable[..., Requirement],
+) -> None:
+    for n in range(40):  # enough JSON to be worth compressing
+        make_requirement(f"Requirement number {n} shall hold.", source_req_id=f"REQ-{n:03d}")
+    url = f"/api/v1/projects/{project.id}/graph"
+
+    zipped = client.get(url, headers={**headers_for(user), "Accept-Encoding": "gzip"})
+    plain = client.get(url, headers={**headers_for(user), "Accept-Encoding": "identity"})
+
+    assert zipped.headers["Content-Encoding"] == "gzip"
+    assert "Accept-Encoding" in zipped.headers["Vary"]
+    assert "Content-Encoding" not in plain.headers
+    assert zipped.json() == plain.json() and len(plain.json()["nodes"]) == 40

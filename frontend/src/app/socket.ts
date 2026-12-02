@@ -213,6 +213,15 @@ export class RealtimeConnection {
 
 /** How each event type changes the query cache. Keys match features/<area>/api.ts. */
 export function applyEvent(queryClient: QueryClient, event: RealtimeEvent): void {
+  if (event.type === "graph.delta" && event.project_id) {
+    // An open map applies deltas itself (useGraphDeltas). A cached snapshot with no map on
+    // screen would miss this one and, being "fresh" forever, be shown stale on return: mark it
+    // invalid so the next map mount re-reads it (review B19).
+    const key = ["graph", event.project_id];
+    if (!queryClient.getQueryCache().find({ queryKey: key })?.getObserversCount()) {
+      void queryClient.invalidateQueries({ queryKey: key, exact: true, refetchType: "none" });
+    }
+  }
   if (event.type === "analysis.progress" && event.project_id) {
     void queryClient.invalidateQueries({ queryKey: ["documents", event.project_id] });
     if (event.data.status === "done") {

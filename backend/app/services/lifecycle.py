@@ -51,6 +51,7 @@ from app.models import (
     ClassificationStatus,
     Finding,
     FindingStatus,
+    Project,
     Requirement,
     RequirementState,
     RequirementTransition,
@@ -93,10 +94,16 @@ class Readiness:
 
 def readiness(db: Session, requirement: Requirement) -> Readiness:
     version = requirement.current_version
+    project = db.get(Project, requirement.project_id)
+    threshold = project.similarity_threshold if project is not None else 0.0
     behind = db.scalar(
         select(CandidatePair.id)
         .where(
             CandidatePair.is_active,
+            # Only pairs analysis schedules for the AI. The rule checks also store pairs below the
+            # threshold (left pending, never queued); waiting on those would block approval for
+            # good, even after their findings are dismissed (review B04).
+            CandidatePair.similarity_score >= threshold,
             or_(
                 (CandidatePair.requirement_a_id == requirement.id)
                 & (

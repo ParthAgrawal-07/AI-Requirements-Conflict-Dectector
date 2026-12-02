@@ -685,7 +685,8 @@
 .nav-group-title { display: flex; align-items: center; justify-content: space-between; }
 .nav-group-title .btn { min-height: 24px; padding: 0 6px; }
 .channel-link { display: flex; align-items: center; gap: var(--space-2); }
-.unread {
+/* The channel unread badge; scoped so it never styles other "unread" things (the inbox rows). */
+.channel-link .unread {
   margin-left: auto;
   min-width: 20px;
   padding: 1px 6px;
@@ -1023,6 +1024,88 @@ td.row-actions > * + * { margin-left: var(--space-1); }
   background-image: radial-gradient(var(--grid-line) 1px, transparent 1px);
   background-size: 20px 20px;
 }
+
+
+.graph-frame {
+  position: relative;
+}
+
+.graph-controls {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.graph-control {
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  width: 34px;
+  height: 32px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background-color var(--dur-1) ease, color var(--dur-1) ease;
+}
+
+.graph-control:last-child {
+  border-bottom: none;
+}
+
+.graph-control:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.graph-control:focus-visible {
+  outline-offset: -2px;
+}
+
+.graph-control-fit {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.legend-swatch {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.legend-node {
+  width: 22px;
+  height: 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--ink-faint) 0 4px, var(--paper-raised) 4px);
+}
+
+.legend-node.approved {
+  background: linear-gradient(to right, var(--approved) 0 4px, var(--paper-raised) 4px);
+}
+
+.legend-node.proposed {
+  border-style: dashed;
+  border-color: var(--proposed);
+  background: linear-gradient(to right, var(--proposed) 0 4px, var(--paper-raised) 4px);
+}
+
+.legend-node.glow {
+  box-shadow: 0 0 0 4px var(--conflict-soft);
+}
+
+.legend-link {
+  border-top: 2px dotted var(--ink-soft);
+}
+
 .map-legend summary { cursor: pointer; font-size: 14px; }
 .map-legend dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; font-size: 13px; }
 .map-legend dt { font-weight: 600; }
@@ -1138,15 +1221,93 @@ mark.tbd { background: var(--proposed-soft); color: var(--proposed); font-weight
 .bell:hover, .bell[aria-current="page"] { background: var(--hover); color: var(--ink); }
 .bell-count { position: absolute; top: 1px; right: -2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--conflict); color: var(--paper-raised); box-shadow: 0 0 0 2px var(--paper); font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; animation: pop-in var(--dur-2) var(--ease-out); }
 @keyframes pop-in { from { transform: scale(0.6); opacity: 0; } }
-.inbox-layout { display: grid; grid-template-columns: 220px 1fr; gap: var(--space-5); }
-.inbox-groups { display: grid; align-content: start; gap: var(--space-1); }
-.inbox-groups .count { float: right; font-variant-numeric: tabular-nums; }
-.inbox-list { list-style: none; padding: 0; margin: var(--space-3) 0 0; display: grid; gap: var(--space-2); }
-.inbox-list li { display: grid; gap: 2px; padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); }
-.inbox-list li.unread { border-left: 3px solid var(--accent); font-weight: 600; background: var(--accent-soft); }
+/* Inbox (US-38): a rail of reasons on the left, one ruled list on the right. */
+.inbox-layout { display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+.inbox-groups { display: grid; gap: 2px; position: sticky; top: var(--space-4); }
+.inbox-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--ink-soft);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background-color var(--dur-1) ease, color var(--dur-1) ease;
+}
+.inbox-group .icon { flex: none; opacity: 0.8; }
+.inbox-group:hover { background: var(--hover); color: var(--ink); }
+.inbox-group[aria-pressed="true"] {
+  background: var(--paper-sunken);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.inbox-group-label { flex: 1; min-width: 0; }
+.inbox-group .count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.inbox-main { display: grid; gap: var(--space-4); align-content: start; }
+.inbox-main > .pill-group { justify-self: start; }
+.inbox-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.inbox-row {
+  display: grid;
+  grid-template-columns: 8px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+  transition: background-color var(--dur-1) ease;
+}
+.inbox-row:last-child { border-bottom: none; }
+.inbox-row:hover { background: var(--hover); }
+.inbox-dot { width: 8px; height: 8px; border-radius: 50%; }
+.inbox-row.is-unread .inbox-dot { background: var(--accent); }
+.inbox-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: var(--paper-sunken);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+.inbox-text { display: grid; gap: 2px; min-width: 0; }
+.inbox-title { color: var(--ink); text-decoration: none; overflow-wrap: break-word; }
+.inbox-title:hover { text-decoration: underline; }
+.inbox-row.is-unread .inbox-title { font-weight: 600; }
+.inbox-row.is-read .inbox-title { color: var(--ink-soft); }
+.inbox-meta { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: 13px; color: var(--ink-faint); }
 .preview-columns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 @media (max-width: 720px) {
   .inbox-layout, .preview-columns { grid-template-columns: minmax(0, 1fr); }
+  .inbox-groups { position: static; display: flex; overflow-x: auto; gap: var(--space-1); padding-bottom: 2px; }
+  .inbox-group { width: auto; white-space: nowrap; flex: none; }
+  .inbox-row { grid-template-columns: 8px minmax(0, 1fr); row-gap: var(--space-1); }
+  .inbox-row > .btn { grid-column: 2; justify-self: start; margin-left: -10px; }
+  .inbox-icon { display: none; }
 }
 
 /* Discussion in the requirement drawer (US-53) */
