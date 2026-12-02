@@ -112,9 +112,11 @@ class AuditAction(StrEnum):
     PROJECT_UPDATED = "project_updated"
     MEMBER_ADDED = "member_added"
     DOCUMENT_UPLOADED = "document_uploaded"
+    DOCUMENT_ARCHIVED = "document_archived"  # an uploaded SRS removed from the project list
     PROJECT_MEMBER_SET = "project_member_set"  # added to a project team / its role changed
     # Members and roles (US-26, US-49). Ids only.
     MEMBER_ROLE_CHANGED = "member_role_changed"
+    MEMBER_PERMISSIONS_CHANGED = "member_permissions_changed"  # per-person grants/revokes
     MEMBER_REMOVED = "member_removed"
     MEMBER_LEFT = "member_left"
     ROLE_CREATED = "role_created"

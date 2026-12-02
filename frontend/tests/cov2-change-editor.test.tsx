@@ -49,10 +49,12 @@ function api(extra: Record<string, unknown> = {}) {
 }
 
 describe("ChangeEditor guards", () => {
-  it("asks to be opened from a requirement", () => {
-    mockApi({});
+  it("offers the requirement picker when opened from the change requests list", () => {
+    mockApi({ "GET /api/v1/me/permissions": myPermissions(["rcr.open"]) });
     renderWithProviders(<ChangeEditor />, at(""));
-    expect(screen.getByRole("alert")).toHaveTextContent("Open the editor from a requirement");
+    expect(screen.getByRole("heading", { name: "New change request" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Search requirements")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
 
   it("says when the requirement could not be loaded", async () => {

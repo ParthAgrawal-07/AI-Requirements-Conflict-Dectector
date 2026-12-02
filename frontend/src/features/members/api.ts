@@ -264,3 +264,34 @@ export function useSetProjectRole(projectId: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["project-members", projectId] }),
   });
 }
+
+export interface MemberPermissions {
+  role_permissions: string[];
+  grants: string[];
+  revokes: string[];
+  effective: string[];
+}
+
+/** One member's role permissions and the grants/revokes an Owner added on top of them. */
+export function useMemberPermissions(workspaceId: string, userId: UUID) {
+  return useQuery({
+    queryKey: ["member-permissions", workspaceId, userId],
+    queryFn: () => apiFetch<MemberPermissions>(`/workspaces/${workspaceId}/members/${userId}/permissions`),
+  });
+}
+
+export function useSetMemberPermissions(workspaceId: string, userId: UUID) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { grants: string[]; revokes: string[] }) =>
+      apiFetch<MemberPermissions>(`/workspaces/${workspaceId}/members/${userId}/permissions`, {
+        method: "PUT",
+        json: input,
+      }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["member-permissions", workspaceId, userId] }),
+        queryClient.invalidateQueries({ queryKey: ["members", workspaceId] }),
+      ]),
+  });
+}

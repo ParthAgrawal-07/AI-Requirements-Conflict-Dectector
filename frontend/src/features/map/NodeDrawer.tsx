@@ -101,7 +101,7 @@ function Detail({ detail, projectId, names }: { detail: RequirementDetail; proje
           Ownership…
         </Button>{" "}
         {can("rcr.open") && (
-          <Link className="btn btn-ghost btn-sm" to={`/w/${workspaceId}/p/${projectId}/changes/new?requirement=${detail.requirement_id}`}>
+          <Link className="btn btn-cta btn-sm" to={`/w/${workspaceId}/p/${projectId}/changes/new?requirement=${detail.requirement_id}`}>
             Propose change
           </Link>
         )}

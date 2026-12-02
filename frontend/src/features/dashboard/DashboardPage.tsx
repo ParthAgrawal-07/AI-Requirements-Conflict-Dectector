@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 import { useProjectRealtime } from "../../app/socket";
 import { Button } from "../../components/Button";
+import { BarChart, Donut, type Datum } from "../../components/Charts";
 import { useProjectDashboard, type Counts, type DashboardFilters } from "./api";
 import { drillLink, scopeOf } from "./drilldown";
 
@@ -23,28 +24,34 @@ interface TileProps {
   href?: (key: string) => string | null;
 }
 
-/** One card of numbers. Each number is a link to the filtered list it counts. */
-function Tile({ title, counts, label = (key) => key, href }: TileProps) {
+/** One card of numbers drawn as bars. Each number is a link to the filtered list it counts. */
+function Tile({ title, counts, label = (key) => key, href, donut = false }: TileProps & { donut?: boolean }) {
   const entries = Object.entries(counts);
+  const data = entries.map(([key, value]) => ({ key, label: label(key), value }));
+  const renderCount = ({ key, value }: Datum) => {
+    const to = href?.(key);
+    return to && value > 0 ? <Link to={to}>{value}</Link> : value;
+  };
   return (
     <section className="tile" aria-label={title}>
       <h2 className="tile-title">{title}</h2>
       {entries.length === 0 ? (
         <p className="muted small">None</p>
+      ) : donut ? (
+        <Donut data={data} title={title} render={renderCount} />
       ) : (
-        <dl className="tile-counts">
-          {entries.map(([key, count]) => {
-            const to = href?.(key);
-            return (
-              <div key={key} className="tile-row">
-                <dt>{label(key)}</dt>
-                <dd>{to && count > 0 ? <Link to={to}>{count}</Link> : count}</dd>
-              </div>
-            );
-          })}
-        </dl>
+        <BarChart data={data} render={renderCount} />
       )}
     </section>
+  );
+}
+
+function Kpi({ value, label, to, tone = "" }: { value: number; label: string; to: string; tone?: string }) {
+  return (
+    <Link to={to} className={`kpi ${tone}`}>
+      <span className="kpi-value">{value}</span>
+      <span className="kpi-label">{label}</span>
+    </Link>
   );
 }
 
@@ -142,6 +149,14 @@ export function DashboardPage() {
 
       {board.isError && <p role="alert">The dashboard could not be loaded.</p>}
       {data && (
+        <div className="kpis">
+          <Kpi value={data.findings.by_status.flagged ?? 0} label="Findings to review" to={drillLink(`${base}/findings`, scope, { status: "flagged" })} tone="kpi-hot" />
+          <Kpi value={data.requirements.total} label="Requirements" to={drillLink(`${base}/requirements`, scope, {})} />
+          <Kpi value={data.change_requests.open} label="Open change requests" to={drillLink(`${base}/changes`, scope, { open: "true" })} />
+          <Kpi value={data.issues.open} label="Open issues" to={drillLink(`${base}/issues`, scope, { status: "open" })} />
+        </div>
+      )}
+      {data && (
         <div className="tiles">
           <Tile
             title={`Findings (${data.findings.total})`}
@@ -158,6 +173,7 @@ export function DashboardPage() {
           />
           <Tile
             title="Findings by review"
+            donut
             counts={data.findings.by_status}
             label={(key) => STATUS_LABEL[key] ?? key}
             href={(key) => drillLink(`${base}/findings`, scope, { status: key })}
@@ -170,6 +186,7 @@ export function DashboardPage() {
           />
           <Tile
             title={`Requirements (${data.requirements.total})`}
+            donut
             counts={data.requirements.by_state}
             label={(key) => key.replace("_", " ")}
             href={(key) => drillLink(`${base}/requirements`, scope, { state: key })}

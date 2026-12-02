@@ -33,7 +33,7 @@ function initials(name: string | undefined): string {
  *  with Project, Channels and Workspace groups, and the routed screen in the middle. */
 export function AppShell() {
   const { workspaceId, projectId } = useParams();
-  // Pages outside any workspace (the inbox) keep the sidebar of the last project the member used,
+  // Pages outside any workspace (inbox, account, help) keep the sidebar of the last project the member used,
   // so there is always a way back; only a workspace they still belong to counts.
   const workspaces = useWorkspaces();
   const remembered = workspaceId ? null : lastProject();
@@ -61,19 +61,28 @@ export function AppShell() {
         </NavLink>
         <ProjectSwitcher workspaceId={workspaceId} projectId={projectId} />
         <div className="topbar-spacer" />
+        <NavLink to="/help" className="nav-link topbar-help" title="Help and documentation">
+          ? Help
+        </NavLink>
         <Bell />
         <span className="topbar-user">{user?.full_name}</span>
+        <NavLink
+          to="/account"
+          className="avatar"
+          title="Your account"
+          aria-label={`Your account, ${user?.full_name ?? ""}`}
+        >
+          {initials(user?.full_name)}
+        </NavLink>
         <button
           type="button"
-          className="avatar"
-          title="Sign out"
-          aria-label={`Sign out ${user?.full_name ?? ""}`}
+          className="btn btn-ghost btn-sm"
           onClick={() => {
             logout();
             navigate("/login");
           }}
         >
-          {initials(user?.full_name)}
+          Sign out
         </button>
       </header>
 

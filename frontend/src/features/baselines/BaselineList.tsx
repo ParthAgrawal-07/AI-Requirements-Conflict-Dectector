@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { apiDownload } from "../../api/download";
@@ -21,7 +21,15 @@ export function BaselineList() {
   const [note, setNote] = useState("");
   const [base, setBase] = useState<string | null>(null);
   const [target, setTarget] = useState<string | null>(null);
-  const list = baselines.data ?? [];
+  const list = useMemo(() => baselines.data ?? [], [baselines.data]);
+  // The list is newest first. Until the person chooses, compare the newest baseline with the one
+  // before it, so the usual question ("what changed since last time?") is answered on arrival.
+  useEffect(() => {
+    if (list.length > 1 && base === null && target === null) {
+      setBase(list[1].id);
+      setTarget(list[0].id);
+    }
+  }, [list, base, target]);
   const fail = (error: unknown) => notify(error instanceof ApiError ? error.message : "The download failed", "error");
   const exportBaseline = (id: string, label: string, format: string) =>
     void apiDownload(`/baselines/${id}/export`, `srs-${label}.${format}`, { format }).catch(fail);
@@ -119,12 +127,28 @@ export function BaselineList() {
                     ))}
                   </td>
                   <td>
-                    <label>
-                      <input type="radio" name="base" checked={base === row.id} onChange={() => setBase(row.id)} /> from
-                    </label>{" "}
-                    <label>
-                      <input type="radio" name="target" checked={target === row.id} onChange={() => setTarget(row.id)} /> to
-                    </label>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setBase(row.id);
+                        if (target === row.id) setTarget(null);
+                      }}
+                      aria-pressed={base === row.id}
+                    >
+                      {base === row.id ? "✓ From" : "Set as from"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setTarget(row.id);
+                        if (base === row.id) setBase(null);
+                      }}
+                      aria-pressed={target === row.id}
+                    >
+                      {target === row.id ? "✓ To" : "Set as to"}
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -133,7 +157,47 @@ export function BaselineList() {
         </div>
       )}
 
-      {list.length > 1 && <CompareView base={base} target={target} />}
+      {list.length > 1 && (
+        <section aria-labelledby="compare-title" className="compare-panel">
+          <h2 id="compare-title">Compare two baselines</h2>
+          <div className="inline-form">
+            <label>
+              From{" "}
+              <select value={base ?? ""} onChange={(event) => setBase(event.target.value || null)}>
+                <option value="">Choose…</option>
+                {list.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Swap from and to"
+              onClick={() => {
+                setBase(target);
+                setTarget(base);
+              }}
+            >
+              ⇄
+            </Button>
+            <label>
+              To{" "}
+              <select value={target ?? ""} onChange={(event) => setTarget(event.target.value || null)}>
+                <option value="">Choose…</option>
+                {list.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <CompareView base={base} target={target} />
+        </section>
+      )}
     </div>
   );
 }

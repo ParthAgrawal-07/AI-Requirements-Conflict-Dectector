@@ -64,3 +64,10 @@ export function useMarkRead() {
     },
   });
 }
+
+/** Ids of the subjects (e.g. change requests) someone asked this person to review and that are
+ *  still waiting, for the "Your review is required" tag in lists. */
+export function useReviewRequestedIds(): Set<UUID> {
+  const list = useNotifications("review", true);
+  return new Set((list.data ?? []).map((row) => row.subject_id));
+}

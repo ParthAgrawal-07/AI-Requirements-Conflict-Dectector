@@ -38,6 +38,11 @@ const SHAPE: Record<string, string> = {
   non_functional: "ellipse",
   constraint: "diamond",
 };
+const EDGE_LABEL: Partial<Record<EdgeKind, string>> = {
+  conflict: "conflicts",
+  duplicate: "duplicates",
+  depends_on: "depends on",
+};
 const BADGE: Partial<Record<EdgeKind, string>> = { ambiguous: "?", incomplete: "…" };
 // Findings still awaiting or past a decision that keeps them; dismissed or merged ones don't glow.
 const OPEN: ReadonlySet<GraphEdge["status"]> = new Set(["flagged", "confirmed", "reclassified"]);
@@ -113,7 +118,7 @@ export function toElements(
       .map(
         (edge): ElementDefinition => ({
           group: "edges",
-          data: { id: edge.id, source: edge.source, target: edge.target },
+          data: { id: edge.id, source: edge.source, target: edge.target, label: EDGE_LABEL[edge.kind] ?? "" },
           classes:
             `kind-${edge.kind} status-${edge.status}${edge.severity === "high" ? " high" : ""}` +
             `${edge.link_kind ? ` human link-${edge.link_kind}` : ""}` +
@@ -158,10 +163,13 @@ const TOKEN_FALLBACK = {
   inkFaint: "#5f6b78",
   line: "#c3ccd5",
   accent: "#2b59c3",
+  accentSoft: "#e9effc",
   approved: "#1d7a4e",
   approvedSoft: "#e6f4ec",
   proposed: "#94610a",
+  proposedSoft: "#fbf3e2",
   conflict: "#ae3219",
+  conflictSoft: "#fdece7",
   duplicate: "#0d7680",
 };
 type GraphTokens = typeof TOKEN_FALLBACK;
@@ -174,10 +182,13 @@ const TOKEN_VARS: Record<keyof GraphTokens, string> = {
   inkFaint: "--ink-faint",
   line: "--line-strong",
   accent: "--accent",
+  accentSoft: "--accent-soft",
   approved: "--approved",
   approvedSoft: "--approved-soft",
   proposed: "--proposed",
+  proposedSoft: "--proposed-soft",
   conflict: "--conflict",
+  conflictSoft: "--conflict-soft",
   duplicate: "--duplicate",
 };
 
@@ -200,8 +211,9 @@ const graphStyle = (t: GraphTokens): StylesheetStyle[] => [
       color: t.ink,
       "font-size": 11,
       "text-valign": "center",
-      width: 72,
+      width: "label",
       height: 32,
+      padding: "8px",
       "background-color": t.sheet,
       "border-width": 2,
       "border-color": t.ink,
@@ -212,12 +224,26 @@ const graphStyle = (t: GraphTokens): StylesheetStyle[] => [
     selector: `node[req_type = "${type}"]`,
     style: { shape: shape as cytoscape.Css.NodeShape },
   })),
-  { selector: "node.state-approved, node.state-implemented", style: { "border-style": "solid" } },
-  { selector: "node.state-proposed, node.state-under_review", style: { "border-style": "dashed", "border-color": t.proposed } },
-  { selector: "node.state-rejected, node.state-deprecated", style: { "border-style": "dotted", opacity: 0.5 } },
+  { selector: "node.state-approved, node.state-implemented", style: { "border-style": "solid", "border-color": t.approved, "background-color": t.approvedSoft } },
+  { selector: "node.state-proposed", style: { "border-style": "dashed", "border-color": t.proposed, "background-color": t.proposedSoft } },
+  { selector: "node.state-under_review", style: { "border-style": "dashed", "border-color": t.accent, "background-color": t.accentSoft } },
+  { selector: "node.state-rejected, node.state-deprecated", style: { "border-style": "dotted", "background-color": t.sunken, opacity: 0.5 } },
+  { selector: "node.in-conflict", style: { "border-color": t.conflict, "background-color": t.conflictSoft } },
   { selector: "node.protected", style: { "border-width": 4 } },
   { selector: "node:selected", style: { "border-color": t.accent, "border-width": 4 } },
   { selector: "edge", style: { width: 2, "curve-style": "bezier", "line-color": t.inkFaint, opacity: 0.8 } },
+  {
+    selector: "edge[label]",
+    style: {
+      label: "data(label)",
+      color: t.inkSoft,
+      "font-size": 10,
+      "text-background-color": t.sheet,
+      "text-background-opacity": 1,
+      "text-background-padding": "2px",
+      "text-rotation": "autorotate",
+    },
+  },
   // Kind by colour AND line style (never colour alone, NFR-29); the legend says it in words.
   { selector: "edge.kind-conflict", style: { "line-color": t.conflict, "line-style": "solid", width: 3 } },
   { selector: "edge.kind-duplicate", style: { "line-color": t.duplicate, "line-style": "dashed" } },

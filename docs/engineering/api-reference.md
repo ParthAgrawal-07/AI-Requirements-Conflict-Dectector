@@ -511,6 +511,7 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | discussion | `DELETE` | `/api/v1/requirements/{requirement_id}/watch` | Stop watching a requirement |
 | discussion | `GET` | `/api/v1/requirements/{requirement_id}/watch` | Am I watching this requirement? |
 | discussion | `PUT` | `/api/v1/requirements/{requirement_id}/watch` | Watch a requirement |
+| documents | `DELETE` | `/api/v1/documents/{document_id}` | Remove an uploaded SRS from the project (requirements and baselines stay) |
 | documents | `GET` | `/api/v1/documents/{document_id}` | Get a document's processing status and progress |
 | documents | `GET` | `/api/v1/projects/{project_id}/documents` | List the project's documents |
 | documents | `POST` | `/api/v1/projects/{project_id}/documents` | Upload an SRS document into a project and queue it for extraction |
@@ -599,6 +600,8 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | workspaces | `PATCH` | `/api/v1/workspaces/{workspace_id}` | Rename a workspace |
 | workspaces | `POST` | `/api/v1/workspaces/{workspace_id}/leave` | Leave the workspace (the last Owner must transfer ownership first) |
 | workspaces | `GET` | `/api/v1/workspaces/{workspace_id}/members` | The workspace's active members and their roles |
+| workspaces | `GET` | `/api/v1/workspaces/{workspace_id}/members/{user_id}/permissions` | A member's role permissions and the grants and revokes on top of them |
+| workspaces | `PUT` | `/api/v1/workspaces/{workspace_id}/members/{user_id}/permissions` | Give or take away specific permissions for one member |
 | workspaces | `DELETE` | `/api/v1/workspaces/{workspace_id}/members/{user_id}` | Remove a member: access ends at once and their sockets close |
 | workspaces | `PATCH` | `/api/v1/workspaces/{workspace_id}/members/{user_id}` | Change a member's workspace role (applies on their next request) |
 | workspaces | `GET` | `/api/v1/workspaces/{workspace_id}/needs-reassignment` | Items still owned by former members (SX-11) |

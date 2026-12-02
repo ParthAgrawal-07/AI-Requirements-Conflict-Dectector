@@ -216,6 +216,42 @@ class TestListDocuments:
         }
 
 
+class TestArchiveDocument:
+    def test_an_owner_removes_an_old_srs_but_its_requirements_stay(
+        self,
+        api: TestClient,
+        project: Project,
+        make_user: Callable[..., User],
+        add_document: Callable[..., Document],
+    ) -> None:
+        owner = make_user(role=DefaultRole.OWNER)
+        old = add_document(owner, filename="old.pdf", bodies=("a", "b"))
+        add_document(owner, filename="new.pdf", bodies=("x",))
+
+        response = api.delete(f"{DOCUMENT}/{old.id}", headers=headers_for(owner))
+
+        assert response.status_code == 204
+        items = api.get(documents_url(project), headers=headers_for(owner)).json()["items"]
+        assert [item["filename"] for item in items] == ["new.pdf"]
+        assert api.get(f"{DOCUMENT}/{old.id}", headers=headers_for(owner)).status_code == 404
+        reqs = api.get(requirements_url(project), headers=headers_for(owner)).json()
+        assert reqs["total"] == 3
+
+    def test_a_viewer_cannot_and_a_processing_document_is_a_conflict(
+        self,
+        api: TestClient,
+        make_user: Callable[..., User],
+        add_document: Callable[..., Document],
+    ) -> None:
+        owner = make_user(role=DefaultRole.OWNER)
+        viewer = make_user(role=DefaultRole.VIEWER)
+        done = add_document(owner)
+        busy = add_document(owner, status=DocumentStatus.PROCESSING)
+
+        assert api.delete(f"{DOCUMENT}/{done.id}", headers=headers_for(viewer)).status_code == 403
+        assert api.delete(f"{DOCUMENT}/{busy.id}", headers=headers_for(owner)).status_code == 409
+
+
 class TestGetDocument:
     def test_processing_shows_status_and_progress(
         self,

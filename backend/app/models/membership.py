@@ -16,7 +16,16 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, Index, PrimaryKeyConstraint, String, func, text
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    PrimaryKeyConstraint,
+    String,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, UUIDPrimaryKeyMixin
@@ -80,3 +89,24 @@ class ProjectMember(Base):
     project: Mapped[Project] = relationship(back_populates="members")
     user: Mapped[User] = relationship()
     role_override: Mapped[Role | None] = relationship()
+
+
+class MemberPermissionOverride(Base):
+    """One permission an Owner/Admin gave to, or took from, one member on top of their role.
+
+    ``granted=True`` adds a permission the role lacks; ``granted=False`` removes one it has.
+    Keyed to the *membership* (not the user), so ending a membership ends its overrides and
+    rejoining never brings back elevated access (same rule as project-team rows). Effective
+    permissions = role permissions + grants - revokes (``services.access.build_access_context``).
+    """
+
+    __tablename__ = "member_permission_overrides"
+    __table_args__ = (PrimaryKeyConstraint("membership_id", "permission"),)
+
+    membership_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("memberships.id", ondelete="CASCADE")
+    )
+    permission: Mapped[str] = mapped_column(String(64))
+    granted: Mapped[bool] = mapped_column(Boolean)
+    set_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

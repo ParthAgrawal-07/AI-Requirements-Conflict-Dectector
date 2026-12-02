@@ -37,7 +37,18 @@ export function formatWhen(iso: string, now: Date = new Date()): string {
   return `${day}, ${TIME.format(when)}`;
 }
 
-/** The inbox (US-38, interface design §11): GitHub-style, grouped by why it is here. Each row
+/** Why it is here, in the words a person would use. */
+const REASON: Record<InboxGroup, string> = {
+  review: "Your review is required",
+  assigned: "Assigned to you",
+  mentioned: "You were mentioned",
+  watching: "Something you watch changed",
+  results: "A result on your requirement",
+  join_requests: "Someone asks to join",
+};
+
+/** The inbox (US-38, interface design §11): grouped by why it is here. What waits on *you* —
+ *  reviews first — is lifted to the top and marked, so it cannot be missed among the rest. Each row
  *  opens its subject and marks it done; "Mark all read" clears the bell. */
 export function Inbox() {
   const [group, setGroup] = useState<InboxGroup | null>(null);
@@ -45,7 +56,11 @@ export function Inbox() {
   const counts = useNotificationCounts();
   const list = useNotifications(group, unread);
   const markRead = useMarkRead();
-  const rows = list.data ?? [];
+  // Reviews on top, then newest first; the server's order is kept within each.
+  const rows = [...(list.data ?? [])].sort(
+    (a, b) => Number(b.group === "review" && !b.read) - Number(a.group === "review" && !a.read),
+  );
+  const waiting = counts.data?.review ?? 0;
   const total = counts.data?.total ?? 0;
 
   return (
@@ -59,6 +74,20 @@ export function Inbox() {
           Mark all read
         </Button>
       </header>
+
+      {waiting > 0 && (
+        <div className="banner banner-review" role="status">
+          <p>
+            <strong>
+              {waiting} review{waiting === 1 ? " is" : "s are"} waiting for you.
+            </strong>{" "}
+            <button type="button" className="link-button" onClick={() => { setGroup("review"); setUnread(true); }}>
+              Show them
+            </button>
+          </p>
+        </div>
+      )}
+
       <div className="inbox-layout">
         <nav aria-label="Inbox groups" className="inbox-groups">
           <GroupButton
@@ -138,9 +167,9 @@ function GroupButton({ icon, label, count, selected, onSelect }: GroupButtonProp
 }
 
 function InboxRow({ row, onDone }: { row: Notification; onDone: () => void }) {
-  const group = GROUPS.find((g) => g.id === row.group);
+  const reason = row.read ? GROUPS.find((group) => group.id === row.group)?.label : REASON[row.group];
   return (
-    <li className={row.read ? "inbox-row is-read" : "inbox-row is-unread"}>
+    <li className={`inbox-row ${row.read ? "is-read" : "is-unread"}${row.group === "review" && !row.read ? " needs-me" : ""}`}>
       <span className="inbox-dot" aria-hidden="true" />
       <span className="inbox-icon" aria-hidden="true">
         <Icon name={GROUP_ICON[row.group]} />
@@ -151,7 +180,8 @@ function InboxRow({ row, onDone }: { row: Notification; onDone: () => void }) {
           {row.payload.title}
         </Link>
         <span className="inbox-meta">
-          <span>{group?.label}</span>
+          <span className={`tag tag-${row.group}`}>{reason}</span>
+          {row.payload.key && <span className="mono">{row.payload.key}</span>}
           <time dateTime={row.updated_at}>{formatWhen(row.updated_at)}</time>
         </span>
       </div>

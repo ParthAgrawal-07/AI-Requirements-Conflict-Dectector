@@ -137,7 +137,14 @@ const STATUS_LABEL: Record<DocumentRead["status"], string> = {
 };
 
 /** Live progress of the project's uploads (US-03): status, percentage, and the failed stage. */
-export function DocumentProgressList({ documents }: { documents: DocumentRead[] }) {
+export function DocumentProgressList({
+  documents,
+  onRemove,
+}: {
+  documents: DocumentRead[];
+  /** Given to people who may remove an SRS; offered once it has finished processing. */
+  onRemove?: (document: DocumentRead) => void;
+}) {
   if (documents.length === 0) return null;
   return (
     <ul className="doc-list">
@@ -167,6 +174,14 @@ export function DocumentProgressList({ documents }: { documents: DocumentRead[] 
           <span className="doc-status">
             {STATUS_LABEL[doc.status]}
             {doc.status === "done" ? `, ${doc.requirement_count} requirements` : ""}
+            {onRemove && (doc.status === "done" || doc.status === "failed") && (
+              <>
+                {" "}
+                <Button size="sm" variant="danger" onClick={() => onRemove(doc)}>
+                  Remove
+                </Button>
+              </>
+            )}
           </span>
         </li>
       ))}

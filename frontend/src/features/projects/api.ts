@@ -74,6 +74,15 @@ export function useUploadDocument(projectId: string) {
   });
 }
 
+/** Remove an uploaded SRS from the list (the requirements it produced stay). */
+export function useArchiveDocument(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: string) => apiFetch<void>(`/documents/${documentId}`, { method: "DELETE" }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["documents", projectId] }),
+  });
+}
+
 const LAST_KEY = "rcd.lastProject";
 
 /** The last workspace/project opened in this browser (US-24: it opens by default). Not auth

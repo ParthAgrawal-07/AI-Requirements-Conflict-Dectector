@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Button } from "../../components/Button";
 import { useMessages, type Member, type Message } from "./api";
+import { dayLabel, startsNewDay } from "./dates";
 import { MessageItem } from "./MessageItem";
 
 export interface MessageListProps {
@@ -47,8 +48,16 @@ export function MessageList({ channelId, members, canPost, onOpenThread }: Messa
   if (query.isLoading) return <p className="muted">Loading messages…</p>;
   if (query.isError) return <p role="alert">The messages could not be loaded.</p>;
 
-  const item = (message: Message) => (
-    <MessageItem message={message} members={members} canPost={canPost} onOpenThread={onOpenThread} />
+  // A divider names the day wherever it changes (and above the first message loaded).
+  const item = (message: Message, index: number) => (
+    <>
+      {startsNewDay(message.created_at, messages[index - 1]?.created_at) && (
+        <div className="day-divider" role="separator" aria-label={dayLabel(message.created_at)}>
+          <span>{dayLabel(message.created_at)}</span>
+        </div>
+      )}
+      <MessageItem message={message} members={members} canPost={canPost} onOpenThread={onOpenThread} />
+    </>
   );
 
   return (
@@ -89,12 +98,12 @@ export function MessageList({ channelId, members, canPost, onOpenThread }: Messa
               data-index={row.index}
               style={{ position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${row.start}px)` }}
             >
-              {item(messages[row.index])}
+              {item(messages[row.index], row.index)}
             </div>
           ))}
         </div>
       ) : (
-        messages.map((message) => <div key={message.id}>{item(message)}</div>)
+        messages.map((message, index) => <div key={message.id}>{item(message, index)}</div>)
       )}
     </div>
   );

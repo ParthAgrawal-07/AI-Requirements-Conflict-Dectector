@@ -134,6 +134,20 @@ export const routes: RouteObject[] = [
             ),
           },
           {
+            path: "/account",
+            lazy: page(
+              () => import("../features/auth/AccountPage"),
+              (m) => m.AccountPage,
+            ),
+          },
+          {
+            path: "/help",
+            lazy: page(
+              () => import("../features/help/HelpPage"),
+              (m) => m.HelpPage,
+            ),
+          },
+          {
             path: "/w/:workspaceId",
             lazy: async () => {
               const [home, actions] = await Promise.all([

@@ -62,6 +62,8 @@ export interface Member {
   role: RoleRef;
   stakeholder_group: string | null;
   joined_at: string;
+  /** Permissions given or taken away for this person beyond their role. */
+  permission_overrides?: number;
 }
 
 export interface ChannelInput {

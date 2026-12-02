@@ -9,6 +9,7 @@ import { useMembers } from "../channels/api";
 import { AuthoringPanel } from "../composer/AuthoringPanel";
 import { TBD, type Prefill } from "../findings/suggestions";
 import { useIssues } from "../issues/api";
+import { useRequirements } from "../requirements/api";
 import { useRequirement, type RequirementDetail } from "../map/api";
 import {
   useImpact,
@@ -28,11 +29,7 @@ export function ChangeEditor() {
   const { can, isLoading } = usePermissions({ projectId });
 
   if (!requirementId) {
-    return (
-      <p className="page" role="alert">
-        Open the editor from a requirement: <strong>Propose change</strong> on the map or an issue.
-      </p>
-    );
+    return <RequirementPicker projectId={projectId} canOpen={!isLoading && can("rcr.open")} />;
   }
   // Cached data stays on screen through a failed background refresh: the form keeps the draft.
   if (!requirement.data) {
@@ -63,6 +60,53 @@ export function ChangeEditor() {
         preselected={Number.isInteger(preselected) && preselected > 0 ? [preselected] : []}
         blocked={requirement.isError}
       />
+    </div>
+  );
+}
+
+/** Starting a change from the Change requests tab: pick the requirement here, so nobody has to
+ *  go through the map or an issue first. */
+function RequirementPicker({ projectId, canOpen }: { projectId: string; canOpen: boolean }) {
+  const navigate = useNavigate();
+  const requirements = useRequirements(projectId, { limit: 200, offset: 0 });
+  const [picked, setPicked] = useState("");
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const options = (requirements.data?.items ?? []).filter(
+    (r) => !needle || r.body.toLowerCase().includes(needle) || (r.source_req_id ?? "").toLowerCase().includes(needle),
+  );
+  return (
+    <div className="page">
+      <h1>New change request</h1>
+      {!canOpen && <p role="alert">Your role cannot propose changes in this project.</p>}
+      <form
+        className="form-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (picked) navigate(`?requirement=${picked}`, { replace: true });
+        }}
+      >
+        <p className="muted">Which requirement should change? You can also start from the map or an issue.</p>
+        <label>
+          Search requirements
+          <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ID or words…" />
+        </label>
+        <label>
+          Requirement
+          <select value={picked} onChange={(e) => setPicked(e.target.value)} size={8} required>
+            {options.map((r) => (
+              <option key={r.requirement_id} value={r.requirement_id}>
+                {r.source_req_id ?? "Unnumbered"} — {r.body.length > 90 ? `${r.body.slice(0, 89)}…` : r.body}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="row-actions">
+          <Button type="submit" variant="primary" disabled={!picked || !canOpen}>
+            Continue
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }
