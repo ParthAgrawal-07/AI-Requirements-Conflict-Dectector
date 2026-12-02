@@ -23,6 +23,7 @@ Usage (from the repository root)::
 import argparse
 import hashlib
 import json
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -31,7 +32,7 @@ import run_benchmark as rb
 
 from app.classification.budget import UnlimitedBudget
 from app.classification.classifier import Classifier
-from app.classification.llm_client import LLMClient, LLMError
+from app.classification.llm_client import LLMClient, LLMError, LLMUnavailableError
 from app.classification.schemas import RequirementInput
 
 CATEGORIES = ("Ambiguous", "Incomplete")
@@ -104,25 +105,37 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     brief = json.loads((rb.BENCHMARK / "brief.json").read_text(encoding="utf-8"))
     llm, recorder = make_llm(args.llm, args.record)
     classifier = Classifier(llm, single_version=args.version)
-    rows, failures = [], 0
+    rows, failures, unavailable_in_a_row = [], 0, 0
     for rid, text, truth, split in items():
         if args.split != "all" and split != args.split:
             continue
-        try:
-            output = classifier.classify_single(
-                RequirementInput(id=rid, text=text), pack=rb.render_pack(brief, text)
-            )
+        output = None
+        # A free tier answers 429 for a minute: wait and ask again; after two items in a row stay
+        # unavailable (usually the daily quota), stop asking and keep the recording for --llm resume.
+        for attempt in range(args.attempts if unavailable_in_a_row < 2 else 0):
+            try:
+                output = classifier.classify_single(
+                    RequirementInput(id=rid, text=text), pack=rb.render_pack(brief, text)
+                )
+                break
+            except LLMUnavailableError:
+                if attempt + 1 < args.attempts:
+                    time.sleep(args.wait)
+            except LLMError:
+                break
+        unavailable_in_a_row = 0 if output is not None else unavailable_in_a_row + 1
+        if output is not None:
             predicted, confidence = output.category, output.confidence
             terms = output.vague_terms or output.missing_information
-        except LLMError:
+        else:
             failures += 1
             predicted, confidence, terms = "None", 0.0, []
         rows.append(
             {"id": rid, "truth": truth, "predicted": predicted, "confidence": confidence,
              "terms": terms[:3]}
         )
-    if recorder is not None and args.record is not None:
-        args.record.write_text(json.dumps(recorder.replies, indent=1), encoding="utf-8")
+        if recorder is not None and args.record is not None:  # after every call: resumable
+            args.record.write_text(json.dumps(recorder.replies, indent=1), encoding="utf-8")
     return {
         "prompt_version": args.version,
         "split": args.split,
@@ -143,6 +156,8 @@ def main() -> None:
     parser.add_argument("--llm", required=True, help="live | replay:<a.json,b.json> | resume:<file>")
     parser.add_argument("--record", type=Path, default=None, help="save replies (live / resume)")
     parser.add_argument("--json", type=Path, default=None, help="write the result here")
+    parser.add_argument("--wait", type=float, default=65.0, help="seconds to wait on a rate limit")
+    parser.add_argument("--attempts", type=int, default=4, help="tries per item on a rate limit")
     args = parser.parse_args()
     result = run(args)
     if args.json:

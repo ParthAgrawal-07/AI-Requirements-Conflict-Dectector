@@ -128,8 +128,9 @@ export function seedMap(tokens, projectId) {
 }
 
 /** One socket for the VU: signs in, subscribes, then hands every event to `onEvent` until the
- *  run's duration is up. `onReady(socket)` runs once the subscription is confirmed. */
-export function listen(token, subscription, durationMs, { onReady, onEvent }) {
+ *  run's duration is up. `onReady(socket)` runs once the subscription is confirmed; `onClose()`
+ *  when the socket closes, so a script can account for what is still unanswered. */
+export function listen(token, subscription, durationMs, { onReady, onEvent, onClose }) {
   return ws.connect(WS, {}, (socket) => {
     socket.on("open", () => socket.send(JSON.stringify({ type: "auth", token })));
     socket.on("message", (raw) => {
@@ -139,6 +140,7 @@ export function listen(token, subscription, durationMs, { onReady, onEvent }) {
       else if (frame.type === "error") fail(`socket refused: ${frame.code}`);
       else if (frame.type === "event") onEvent(frame.event, socket);
     });
+    socket.on("close", () => onClose && onClose());
     socket.setTimeout(() => socket.close(), durationMs);
   });
 }
