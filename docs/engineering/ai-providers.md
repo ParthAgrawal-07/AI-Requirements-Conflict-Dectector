@@ -49,6 +49,14 @@ Classifier / BriefDrafter / …
   provider and a fallback answer is never mistaken for a primary one.
 * **Budget:** `BudgetGuard` counts calls per project regardless of provider (NFR-38). Groq calls during a Gemini outage
   count too.
+* **Dependent needs similarity (ADR-35):** a Dependent verdict is stored only for a pair whose cosine similarity
+  reaches the project's threshold; on a pair only the nearest or lexical candidate signals reached, it is treated as
+  None (`gate_dependent`). Measured on benchmark v2: Dependent verdicts on such pairs were wrong 7 times in 7.
+* **Hand-off check (ADR-36):** when a pair's verdict is None (after the gate) and one requirement uses what the other
+  establishes (`app/embeddings/handoff.py`), one more call with the `handoff_v1` prompt asks whether A depends on B.
+  A confirmed answer (confidence ≥ 0.70) is stored as Dependent with `prompt_version = handoff-v1`,
+  `first_verdict = None` and the hint; an error of any kind leaves the pair's None verdict. It costs one call per such
+  pair (22 on benchmark v2, next to ~83 group calls). `LLM_HANDOFF_VERIFIER=false` switches it off.
 
 ## 3. Failover rules
 

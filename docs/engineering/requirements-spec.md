@@ -138,7 +138,7 @@
 
 | ID | Requirement | Source Stakeholder(s) |
 |---|---|---|
-| FR-37 | The system shall require user authentication before granting access to any workspace, project, channel, document or dashboard, over REST and WebSocket alike. MVP: JWT-based; SSO/LDAP is post-MVP (ADR-07). An account can be created **only with a valid join code or invite link** (FR-44); the CLI is used only to create the first platform administrator. *(Amended — SX-02)* | IT/DevOps / System Admins |
+| FR-37 | The system shall require user authentication before granting access to any workspace, project, channel, document or dashboard, over REST and WebSocket alike. MVP: JWT-based; SSO/LDAP is post-MVP (ADR-07). An account can be created with a valid join code or invite link (FR-44); when the deployment enables **open sign-up** (`OPEN_SIGNUP_ENABLED`), anyone may also create an account together with a **new workspace they own** — never a membership of an existing one — once they have **verified their e-mail address** through a single-use link. With open sign-up off, registration stays invite-only. The CLI is used only to create the first platform administrator. *(Amended — SX-02; ADR-37)* | IT/DevOps / System Admins |
 | FR-38 | The system shall associate every workspace resource with its workspace and project, and restrict access to active members of that workspace according to their role (FR-48). *(Amended — SX-01, SX-06)* | IT / DevOps |
 | FR-39 | The system shall provide read/write integration with common engineering tools (e.g., Jira, Confluence, GitHub). *Post-MVP.* | IT/DevOps / System Admins |
 | FR-40 | The system shall expose a documented, versioned REST API (JSON) for third-party developers, with configurable per-consumer rate limits. *Post-MVP.* | Third-Party API Consumers |
@@ -450,7 +450,7 @@ Requirements cannot be classified well without knowing what the product is, who 
 | Tag | What changed | Requirements touched |
 |---|---|---|
 | SX-01 | Project reintroduced under Workspace (reverses CR-22) | FR-38, FR-47 |
-| SX-02 | Invite-only registration | FR-37, FR-44 |
+| SX-02 | Invite-only registration (optional since ADR-37: open sign-up creates a new workspace only) | FR-37, FR-44 |
 | SX-03 | Changes to Approved requirements go through change requests | FR-06, FR-24, FR-25, FR-26, FR-62, DR-14 |
 | SX-04 | Chat detection opt-in | FR-58, NFR-14, NFR-30, DR-15 |
 | SX-05 | In-app notifications Must, email digest Could (revises CR-10) | FR-30, FR-69–FR-71 |

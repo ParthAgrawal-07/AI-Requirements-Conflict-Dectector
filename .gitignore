@@ -34,8 +34,17 @@ coverage/
 
 # Uploaded documents (UPLOAD_DIR defaults to ./uploads when run outside Docker)
 uploads/
-context and guidelines/
 
 # Playwright (e2e/)
 e2e/playwright-report/
 e2e/test-results/
+
+# Local training data and models (NLI experiment, eval/nli/) — never committed
+/dataset.csv
+/FR_NFR_Dataset.xlsx
+/requirements.zip
+eval/nli/data/
+eval/nli/models/
+eval/nli/model/
+eval/reports/nli_zero_shot.json
+eval/reports/nli_finetuned_*.json

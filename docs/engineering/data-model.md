@@ -236,6 +236,23 @@ No context is backfilled: projects that `0004` created as `active` keep `context
 
 *An 8th planned table, `clarifications` (finding_id, question, resolution — FR-22/FR-23), is intentionally kept 1:1 with findings and is described inline in the class diagram in `diagrams.md` rather than repeated here.*
 
+### pending_registrations (migration 0013b, ADR-37)
+
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID (PK) | |
+| email | varchar(320), indexed | Normalised like `users.email`; **not unique** — several attempts may wait for one address |
+| full_name | varchar(200) | |
+| hashed_password | varchar(255) | Argon2, as on `users` |
+| workspace_name | varchar(120) | The workspace created on verification |
+| token_hash | varchar(64), unique | SHA-256 of the single-use link token; the token exists only in the e-mail |
+| expires_at | timestamptz | `EMAIL_VERIFICATION_TTL_HOURS` (default 24) after the request |
+| created_at | timestamptz | |
+
+Open sign-up stores the request here and e-mails a link; no `users` row exists until the link is used. Verifying
+creates the user, a workspace and the Owner membership in one transaction and deletes every row for that address.
+Expired rows are deleted on the next registration. Nothing references this table.
+
 ## 3. Indexing Notes
 
 - `embeddings.vector` needs an IVFFlat or HNSW pgvector index for similarity search to stay within the NFR-01/NFR-02 performance targets at scale.

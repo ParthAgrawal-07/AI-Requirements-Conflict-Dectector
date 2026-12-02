@@ -1,5 +1,21 @@
 import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { NavLink } from "react-router-dom";
+import { apiFetch } from "../../api/client";
+import type { SignupOptions } from "../../api/types";
+
+/** Whether this server offers open sign-up (ADR-37): `undefined` until it answers, and `false`
+ *  if asking fails, so a server without the setting never shows a form it would refuse. */
+export function useOpenSignup(): boolean | undefined {
+  const { data, isError } = useQuery({
+    queryKey: ["auth", "signup-options"],
+    queryFn: () => apiFetch<SignupOptions>("/auth/signup-options"),
+    staleTime: Infinity,
+    retry: false,
+  });
+  if (isError) return false;
+  return data?.open_signup;
+}
 
 /** The two-panel frame of the Sign in board: a static map on paper, the form on the right. */
 export function AuthLayout({ children }: { children: ReactNode }) {
@@ -57,15 +73,22 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   );
 }
 
-/** "Sign in | Join with a code" switch shared by both screens (links, not ARIA tabs:
- *  each is its own page with its own URL). */
+/** "Sign in | Create account | Join with a code" switch shared by the account screens (links,
+ *  not ARIA tabs: each is its own page with its own URL). "Create account" appears only when the
+ *  server has open sign-up on. */
 export function AuthSwitch() {
+  const openSignup = useOpenSignup();
   return (
     <nav className="tab-list" aria-label="Account">
       <NavLink to="/login" className="tab" style={({ isActive }) => tabStyle(isActive)}>
         Sign in
       </NavLink>
-      <NavLink to="/signup" className="tab" style={({ isActive }) => tabStyle(isActive)}>
+      {openSignup && (
+        <NavLink to="/register" className="tab" style={({ isActive }) => tabStyle(isActive)}>
+          Create account
+        </NavLink>
+      )}
+            <NavLink to="/signup" className="tab" style={({ isActive }) => tabStyle(isActive)}>
         Join with a code
       </NavLink>
     </nav>

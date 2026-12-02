@@ -32,10 +32,18 @@ Requires **Docker Compose v2** (the `docker compose` plugin bundled with current
 Desktop / Docker Engine) — the legacy standalone `docker-compose` v1 binary doesn't support
 the `condition: service_completed_successfully` dependency used by the `migrate` service.
 
-No account exists after a fresh `docker compose up` — there is deliberately no open sign-up
-(IT/DevOps stakeholder requirement: nobody can register without a join code). Create the first
-**platform administrator** (the only thing the CLI creates in production), who then creates a
-workspace and issues join codes:
+No account exists after a fresh `docker compose up`. By default there is no open sign-up
+(IT/DevOps stakeholder requirement: nobody can register without a join code). A public deployment
+that serves many organisations can set **`OPEN_SIGNUP_ENABLED=true`** (ADR-37): the sign-in screen then
+offers *Create account*, and each new organisation creates its own account and workspace (its Owner)
+without you, after confirming its e-mail address through a link we send. That needs outgoing mail: set
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY` (`starttls` on 587, `ssl` on 465), `SMTP_USERNAME`, `SMTP_PASSWORD`,
+`MAIL_FROM` and `APP_BASE_URL` (the https address of the web app, used in the link). Any SMTP relay works:
+a Gmail account with an app password, or the free tier of Brevo, Resend, SendGrid or Mailgun. Staging and
+production refuse to start with open sign-up on and no `SMTP_HOST`. In development without `SMTP_HOST` the
+backend log prints each message, link included. Either way, create the first **platform administrator** (the only thing the CLI creates
+in production) for operating the platform; with sign-up invite-only, it creates workspaces and issues
+join codes:
 
 ```bash
 make create-admin email=you@example.com name="Your Name"   # prompts for the password

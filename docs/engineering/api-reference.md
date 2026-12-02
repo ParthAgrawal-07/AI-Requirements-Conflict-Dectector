@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Base path** | `/api/v1` |
-| **Auth** | Bearer JWT (FR-37) on every endpoint except `/auth/login`, `/auth/signup`, `/auth/refresh` and `/auth/logout`. Every route also declares the **permission** it needs (`roles-and-access.md`) |
+| **Auth** | Bearer JWT (FR-37) on every endpoint except `/auth/login`, `/auth/signup`, `/auth/register`, `/auth/register/verify`, `/auth/signup-options`, `/auth/refresh` and `/auth/logout`. Every route also declares the **permission** it needs (`roles-and-access.md`) |
 | **Status** | 183 HTTP operations and the `/ws` WebSocket are implemented on `main` (`57d7906`); the full list is generated in [Appendix A](#appendix-a--every-implemented-operation). Section 0 details the Sprint 0–1 endpoints; sections 1+ are the original design and may differ from the code, which wins. The live schema is at `/docs` on a running backend |
 
 ---
@@ -19,6 +19,9 @@
 |---|---|---|---|
 | `POST /auth/login` | public | Authenticate, issue JWT | US-19 |
 | `POST /auth/signup` | public (+ a join code) | Create an account **with a join code**; rate-limited | US-19 |
+| `POST /auth/register` | public (404 unless `OPEN_SIGNUP_ENABLED`) | Open sign-up, step 1: e-mail a verification link; rate-limited | ADR-37, FR-43 |
+| `POST /auth/register/verify` | public (the e-mailed token; 404 unless `OPEN_SIGNUP_ENABLED`) | Step 2: create the account and a **new workspace it owns**, sign in | ADR-37, FR-43 |
+| `GET /auth/signup-options` | public | `{ "open_signup": bool }` — whether the sign-in screen offers "Create account" | ADR-37 |
 | `POST /auth/refresh` | refresh cookie | Silent re-login: a new access token, and a rotated cookie | US-19 |
 | `POST /auth/logout` | refresh cookie (optional) | Revoke this browser's session and clear the cookie | US-19 |
 | `GET /auth/me` | signed in | The user and every workspace they belong to, with their role in each | US-19, US-24 |
@@ -58,6 +61,34 @@ endpoint cannot be used to find out which e-mails are registered (existing users
 instead); `429 too_many_requests` with `Retry-After` (5 attempts per minute per client address and per e-mail —
 `SIGNUP_ATTEMPTS_PER_MINUTE`; behind a reverse proxy set `TRUSTED_PROXY_HOPS`). If Redis is unreachable the limit
 falls back to a per-process counter instead of failing sign-up.
+
+### Open sign-up with e-mail verification: `POST /auth/register`, `POST /auth/register/verify`  *(ADR-37, FR-43)*
+
+Both answer **`404 not_found`** unless the deployment sets `OPEN_SIGNUP_ENABLED=true`.
+
+```
+POST /auth/register
+Request:  { "email", "password" /* >= 12 chars */, "full_name", "workspace_name" /* 1-120 chars */ }
+Response 202: { "status": "verification_sent", "expires_in_hours": 24 }
+
+POST /auth/register/verify
+Request:  { "token" }            /* from the link {APP_BASE_URL}/verify-email?token=... */
+Response 201: same shape as POST /auth/signup, with "join_status": "joined" and the new "workspace_id"
+              + Set-Cookie: rcd_refresh (signed in)
+```
+
+`/register` creates **no account**. It stores a pending registration and e-mails a single-use link valid for
+`EMAIL_VERIFICATION_TTL_HOURS` (default 24). The answer is the same `202` whether or not the address already has an
+account; an existing address is e-mailed a "sign in instead" note, not a link. Errors: `400 weak_password`, `422` for a
+blank name, `429 too_many_requests` (shares the per-address and per-e-mail budget of `POST /auth/signup`).
+
+`/register/verify` creates the user, the workspace and the user's **Owner** membership in one transaction (audited as
+`workspace_created`); the user is never a platform admin and never joins an existing workspace. Errors:
+`400 verification_invalid` (unknown, used or expired link: one answer for all three), `400 signup_refused` if the
+address got an account another way in the meantime, `429` per client address (`LOGIN_IP_ATTEMPTS_PER_MINUTE`).
+
+`GET /auth/signup-options` → `{ "open_signup": true | false }` (public): the SPA shows the "Create account" tab only
+when it is true. Join codes work either way.
 
 ### Refresh cookie: `POST /auth/refresh`, `POST /auth/logout`  *(US-19)*
 

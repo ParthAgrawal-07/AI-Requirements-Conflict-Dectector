@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import type { RouteObject } from "react-router-dom";
 import { Button } from "../components/Button";
+import { CreateAccountPage } from "../features/auth/CreateAccountPage";
 import { LoginPage } from "../features/auth/LoginPage";
 import { SignupWithCodePage } from "../features/auth/SignupWithCodePage";
+import { VerifyEmailPage } from "../features/auth/VerifyEmailPage";
 import { BaselineList } from "../features/baselines/BaselineList";
 import { ChangeEditor } from "../features/changes/ChangeEditor";
 import { ChangeRequestList } from "../features/changes/ChangeRequestList";
@@ -105,6 +107,8 @@ export function NoWorkspace() {
 export const routes: RouteObject[] = [
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupWithCodePage /> },
+  { path: "/register", element: <CreateAccountPage /> },
+  { path: "/verify-email", element: <VerifyEmailPage /> },
   { path: "/kit", element: <KitPage /> },
   { path: "/join", element: <JoinPage /> },
   { path: "/join/:code", element: <JoinPage /> },
