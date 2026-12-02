@@ -6,6 +6,7 @@ import { AuthLayout } from "../src/features/auth/AuthLayout";
 import { CreateAccountPage } from "../src/features/auth/CreateAccountPage";
 import { LoginPage } from "../src/features/auth/LoginPage";
 import { SignupWithCodePage } from "../src/features/auth/SignupWithCodePage";
+import { HelpPage } from "../src/features/help/HelpPage";
 import { mockApi, renderWithProviders, screen } from "./test-utils";
 
 afterEach(() => {
@@ -107,5 +108,13 @@ describe("CohereSpace branding", () => {
     expect(screen.getByRole("heading", { name: "Join your team" })).toBeInTheDocument();
     expect(screen.getByLabelText("Join code")).toBeInTheDocument();
     expect(signupView.container.querySelector(".auth-brand-compact")).toHaveTextContent("CohereSpace");
+  });
+
+  it("uses CohereSpace branding on HelpPage instead of legacy RCD naming", () => {
+    renderWithProviders(<HelpPage />, { route: "/help" });
+    expect(
+      screen.getByText(/CohereSpace reads a Software Requirements Specification/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/\bRCD\b/)).not.toBeInTheDocument();
   });
 });

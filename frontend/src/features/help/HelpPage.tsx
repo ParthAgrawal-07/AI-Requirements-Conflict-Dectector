@@ -13,9 +13,9 @@ const TOPICS: Topic[] = [
     body: (
       <>
         <p>
-          RCD reads a Software Requirements Specification (SRS), pulls out every requirement, and checks the pairs for
-          conflicts, duplicates, ambiguity, gaps and dependencies. Nothing is changed or deleted without a person
-          deciding it.
+          CohereSpace reads a Software Requirements Specification (SRS), pulls out every requirement, and checks the
+          pairs for conflicts, duplicates, ambiguity, gaps and dependencies. Nothing is changed or deleted without a
+          person deciding it.
         </p>
         <ol>
           <li>Open a project and choose <strong>Upload SRS</strong> (PDF or Word).</li>
@@ -131,7 +131,7 @@ const TOPICS: Topic[] = [
   },
 ];
 
-/** Help and documentation: a short guide to the screens and the words RCD uses. */
+/** Help and documentation: a short guide to the screens and the words CohereSpace uses. */
 export function HelpPage() {
   return (
     <div className="page help-page">
