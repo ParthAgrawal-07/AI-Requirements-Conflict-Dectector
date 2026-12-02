@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useProjectRealtime } from "../../app/socket";
 import { usePermissions } from "../../app/usePermissions";
 import { Button } from "../../components/Button";
+import { Icon } from "../../components/Icon";
 import { useDocuments, useProject } from "../projects/api";
 import { DocumentProgressList, UploadDialog } from "../projects/UploadDialog";
 import { RequirementsTable } from "./RequirementsTable";
@@ -26,12 +27,13 @@ export function RequirementsPage() {
       <div className="page-header">
         <div>
           <h1>Requirements</h1>
-          <p className="muted" style={{ margin: 0 }}>
-            {project.data?.name}
-          </p>
+          <p className="page-sub">{project.data?.name}</p>
         </div>
         {(can("doc.upload") || can("baseline.manage")) && (
-          <Button onClick={() => setUploading(true)}>Upload SRS</Button>
+          <Button onClick={() => setUploading(true)}>
+            <Icon name="upload" />
+            Upload SRS
+          </Button>
         )}
       </div>
       {inFlight.length > 0 && (
