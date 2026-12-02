@@ -1,0 +1,347 @@
+{
+  "k": 10,
+  "document": {
+    "bge": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "issue_pairs": 20,
+      "non_issue_pairs": 21,
+      "auc_issue_vs_non_issue": 0.71,
+      "sweep": [
+        {
+          "threshold": 0.4,
+          "candidates": 387,
+          "recall_dev": 0.929,
+          "recall_heldout": 1.0,
+          "recall_all": 0.95
+        },
+        {
+          "threshold": 0.45,
+          "candidates": 387,
+          "recall_dev": 0.929,
+          "recall_heldout": 1.0,
+          "recall_all": 0.95
+        },
+        {
+          "threshold": 0.5,
+          "candidates": 387,
+          "recall_dev": 0.929,
+          "recall_heldout": 1.0,
+          "recall_all": 0.95
+        },
+        {
+          "threshold": 0.55,
+          "candidates": 387,
+          "recall_dev": 0.929,
+          "recall_heldout": 1.0,
+          "recall_all": 0.95
+        },
+        {
+          "threshold": 0.6,
+          "candidates": 387,
+          "recall_dev": 0.929,
+          "recall_heldout": 1.0,
+          "recall_all": 0.95
+        },
+        {
+          "threshold": 0.65,
+          "candidates": 383,
+          "recall_dev": 0.929,
+          "recall_heldout": 1.0,
+          "recall_all": 0.95
+        },
+        {
+          "threshold": 0.7,
+          "candidates": 270,
+          "recall_dev": 0.929,
+          "recall_heldout": 1.0,
+          "recall_all": 0.95
+        },
+        {
+          "threshold": 0.75,
+          "candidates": 83,
+          "recall_dev": 0.714,
+          "recall_heldout": 0.833,
+          "recall_all": 0.75
+        },
+        {
+          "threshold": 0.8,
+          "candidates": 36,
+          "recall_dev": 0.643,
+          "recall_heldout": 0.833,
+          "recall_all": 0.7
+        },
+        {
+          "threshold": 0.85,
+          "candidates": 15,
+          "recall_dev": 0.357,
+          "recall_heldout": 0.5,
+          "recall_all": 0.4
+        },
+        {
+          "threshold": 0.9,
+          "candidates": 3,
+          "recall_dev": 0.143,
+          "recall_heldout": 0.0,
+          "recall_all": 0.1
+        }
+      ]
+    },
+    "minilm": {
+      "model": "sentence-transformers/all-MiniLM-L6-v2",
+      "issue_pairs": 20,
+      "non_issue_pairs": 21,
+      "auc_issue_vs_non_issue": 0.71,
+      "sweep": [
+        {
+          "threshold": 0.4,
+          "candidates": 387,
+          "recall_dev": 1.0,
+          "recall_heldout": 1.0,
+          "recall_all": 1.0
+        },
+        {
+          "threshold": 0.45,
+          "candidates": 344,
+          "recall_dev": 1.0,
+          "recall_heldout": 1.0,
+          "recall_all": 1.0
+        },
+        {
+          "threshold": 0.5,
+          "candidates": 264,
+          "recall_dev": 0.857,
+          "recall_heldout": 1.0,
+          "recall_all": 0.9
+        },
+        {
+          "threshold": 0.55,
+          "candidates": 167,
+          "recall_dev": 0.786,
+          "recall_heldout": 1.0,
+          "recall_all": 0.85
+        },
+        {
+          "threshold": 0.6,
+          "candidates": 91,
+          "recall_dev": 0.786,
+          "recall_heldout": 1.0,
+          "recall_all": 0.85
+        },
+        {
+          "threshold": 0.65,
+          "candidates": 65,
+          "recall_dev": 0.714,
+          "recall_heldout": 1.0,
+          "recall_all": 0.8
+        },
+        {
+          "threshold": 0.7,
+          "candidates": 42,
+          "recall_dev": 0.714,
+          "recall_heldout": 0.667,
+          "recall_all": 0.7
+        },
+        {
+          "threshold": 0.75,
+          "candidates": 30,
+          "recall_dev": 0.429,
+          "recall_heldout": 0.667,
+          "recall_all": 0.5
+        },
+        {
+          "threshold": 0.8,
+          "candidates": 16,
+          "recall_dev": 0.286,
+          "recall_heldout": 0.667,
+          "recall_all": 0.4
+        },
+        {
+          "threshold": 0.85,
+          "candidates": 8,
+          "recall_dev": 0.286,
+          "recall_heldout": 0.0,
+          "recall_all": 0.2
+        },
+        {
+          "threshold": 0.9,
+          "candidates": 6,
+          "recall_dev": 0.214,
+          "recall_heldout": 0.0,
+          "recall_all": 0.15
+        }
+      ]
+    }
+  },
+  "post": {
+    "bge": {
+      "model": "BAAI/bge-small-en-v1.5",
+      "issue_pairs": 37,
+      "non_issue_pairs": 8,
+      "auc_issue_vs_non_issue": 0.912,
+      "sweep": [
+        {
+          "threshold": 0.4,
+          "candidates": 338,
+          "recall_dev": 1.0,
+          "recall_heldout": 0.917,
+          "recall_all": 0.973
+        },
+        {
+          "threshold": 0.45,
+          "candidates": 338,
+          "recall_dev": 1.0,
+          "recall_heldout": 0.917,
+          "recall_all": 0.973
+        },
+        {
+          "threshold": 0.5,
+          "candidates": 338,
+          "recall_dev": 1.0,
+          "recall_heldout": 0.917,
+          "recall_all": 0.973
+        },
+        {
+          "threshold": 0.55,
+          "candidates": 338,
+          "recall_dev": 1.0,
+          "recall_heldout": 0.917,
+          "recall_all": 0.973
+        },
+        {
+          "threshold": 0.6,
+          "candidates": 325,
+          "recall_dev": 1.0,
+          "recall_heldout": 0.917,
+          "recall_all": 0.973
+        },
+        {
+          "threshold": 0.65,
+          "candidates": 266,
+          "recall_dev": 1.0,
+          "recall_heldout": 0.917,
+          "recall_all": 0.973
+        },
+        {
+          "threshold": 0.7,
+          "candidates": 136,
+          "recall_dev": 0.92,
+          "recall_heldout": 0.917,
+          "recall_all": 0.919
+        },
+        {
+          "threshold": 0.75,
+          "candidates": 56,
+          "recall_dev": 0.72,
+          "recall_heldout": 0.75,
+          "recall_all": 0.73
+        },
+        {
+          "threshold": 0.8,
+          "candidates": 23,
+          "recall_dev": 0.48,
+          "recall_heldout": 0.583,
+          "recall_all": 0.514
+        },
+        {
+          "threshold": 0.85,
+          "candidates": 6,
+          "recall_dev": 0.16,
+          "recall_heldout": 0.167,
+          "recall_all": 0.162
+        },
+        {
+          "threshold": 0.9,
+          "candidates": 5,
+          "recall_dev": 0.12,
+          "recall_heldout": 0.167,
+          "recall_all": 0.135
+        }
+      ]
+    },
+    "minilm": {
+      "model": "sentence-transformers/all-MiniLM-L6-v2",
+      "issue_pairs": 37,
+      "non_issue_pairs": 8,
+      "auc_issue_vs_non_issue": 0.946,
+      "sweep": [
+        {
+          "threshold": 0.4,
+          "candidates": 237,
+          "recall_dev": 1.0,
+          "recall_heldout": 0.917,
+          "recall_all": 0.973
+        },
+        {
+          "threshold": 0.45,
+          "candidates": 165,
+          "recall_dev": 1.0,
+          "recall_heldout": 0.917,
+          "recall_all": 0.973
+        },
+        {
+          "threshold": 0.5,
+          "candidates": 117,
+          "recall_dev": 0.96,
+          "recall_heldout": 0.917,
+          "recall_all": 0.946
+        },
+        {
+          "threshold": 0.55,
+          "candidates": 82,
+          "recall_dev": 0.84,
+          "recall_heldout": 0.917,
+          "recall_all": 0.865
+        },
+        {
+          "threshold": 0.6,
+          "candidates": 58,
+          "recall_dev": 0.72,
+          "recall_heldout": 0.833,
+          "recall_all": 0.757
+        },
+        {
+          "threshold": 0.65,
+          "candidates": 45,
+          "recall_dev": 0.68,
+          "recall_heldout": 0.833,
+          "recall_all": 0.73
+        },
+        {
+          "threshold": 0.7,
+          "candidates": 31,
+          "recall_dev": 0.6,
+          "recall_heldout": 0.75,
+          "recall_all": 0.649
+        },
+        {
+          "threshold": 0.75,
+          "candidates": 22,
+          "recall_dev": 0.44,
+          "recall_heldout": 0.583,
+          "recall_all": 0.486
+        },
+        {
+          "threshold": 0.8,
+          "candidates": 10,
+          "recall_dev": 0.2,
+          "recall_heldout": 0.417,
+          "recall_all": 0.27
+        },
+        {
+          "threshold": 0.85,
+          "candidates": 4,
+          "recall_dev": 0.04,
+          "recall_heldout": 0.25,
+          "recall_all": 0.108
+        },
+        {
+          "threshold": 0.9,
+          "candidates": 0,
+          "recall_dev": 0.0,
+          "recall_heldout": 0.0,
+          "recall_all": 0.0
+        }
+      ]
+    }
+  }
+}
