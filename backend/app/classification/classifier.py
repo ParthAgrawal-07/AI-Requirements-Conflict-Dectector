@@ -41,12 +41,15 @@ class Classifier:
         llm: LLMClient,
         *,
         retries: int | None = None,
+        pair_version: str | None = None,
         single_version: str | None = None,
     ) -> None:
-        """``single_version`` picks the single-requirement prompt (the benchmark compares them);
-        by default :data:`~app.classification.prompting.SINGLE_PROMPT_VERSION`."""
+        """``pair_version`` and ``single_version`` pick the pair and single-requirement prompts (the
+        benchmark compares them); by default :data:`~app.classification.prompting.PROMPT_VERSION`
+        and :data:`~app.classification.prompting.SINGLE_PROMPT_VERSION`."""
         self._llm = llm
         self._retries = get_settings().llm_output_retries if retries is None else retries
+        self._pair_version = pair_version
         self._single_version = single_version
 
     def classify_pair(
@@ -57,7 +60,7 @@ class Classifier:
         pack: ContextPack = EMPTY_PACK,
         project_id: uuid.UUID | None = None,
     ) -> PairClassificationOutput:
-        system, user = build_pair_messages(a, b, context_pack=pack.text)
+        system, user = build_pair_messages(a, b, self._pair_version, context_pack=pack.text)
         return self._llm.complete_json(
             system, user, PairClassificationOutput, project_id=project_id, retries=self._retries
         )

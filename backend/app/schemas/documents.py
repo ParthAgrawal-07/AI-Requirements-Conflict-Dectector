@@ -70,7 +70,8 @@ class RequirementRead(BaseModel):
     project_id: uuid.UUID
     document_id: uuid.UUID | None  # None for a posted requirement (US-30)
     # The identifier printed in the source document ("REQ-014"), or null if it had none —
-    # we never present a generated ID as if it came from the document (FR-04).
+    # we never present a generated ID as if it came from the document (FR-04). A posted
+    # requirement (``origin = post``) gets the project's next REQ-n when it is posted (US-30).
     source_req_id: str | None
     body: str
     location: str | None

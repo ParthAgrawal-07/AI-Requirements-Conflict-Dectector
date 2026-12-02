@@ -84,11 +84,14 @@ def issue_of(db: Session, suggestion: Suggestion) -> Issue | None:
 def check_supersede(
     db: Session, author: User, project_id: uuid.UUID, requirement_id: uuid.UUID
 ) -> Requirement:
-    """The author's own open proposal that a new post will replace."""
+    """The author's own open proposal that a new post will replace, locked until the post
+    commits: lifecycle moves lock the requirement too, so an approval cannot land between this
+    check and the post rejecting it (review B08)."""
     old = db.scalar(
-        select(Requirement).where(
-            Requirement.id == requirement_id, Requirement.project_id == project_id
-        )
+        select(Requirement)
+        .where(Requirement.id == requirement_id, Requirement.project_id == project_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)  # the row as committed, not as last read
     )
     if old is None:
         raise BadRequestError(
