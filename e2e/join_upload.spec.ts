@@ -22,14 +22,16 @@ async function openDemoWorkspace(page: Page) {
 }
 
 test("create code → join → upload → see requirements", async ({ browser }) => {
-  // 1. The project manager creates a Developer code for the workspace.
+  // 1. The project manager creates a Developer code for Demo Project.
   const manager = await (await browser.newContext()).newPage();
   await signIn(manager, PM.email, PM.password);
   await openDemoWorkspace(manager);
   await manager.getByRole("link", { name: "Members & roles" }).click();
   await expect(manager).toHaveURL(/\/members$/);
   await manager.getByRole("tab", { name: "Join codes" }).click();
-  await manager.getByLabel("Role", { exact: true }).selectOption({ label: "Developer" });
+  const joinCode = manager.getByRole("region", { name: "New join code" });
+  await joinCode.getByLabel("Project", { exact: true }).selectOption({ label: "Demo Project" });
+  await joinCode.getByLabel("Role", { exact: true }).selectOption({ label: "Developer" });
   await manager.getByRole("button", { name: "Create code" }).click();
   const code = (await manager.locator(".mono", { hasText: /^[2-9A-Z]{4}-[2-9A-Z]{4}$/ }).first().textContent())!.trim();
   expect(code).toMatch(/^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
