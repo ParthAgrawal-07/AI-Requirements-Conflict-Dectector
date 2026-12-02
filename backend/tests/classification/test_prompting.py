@@ -44,7 +44,10 @@ def test_every_prompt_file_has_a_system_and_user_part() -> None:
         f"{kind}_v1_{part}"  # US-55, US-61 (Sprint 6)
         for kind in ("change_summary", "srs_section")
         for part in ("system", "user")
-    } | {f"pair_{version}_{part}" for version in ("v3", "v4") for part in ("system", "user")}
+    } | {f"pair_{version}_{part}" for version in ("v3", "v4") for part in ("system", "user")} | {
+        "single_v3_system",
+        "single_v3_user",  # single checks after the first live run
+    }
 
 
 def test_unknown_prompt_version_raises() -> None:
@@ -136,3 +139,46 @@ def test_pair_v4_excludes_basic_capabilities_and_specialisations() -> None:
     assert dependent.startswith(
         _section(v3, "Dependent").split("Not Dependent")[0]
     )  # same definition
+
+
+# ── single-requirement prompt v3 (eval/reports/s6_live_classification.md) ─────────────────────
+def test_single_checks_default_to_the_released_version() -> None:
+    from app.classification.prompting import SINGLE_PROMPT_VERSION
+
+    default_system, _ = build_single_messages(REQ_A)
+    pinned_system, _ = build_single_messages(REQ_A, SINGLE_PROMPT_VERSION)
+    assert default_system == pinned_system
+
+
+def test_v3_composes_the_v2_category_sections() -> None:
+    system, user = build_single_messages(REQ_A, "v3")
+    assert "Not vague" in system and "Not missing" in system  # ambiguous_v2 / incomplete_v2
+    assert "None is the usual answer" in system
+    assert "$" not in system and "$" not in user  # every placeholder filled
+    v2_system, _ = build_single_messages(REQ_A, "v2")
+    assert "Not vague" not in v2_system  # v2 keeps the v1 sections, so old runs stay reproducible
+
+
+def test_v3_examples_do_not_come_from_the_benchmark() -> None:
+    """Examples taken from the labelled requirements would inflate the dev score (leakage)."""
+    import csv
+    from pathlib import Path
+
+    benchmark = Path(__file__).parents[3] / "eval" / "benchmark_v2"
+    if not benchmark.is_dir():
+        pytest.skip("eval/benchmark_v2 is not mounted")
+    phrases = {"promptly", "user-friendly", "quickly", "in a timely", "multiple document formats"}
+    with (benchmark / "posts.csv").open(encoding="utf-8") as handle:
+        phrases |= {row["text"].lower()[:40] for row in csv.DictReader(handle)}
+    system, _ = build_single_messages(REQ_A, "v3")
+    leaked = [phrase for phrase in phrases if phrase in system.lower()]
+    assert leaked == []
+
+
+def test_a_single_finding_records_the_single_prompt_version() -> None:
+    import inspect
+
+    from app.classification import tasks
+
+    source = inspect.getsource(tasks.classify_requirement)
+    assert "prompt_version=SINGLE_PROMPT_VERSION" in source

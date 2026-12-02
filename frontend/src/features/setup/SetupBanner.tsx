@@ -12,18 +12,8 @@ export function SetupBanner({ workspaceId, projectId }: { workspaceId: string; p
 
   const missing = context.data?.missing_fields ?? [];
   return (
-    <div
-      role="status"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 16,
-        padding: "12px 32px",
-        background: "var(--proposed-soft)",
-        borderBottom: "1px dashed var(--proposed)",
-      }}
-    >
-      <span style={{ flex: 1 }}>
+    <div role="status" className="setup-banner">
+      <span>
         <strong>Setup:</strong> analysis, the composer and change requests start once the project
         context is confirmed.
         {missing.length > 0 && <> Missing: {missing.join(", ")}.</>}

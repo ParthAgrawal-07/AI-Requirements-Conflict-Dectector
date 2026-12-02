@@ -34,6 +34,10 @@ PAIR_SECTION_OVERRIDES: dict[str, tuple[tuple[str, str], ...]] = {
     # v4: v3 plus no dependence on basic capabilities or on a more general requirement
     "v4": (("dependent", "v3"),),
 }
+# Single-requirement checks (Ambiguous / Incomplete) are versioned on their own. v3 rewrites their
+# category sections after the first live run; it beat v2 on the dev split (macro F1 0.517 -> 0.926)
+# and on the held-out split, read once (0.353 -> 0.695): eval/reports/s6_live_classification.md.
+SINGLE_PROMPT_VERSION = "v3"
 
 # Sprint 2 (US-05): one section per category in prompts/<category>_v1.txt, composed into the v2
 # system prompts — the pair prompt holds the three pair categories, the single prompt the two
@@ -41,6 +45,8 @@ PAIR_SECTION_OVERRIDES: dict[str, tuple[tuple[str, str], ...]] = {
 PAIR_SECTIONS = ("conflict", "duplicate", "dependent")
 SINGLE_SECTIONS = ("ambiguous", "incomplete")
 SECTION_VERSION = "v1"
+# Which version of the per-category sections each single-requirement prompt version composes.
+SINGLE_SECTION_VERSIONS = {"v1": "v1", "v2": "v1", "v3": "v2"}
 LINT_CATALOGUE = Path(__file__).parents[1] / "lint" / "catalogue.json"
 MAX_PATTERN_MATCHES = 8
 
@@ -148,13 +154,17 @@ def build_pair_messages(
 
 def build_single_messages(
     requirement: RequirementInput,
-    version: str = PROMPT_VERSION,
+    version: str | None = None,
     *,
     context_pack: str = "",
 ) -> tuple[str, str]:
+    """``version`` defaults to :data:`SINGLE_PROMPT_VERSION`."""
+    version = version or SINGLE_PROMPT_VERSION
     system = load_prompt("single_system", version).substitute(
         output_schema=_schema_json(SingleClassificationOutput),
-        category_guidance=category_guidance(SINGLE_SECTIONS),
+        category_guidance=category_guidance(
+            SINGLE_SECTIONS, SINGLE_SECTION_VERSIONS.get(version, SECTION_VERSION)
+        ),
     )
     user = load_prompt("single_user", version).substitute(
         context_pack=_pack(context_pack),

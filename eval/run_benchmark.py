@@ -29,6 +29,8 @@ Usage (from the repository root)::
     python eval/run_benchmark.py --llm live --context-pack on --clarify \\
         --record eval/reports/cp1_doc_pack.json                               # GEMINI_API_KEY set
     python eval/run_benchmark.py --llm replay:eval/reports/cp1_doc_pack.json --context-pack on
+    python eval/run_benchmark.py --llm resume:eval/reports/cp1_doc_pack.json --context-pack on \\
+        --record eval/reports/cp1_doc_pack.json                    # fill in rate-limited gaps
 
 ``--record`` stores every model reply keyed by a hash of the prompt, so a run can be replayed and
 re-scored without spending budget (the context pack changes the prompts: record each setting).
@@ -55,7 +57,7 @@ from app.clarification import generator as clarify
 from app.classification.classifier import Classifier
 from app.classification.context_pack import ContextPack
 from app.classification.llm_client import LLMClient, LLMError, LLMTransport
-from app.classification.prompting import PROMPT_VERSION
+from app.classification.prompting import PROMPT_VERSION, SINGLE_PROMPT_VERSION
 from app.classification.schemas import RequirementInput
 from app.ingestion import ingest_document
 from app.models import FindingCategory
@@ -174,7 +176,20 @@ class RecordingTransport:
     label: str = "recording"
 
     def send(self, system: str, user: str) -> str:
-        reply = self.inner.send(system, user)
+        cached = self.replies.get(prompt_key(system, user))  # resume: a recorded prompt is free
+        if cached is not None:
+            return cached
+        return self._record(system, user, self.inner.send(system, user))
+
+    def send_json(self, system: str, user: str) -> str:
+        cached = self.replies.get(prompt_key(system, user))
+        if cached is not None:
+            return cached
+        # The app asks for JSON mode (LLMClient.complete_json); a recorded run must too.
+        send_json = getattr(self.inner, "send_json", self.inner.send)
+        return self._record(system, user, send_json(system, user))
+
+    def _record(self, system: str, user: str, reply: str) -> str:
         self.replies[prompt_key(system, user)] = reply
         self.label = str(getattr(self.inner, "label", self.label))
         return reply
@@ -200,7 +215,7 @@ def make_llm(spec: str, record: Path | None) -> tuple[LLMClient | None, Recordin
     if spec.startswith("replay:"):
         replies = json.loads(Path(spec.removeprefix("replay:")).read_text(encoding="utf-8"))
         return LLMClient(ReplayTransport(replies)), None
-    if spec == "live":
+    if spec == "live" or spec.startswith("resume:"):
         from app.classification.budget import UnlimitedBudget
         from app.classification.llm_client import get_llm_client
 
@@ -210,9 +225,13 @@ def make_llm(spec: str, record: Path | None) -> tuple[LLMClient | None, Recordin
         transport = client._transport  # the benchmark is not a project's budget
         if record is None:
             return LLMClient(transport, UnlimitedBudget()), None
-        recorder = RecordingTransport(transport)
+        # resume:<file> reuses the replies recorded there and asks the model only for the rest
+        # (items a rate limit cut off); everything is written to --record again.
+        earlier = spec.removeprefix("resume:") if spec.startswith("resume:") else None
+        replies = json.loads(Path(earlier).read_text(encoding="utf-8")) if earlier else {}
+        recorder = RecordingTransport(transport, replies)
         return LLMClient(recorder, UnlimitedBudget()), recorder
-    raise SystemExit(f"Unknown --llm {spec!r} (none | live | replay:<file>)")
+    raise SystemExit(f"Unknown --llm {spec!r} (none | live | replay:<file> | resume:<file>)")
 
 
 # ── scoring ─────────────────────────────────────────────────────────────────────────────────
@@ -261,10 +280,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     data = corpus(args)
     ids = list(data.text)
 
-    if args.embedder == "minilm":
-        from app.embeddings.model import SentenceTransformerEmbedder
+    if args.embedder in ("minilm", "bge"):
+        from app.embeddings.model import BGE_SMALL, MODEL_NAME, SentenceTransformerEmbedder
 
-        embedder: Any = SentenceTransformerEmbedder()
+        model = BGE_SMALL if args.embedder == "bge" else MODEL_NAME
+        embedder: Any = SentenceTransformerEmbedder(model)
     else:
         from app.embeddings.model import HashingEmbedder
 
@@ -290,6 +310,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "style": args.style,
         "context_pack": brief is not None,
         "prompt_version": PROMPT_VERSION,
+        "single_prompt_version": args.single_prompt or SINGLE_PROMPT_VERSION,
         "embedder": getattr(embedder, "version", args.embedder),
         "k": args.k,
         "similarity_threshold": args.threshold,
@@ -314,7 +335,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     def pack_for(*texts: str) -> ContextPack:
         return render_pack(brief, "\n".join(texts)) if brief is not None else ContextPack(None, "")
 
-    classifier = Classifier(llm)
+    classifier = Classifier(llm, single_version=args.single_prompt)
     scores, failures = Scores(), 0
     predicted_pairs: dict[tuple[str, str], tuple[str, Any]] = {}
     for a, b in sorted(pairs):
@@ -415,8 +436,13 @@ def main() -> None:
     parser.add_argument("--brief", type=Path, default=BENCHMARK / "brief.json")
     parser.add_argument("--context-pack", choices=["off", "on"], default="off")
     parser.add_argument("--split", choices=["dev", "heldout"], default=None)
-    parser.add_argument("--embedder", choices=["minilm", "hashing"], default="minilm")
+    parser.add_argument("--embedder", choices=["minilm", "bge", "hashing"], default="minilm")
     parser.add_argument("--llm", default="none", help="none | live | replay:<file>")
+    parser.add_argument(
+        "--single-prompt",
+        default=None,
+        help="single-requirement prompt version (default: the app's); v2 replays the 7 Nov runs",
+    )
     parser.add_argument("--record", type=Path, default=None, help="save replies (with live)")
     parser.add_argument("--clarify", action="store_true", help="also generate the questions")
     parser.add_argument("--k", type=int, default=10)

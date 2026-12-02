@@ -1,0 +1,239 @@
+{
+  "prompt_version": "v2",
+  "split": "heldout",
+  "items": 45,
+  "llm_calls": 45,
+  "failed_items": 0,
+  "scores": {
+    "Ambiguous": {
+      "tp": 4,
+      "fp": 11,
+      "fn": 0,
+      "precision": 0.267,
+      "recall": 1.0,
+      "f1": 0.421
+    },
+    "Incomplete": {
+      "tp": 2,
+      "fp": 10,
+      "fn": 0,
+      "precision": 0.167,
+      "recall": 1.0,
+      "f1": 0.286
+    },
+    "macro_f1": 0.353,
+    "confusion": {
+      "None->None": 18,
+      "None->Incomplete": 10,
+      "None->Ambiguous": 11,
+      "Incomplete->Incomplete": 2,
+      "Ambiguous->Ambiguous": 4
+    },
+    "mean_confidence": {
+      "correct_flags": 0.957,
+      "wrong_flags": 0.939
+    }
+  },
+  "errors": [
+    {
+      "id": "REQ-005",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.95,
+      "terms": [
+        "the specific authentication factors to be supported (e.g., OTP app, SMS, hardware token)",
+        "the enforcement policy for MFA (mandatory for all users or optional per role)",
+        "the enrollment and recovery procedures for MFA"
+      ]
+    },
+    {
+      "id": "REQ-010",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.78,
+      "terms": [
+        "the data fields to be recorded for each failed login attempt (e.g., timestamp, username, source IP)",
+        "the storage location or system component where the records shall be kept",
+        "the retention period for the recorded failed login attempts"
+      ]
+    },
+    {
+      "id": "REQ-014",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.95,
+      "terms": [
+        "log entry contents such as timestamp, user identifier, source IP address, and reason for failure",
+        "log storage location or format",
+        "log retention period"
+      ]
+    },
+    {
+      "id": "REQ-016",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.93,
+      "terms": [
+        "OAuth flow to be used",
+        "required scopes for Google OAuth",
+        "mapping of Google identities to internal employee accounts"
+      ]
+    },
+    {
+      "id": "REQ-019",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "available"
+      ]
+    },
+    {
+      "id": "REQ-031",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.95,
+      "terms": [
+        "the data elements to be recorded for each successful login (e.g., timestamp, user ID, source IP address)",
+        "the storage location or audit log where the records shall be kept",
+        "the retention period for the login records"
+      ]
+    },
+    {
+      "id": "REQ-037",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "stay signed in"
+      ]
+    },
+    {
+      "id": "REQ-040",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.95,
+      "terms": [
+        "the lockout duration or unlock procedure"
+      ]
+    },
+    {
+      "id": "REQ-041",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "locked"
+      ]
+    },
+    {
+      "id": "REQ-038",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.96,
+      "terms": [
+        "anonymised data"
+      ]
+    },
+    {
+      "id": "REQ-039",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.94,
+      "terms": [
+        "covers"
+      ]
+    },
+    {
+      "id": "REQ-042",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "machine-readable format"
+      ]
+    },
+    {
+      "id": "REQ-025",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.93,
+      "terms": [
+        "original requirement IDs"
+      ]
+    },
+    {
+      "id": "REQ-046",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.94,
+      "terms": [
+        "\"usage report\""
+      ]
+    },
+    {
+      "id": "P-01",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.96,
+      "terms": [
+        "inactive"
+      ]
+    },
+    {
+      "id": "P-07",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.94,
+      "terms": [
+        "the action to take when a user attempts to start a second session (e.g., reject new login or terminate existing session)"
+      ]
+    },
+    {
+      "id": "P-10",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.95,
+      "terms": [
+        "details of sign\u2011in data to be recorded (timestamp, user identifier, source IP, device info, etc.)"
+      ]
+    },
+    {
+      "id": "P-15",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.94,
+      "terms": [
+        "email content and subject",
+        "delivery timeframe (e.g., within X minutes of lock)"
+      ]
+    },
+    {
+      "id": "P-19",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.96,
+      "terms": [
+        "notify"
+      ]
+    },
+    {
+      "id": "P-31",
+      "truth": "None",
+      "predicted": "Incomplete",
+      "confidence": 0.93,
+      "terms": [
+        "the retention start point for the 5\u2011year period"
+      ]
+    },
+    {
+      "id": "P-36",
+      "truth": "None",
+      "predicted": "Ambiguous",
+      "confidence": 0.95,
+      "terms": [
+        "local time zone"
+      ]
+    }
+  ]
+}

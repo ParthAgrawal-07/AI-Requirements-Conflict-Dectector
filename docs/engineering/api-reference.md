@@ -40,6 +40,14 @@
 no longer exist; documents belong to a project, and requirements are listed per project
 (`GET /projects/{p}/requirements?document_id=`). `GET /documents/{id}` is unchanged apart from new fields.
 
+### `POST /auth/login`  *(US-19)*
+
+OAuth2 password form (`username` = e-mail). One answer, `401 invalid_credentials`, for an unknown e-mail, a wrong
+password and a deactivated account. `429 too_many_requests` with `Retry-After` after 10 attempts per minute per e-mail
+(`LOGIN_ATTEMPTS_PER_MINUTE`) or 30 per client address (`LOGIN_IP_ATTEMPTS_PER_MINUTE`, NFR-35); attempts are counted
+before the password is checked, so a correct password past the limit is refused too. A password longer than 128
+characters is refused without being hashed.
+
 ### `POST /auth/signup`  *(US-19)*
 
 ```
@@ -356,6 +364,13 @@ US-20 calls for a documented, versioned, public REST API for third-party consume
 - All endpoints return a consistent `{ "error": { "code", "message", "request_id" } }` body on failure (`details` is added on 422). `request_id` matches the `X-Request-ID` response header — quote it when reporting a problem.
 - LLM classification failures retry up to 3x with exponential backoff (NFR-07) before the finding is marked failed rather than silently dropped.
 - Validation errors (Pydantic) return 422 with per-field detail.
+- Responses over 1 KiB are gzip-compressed when the client sends `Accept-Encoding: gzip`.
+- `GET /projects/{p}/graph` is built once per `graph_revision` and served from Redis to every viewer (ADR-32).
+- Any request body other than a document upload is capped at 2 MiB: `413 payload_too_large`.
+- Every response carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`
+  and a `Content-Security-Policy` that allows nothing (the API never serves pages; `/docs` is exempt in development).
+  `/api/*` responses are `Cache-Control: no-store` unless the route sets its own policy. Staging and production add
+  `Strict-Transport-Security`.
 
 ## Appendix A — Every Implemented Operation
 

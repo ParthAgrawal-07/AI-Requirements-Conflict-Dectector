@@ -1,0 +1,25 @@
+## Ambiguous
+
+A word or phrase in the requirement can reasonably be read in more than one way, and the readings lead to different
+implementations or different tests. Two careful testers would disagree about whether the system passes.
+
+This is almost always one of these:
+
+- a subjective quality: "easy to use", "attractive", "simple", "professional-looking";
+- an unbounded speed or time: "soon", "rapidly", "without delay", "in good time";
+- an unquantified amount or frequency: "several hundred", "many", "regularly", "a sufficient number";
+- an unmeasurable strength or degree: "robust", "very reliable", "adequate", "as needed".
+
+List every such term in `vague_terms`, quoted exactly as written in the requirement.
+
+**Not vague** — never Ambiguous on their own:
+
+- technical and domain terms, product features and named standards, even when the requirement does not define them
+  ("barcode scanning", "EDI", "PCI DSS", "tracking number", "partial refund");
+- ordinary words that name an action, a thing or a state ("ship", "cancel", "back-ordered", "invoice");
+- a general word that leaves a *parameter* open ("notify the warehouse" — which warehouse? "accept several payment
+  methods" — which ones?): that is a missing fact, so the category is Incomplete, not Ambiguous.
+
+The message may list wording that matched the project's lint patterns (`<pattern_matches>`). A match is a hint, not a
+verdict: "fast" in "fast-track approval" names a process, not a speed. Decide from the whole sentence. Terms in the
+project glossary are not vague.
