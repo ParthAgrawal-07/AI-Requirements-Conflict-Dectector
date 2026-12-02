@@ -46,7 +46,6 @@ def namespace(runner: ModuleType, **overrides: Any) -> argparse.Namespace:
         "k": 3,
         "threshold": 0.2,
         "json": None,
-        "single_prompt": None,  # --single-prompt (94c22a3): the default version
         "candidates": "similarity",  # --candidates (ADR-35): top-k above the threshold only
     }
     values.update(overrides)
