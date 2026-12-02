@@ -1,19 +1,25 @@
-"""The one place that talks to the LLM provider (Keval — US-05, US-60, NFR-38).
+"""The one place that talks to the LLM provider (Keval — US-05, US-60, NFR-38; ADR-31).
 
-Everything that needs a model — the classifier, the brief drafter, later clarification questions
-and suggestions — goes through :class:`LLMClient`, so timeouts, retries, the budget and output
+Everything that needs a model — the classifier, the brief drafter, clarification questions and
+suggestions — goes through :class:`LLMClient`, so timeouts, retries, the budget and output
 validation are handled once:
 
-* **Transport** (:class:`LLMTransport`) sends ``(system, user)`` and returns the reply text.
-  :class:`AnthropicTransport` uses the official SDK; tests use :class:`FakeTransport`.
-* **Timeout and transport retries** (429, 5xx, network) are the SDK's, configured from settings.
+* **Transport** (:class:`LLMTransport`) sends ``(system, user)`` and returns the reply text:
+  :class:`GeminiTransport` (primary) and :class:`GroqTransport` (backup) through their official
+  SDKs, :class:`FallbackTransport` to switch between them; tests use :class:`FakeTransport`. No
+  other provider is supported (ADR-31).
+* **Timeout and transport retries** (429, 5xx, network) are the SDKs', configured from settings
+  (``LLM_TIMEOUT_SECONDS``, ``LLM_MAX_RETRIES``) for both providers.
+* **JSON mode**: :meth:`LLMClient.complete_json` asks the provider for a JSON reply
+  (``send_json``: Gemini's ``application/json`` response type, Groq's ``json_object`` format), so
+  a reply is at least well-formed JSON and re-asks are spent on content, not syntax.
 * **Budget**: every call first asks the :class:`~app.classification.budget.BudgetGuard`.
 * **Validation**: :meth:`LLMClient.complete_json` parses the reply into a Pydantic model (the
-  same model whose JSON Schema the prompt embeds). An invalid reply is re-asked once with the
-  validation error; a second failure raises :class:`LLMOutputError` — nothing unvalidated is
-  ever stored (FR-15).
-* **Refusals** (``stop_reason == "refusal"`` after the server-side fallback) raise
-  :class:`LLMRefusedError` and are not retried.
+  same model whose JSON Schema the prompt embeds). An invalid reply is re-asked with the
+  validation error; after the last retry it raises :class:`LLMOutputError` — nothing unvalidated
+  is ever stored (FR-15).
+* **Refusals** (a safety block) raise :class:`LLMRefusedError` and are not retried. An empty or
+  cut-off reply is an output problem (:class:`LLMOutputError`), not a refusal.
 
 Requirement text reaches the model only inside the delimited data sections built by
 ``app.classification.prompting``; this module never builds prompts itself.
@@ -27,7 +33,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Any, Protocol, TypeVar
+from typing import Any, Protocol, TypeVar, runtime_checkable
 
 from pydantic import BaseModel, ValidationError
 
@@ -41,6 +47,27 @@ T = TypeVar("T", bound=BaseModel)
 MAX_OUTPUT_TOKENS = 2048  # classifier replies are a few hundred tokens; drafts a little more
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
+# Gemini 2.5 models think before answering, and thinking tokens count against
+# ``max_output_tokens``: under a shared 2,048-token cap a long think left no room for the answer,
+# which came back empty and was recorded as a refusal. Thinking now has its own budget (from
+# ``LLM_EFFORT``) on top of the answer's tokens.
+THINKING_BUDGET: dict[Effort, int] = {
+    "low": 1024,
+    "medium": 4096,
+    "high": 8192,
+    "xhigh": 16384,
+    "max": 24576,
+}
+# Other Gemini models have no settable budget but may still think: leave them room as well.
+DEFAULT_THINKING_HEADROOM = 8192
+# 429 is not retried in the SDK: on the free tier it is usually the *daily* quota ("retry in
+# 60,686 s"), and backing off only delays the fall-over to Groq that ADR-31 prescribes for a rate
+# limit. Server errors are often momentary, so those are retried first.
+RETRY_STATUS_CODES = [500, 502, 503, 504]
+GEMINI_API_VERSION = "v1beta"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"  # llama-3.3-70b-versatile was retired from Groq
+_GEMINI_BLOCKED = {"SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII"}
+
 
 class LLMError(Exception):
     """Base class: the AI layer failed, but the caller's session must carry on (FR-15)."""
@@ -51,11 +78,11 @@ class LLMUnavailableError(LLMError):
 
 
 class LLMRefusedError(LLMError):
-    """The model declined the request (after any server-side fallback)."""
+    """The model declined the request (a safety block)."""
 
 
 class LLMOutputError(LLMError):
-    """The reply did not validate against the expected schema, even after one re-ask."""
+    """The reply was empty, cut off, or did not validate against the schema after re-asks."""
 
 
 class LLMTransport(Protocol):
@@ -64,10 +91,29 @@ class LLMTransport(Protocol):
         ...
 
 
+@runtime_checkable
+class JSONTransport(Protocol):
+    def send_json(self, system: str, user: str) -> str:
+        """Like ``send``, but the provider is told to answer with a JSON object."""
+        ...
+
+
 def model_label(transport: object) -> str:
     """``"<provider>/<model>"`` of the transport that answered last — stored with every AI result
     (ADR-31: record the provider and model)."""
     return str(getattr(transport, "label", type(transport).__name__))
+
+
+def _send(transport: LLMTransport, system: str, user: str, *, json_output: bool) -> str:
+    """JSON mode where the transport supports it; test fakes only implement ``send``."""
+    if json_output and isinstance(transport, JSONTransport):
+        return transport.send_json(system, user)
+    return transport.send(system, user)
+
+
+def _reason(value: object) -> str:
+    """``FinishReason.MAX_TOKENS`` or ``"MAX_TOKENS"`` → ``"MAX_TOKENS"``."""
+    return str(getattr(value, "name", value) or "").rsplit(".", 1)[-1].upper()
 
 
 class GeminiTransport:
@@ -80,53 +126,82 @@ class GeminiTransport:
         model: str = "gemini-2.5-flash",
         timeout_seconds: float = 60.0,
         max_retries: int = 2,
+        effort: Effort = "low",
     ) -> None:
         from google import genai
         from google.genai import types
 
-        self._genai = genai
         self._types = types
-        self._client = genai.Client(api_key=api_key)
+        # v1beta: on API version v1, which the SDK may pick, system instructions, thinking
+        # settings and JSON mode are all refused with 400 INVALID_ARGUMENT — every call failed.
+        # The SDK's own timeout (milliseconds) and retries on 429/5xx: without them a hung call
+        # held a worker indefinitely and a single 503 went straight to the backup provider.
+        self._client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                api_version=GEMINI_API_VERSION,
+                timeout=int(timeout_seconds * 1000),
+                retry_options=types.HttpRetryOptions(
+                    attempts=max_retries + 1, http_status_codes=RETRY_STATUS_CODES
+                ),
+            ),
+        )
         self._model = model
-        self._timeout_seconds = timeout_seconds
+        self._thinking_budget = THINKING_BUDGET[effort] if model.startswith("gemini-2.5") else None
         self.label = f"gemini/{model}"
 
     def send(self, system: str, user: str) -> str:
+        return self._generate(system, user, json_output=False)
+
+    def send_json(self, system: str, user: str) -> str:
+        return self._generate(system, user, json_output=True)
+
+    def _config(self, system: str, *, json_output: bool) -> Any:
+        types = self._types
+        budget = self._thinking_budget
+        return types.GenerateContentConfig(
+            system_instruction=system,
+            max_output_tokens=MAX_OUTPUT_TOKENS
+            + (budget if budget is not None else DEFAULT_THINKING_HEADROOM),
+            thinking_config=(
+                types.ThinkingConfig(thinking_budget=budget) if budget is not None else None
+            ),
+            response_mime_type="application/json" if json_output else None,
+        )
+
+    def _generate(self, system: str, user: str, *, json_output: bool) -> str:
         from google.genai import errors
 
-        config = self._types.GenerateContentConfig(
-            system_instruction=system,
-            max_output_tokens=MAX_OUTPUT_TOKENS,
-        )
         try:
             response = self._client.models.generate_content(
                 model=self._model,
                 contents=user,
-                config=config,
+                config=self._config(system, json_output=json_output),
             )
         except errors.ClientError as exc:
-            msg = str(exc)
-            if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
+            if getattr(exc, "code", None) == 429 or "RESOURCE_EXHAUSTED" in str(exc):
                 raise LLMUnavailableError("Gemini rate limit exceeded") from exc
-            raise LLMError(f"Gemini client error: {exc}") from exc
+            raise LLMError(f"Gemini client error {getattr(exc, 'code', '')}".rstrip()) from exc
         except errors.ServerError as exc:
             raise LLMUnavailableError("Gemini server is unavailable") from exc
-        except Exception as exc:
-            raise LLMUnavailableError(f"Gemini transport error: {exc}") from exc
+        except Exception as exc:  # timeouts and network errors surface as httpx exceptions
+            raise LLMUnavailableError(f"Gemini transport error: {type(exc).__name__}") from exc
 
-        if hasattr(response, "candidates") and response.candidates:
-            candidate = response.candidates[0]
-            finish_reason = getattr(candidate, "finish_reason", None)
-            if finish_reason and str(finish_reason).upper() in (
-                "SAFETY",
-                "RECITATION",
-                "BLOCKLIST",
-                "PROHIBITED_CONTENT",
-            ):
-                raise LLMRefusedError(f"Gemini declined to answer: {finish_reason}")
-        if response.text is None:
-            raise LLMRefusedError("Gemini returned an empty reply")
-        return response.text
+        feedback = getattr(response, "prompt_feedback", None)
+        if feedback is not None and getattr(feedback, "block_reason", None):
+            raise LLMRefusedError(f"Gemini blocked the prompt: {_reason(feedback.block_reason)}")
+        finish = ""
+        candidates = getattr(response, "candidates", None) or []
+        if candidates:
+            finish = _reason(getattr(candidates[0], "finish_reason", None))
+            if finish in _GEMINI_BLOCKED:
+                raise LLMRefusedError(f"Gemini declined to answer: {finish}")
+        text = response.text
+        if not text:
+            # Not a refusal: the model ran out of tokens or said nothing. The pair is retried
+            # later as a failed one; recording it as "refused" was wrong.
+            raise LLMOutputError(f"Gemini returned no text (finish reason {finish or 'none'})")
+        return str(text)
 
 
 class GroqTransport:
@@ -136,7 +211,7 @@ class GroqTransport:
         self,
         *,
         api_key: str,
-        model: str = "llama-3.3-70b-versatile",
+        model: str = DEFAULT_GROQ_MODEL,
         timeout_seconds: float = 60.0,
         max_retries: int = 2,
     ) -> None:
@@ -152,7 +227,14 @@ class GroqTransport:
         self.label = f"groq/{model}"
 
     def send(self, system: str, user: str) -> str:
+        return self._complete(system, user, json_output=False)
+
+    def send_json(self, system: str, user: str) -> str:
+        return self._complete(system, user, json_output=True)
+
+    def _complete(self, system: str, user: str, *, json_output: bool) -> str:
         errors = self._groq
+        extra: dict[str, Any] = {"response_format": {"type": "json_object"}} if json_output else {}
         try:
             response = self._client.chat.completions.create(
                 model=self._model,
@@ -161,15 +243,16 @@ class GroqTransport:
                     {"role": "system", "content": system},
                     {"role": "user", "content": user},
                 ],
+                **extra,
             )
         except (
             errors.AuthenticationError,
             errors.PermissionDeniedError,
             errors.NotFoundError,
         ) as exc:
-            raise LLMError(f"Groq rejected credentials or model: {exc}") from exc
+            raise LLMError("Groq rejected the credentials or the model") from exc
         except errors.BadRequestError as exc:
-            raise LLMError(f"Groq request invalid: {exc.message}") from exc
+            raise LLMError("Groq rejected the request as invalid") from exc
         except (
             errors.RateLimitError,
             errors.APIStatusError,
@@ -181,56 +264,9 @@ class GroqTransport:
         choice = response.choices[0]
         if getattr(choice, "finish_reason", None) == "refusal":
             raise LLMRefusedError("Groq declined to answer")
-        return choice.message.content or ""
-
-
-class AnthropicTransport:
-    """Claude through the official ``anthropic`` SDK."""
-
-    def __init__(
-        self,
-        *,
-        api_key: str,
-        model: str,
-        effort: Effort,
-        timeout_seconds: float,
-        max_retries: int,
-    ) -> None:
-        import anthropic  # imported lazily: only workers that call the model need it
-
-        self._anthropic = anthropic
-        self._client = anthropic.Anthropic(
-            api_key=api_key, timeout=timeout_seconds, max_retries=max_retries
-        )
-        self._model = model
-        self._effort = effort
-
-    def send(self, system: str, user: str) -> str:
-        errors = self._anthropic
-        try:
-            response = self._client.beta.messages.create(
-                model=self._model,
-                max_tokens=MAX_OUTPUT_TOKENS,
-                system=system,
-                messages=[{"role": "user", "content": user}],
-                output_config={"effort": self._effort},
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-            )
-        except (
-            errors.AuthenticationError,
-            errors.PermissionDeniedError,
-            errors.NotFoundError,
-        ) as exc:
-            raise LLMError(f"The LLM provider rejected credentials or model: {exc}") from exc
-        except errors.BadRequestError as exc:
-            raise LLMError(f"The LLM request was invalid: {exc.message}") from exc
-        except (errors.RateLimitError, errors.APIStatusError, errors.APIConnectionError) as exc:
-            raise LLMUnavailableError("The LLM provider is unavailable") from exc
-
-        if response.stop_reason == "refusal":
-            raise LLMRefusedError("The model declined to answer")
-        return "".join(block.text for block in response.content if block.type == "text")
+        if not choice.message.content:
+            raise LLMOutputError(f"Groq returned no text (finish reason {choice.finish_reason})")
+        return str(choice.message.content)
 
 
 class FallbackTransport:
@@ -239,26 +275,31 @@ class FallbackTransport:
     def __init__(self, primary: LLMTransport, backup: LLMTransport | None = None) -> None:
         self.primary = primary
         self.backup = backup
-        # The client is cached per process and shared by worker threads: who answered is kept per
-        # thread, so a reply is never stored with the label another thread's call just set.
-        self._answered = threading.local()
+        # Which provider answered is kept per thread: the client is shared by the API's request
+        # threads, and one request's fall-over must not relabel another's answer (ADR-31).
+        self._last = threading.local()
 
     @property
     def label(self) -> str:
-        """Who answered this thread's last call (ADR-31: record the provider and model)."""
-        return str(getattr(self._answered, "label", model_label(self.primary)))
+        return str(getattr(self._last, "label", model_label(self.primary)))
 
     def send(self, system: str, user: str) -> str:
+        return self._route(system, user, json_output=False)
+
+    def send_json(self, system: str, user: str) -> str:
+        return self._route(system, user, json_output=True)
+
+    def _route(self, system: str, user: str, *, json_output: bool) -> str:
         try:
-            reply = self.primary.send(system, user)
-            self._answered.label = model_label(self.primary)
+            reply = _send(self.primary, system, user, json_output=json_output)
+            self._last.label = model_label(self.primary)
             return reply
         except LLMUnavailableError as exc:
             if self.backup is None:
                 raise
             logger.warning("Primary LLM unavailable (%s), falling back to backup transport", exc)
-            reply = self.backup.send(system, user)
-            self._answered.label = model_label(self.backup)
+            reply = _send(self.backup, system, user, json_output=json_output)
+            self._last.label = model_label(self.backup)
             return reply
 
 
@@ -291,9 +332,7 @@ class LLMClient:
 
     def complete_text(self, system: str, user: str, *, project_id: uuid.UUID | None = None) -> str:
         """A plain-text reply (the brief drafter validates its own JSON)."""
-        self._budget.reserve(project_id)
-        self.calls += 1
-        return self._transport.send(system, user)
+        return self._call(system, user, project_id=project_id, json_output=False)
 
     def complete_json(
         self,
@@ -309,7 +348,7 @@ class LLMClient:
         :class:`LLMOutputError`."""
         prompt = user
         while True:
-            reply = self.complete_text(system, prompt, project_id=project_id)
+            reply = self._call(system, prompt, project_id=project_id, json_output=True)
             try:
                 return _parse(reply, output)
             except (ValueError, ValidationError) as error:
@@ -325,6 +364,13 @@ class LLMClient:
     def as_draft_llm(self, project_id: uuid.UUID | None = None) -> Callable[[str, str], str]:
         """The ``(system, user) -> text`` callable ``app.context.drafter.BriefDrafter`` takes."""
         return lambda system, user: self.complete_text(system, user, project_id=project_id)
+
+    def _call(
+        self, system: str, user: str, *, project_id: uuid.UUID | None, json_output: bool
+    ) -> str:
+        self._budget.reserve(project_id)
+        self.calls += 1
+        return _send(self._transport, system, user, json_output=json_output)
 
 
 def _parse(reply: str, output: type[T]) -> T:
@@ -350,9 +396,16 @@ def get_llm_client() -> LLMClient | None:
     )
     groq_key_val = groq_key.get_secret_value() if groq_key else ""
 
+    def groq() -> GroqTransport:
+        return GroqTransport(
+            api_key=groq_key_val,
+            model=settings.groq_model,
+            timeout_seconds=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+        )
+
     primary: LLMTransport | None = None
     backup: LLMTransport | None = None
-
     if settings.llm_provider == "gemini":
         if gemini_key_val:
             primary = GeminiTransport(
@@ -360,45 +413,14 @@ def get_llm_client() -> LLMClient | None:
                 model=settings.gemini_model,
                 timeout_seconds=settings.llm_timeout_seconds,
                 max_retries=settings.llm_max_retries,
-            )
-        elif groq_key_val:
-            # ADR-31 §3: No Gemini key configured, Groq key present -> Groq used as only provider
-            primary = GroqTransport(
-                api_key=groq_key_val,
-                model=settings.groq_model,
-                timeout_seconds=settings.llm_timeout_seconds,
-                max_retries=settings.llm_max_retries,
-            )
-        if (
-            groq_key_val
-            and primary is not None
-            and not isinstance(primary, GroqTransport)
-            and settings.llm_fallback_provider == "groq"
-        ):
-            backup = GroqTransport(
-                api_key=groq_key_val,
-                model=settings.groq_model,
-                timeout_seconds=settings.llm_timeout_seconds,
-                max_retries=settings.llm_max_retries,
-            )
-    elif settings.llm_provider == "groq":
-        if groq_key_val:
-            primary = GroqTransport(
-                api_key=groq_key_val,
-                model=settings.groq_model,
-                timeout_seconds=settings.llm_timeout_seconds,
-                max_retries=settings.llm_max_retries,
-            )
-    elif settings.llm_provider == "anthropic":
-        anthropic_key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else ""
-        if anthropic_key:
-            primary = AnthropicTransport(
-                api_key=anthropic_key,
-                model=settings.llm_model,
                 effort=settings.llm_effort,
-                timeout_seconds=settings.llm_timeout_seconds,
-                max_retries=settings.llm_max_retries,
             )
+            if groq_key_val and settings.llm_fallback_provider == "groq":
+                backup = groq()
+        elif groq_key_val:
+            primary = groq()  # ADR-31 §3: no Gemini key, a Groq key: Groq is the only provider
+    elif groq_key_val:  # llm_provider == "groq"
+        primary = groq()
 
     if primary is None:
         return None

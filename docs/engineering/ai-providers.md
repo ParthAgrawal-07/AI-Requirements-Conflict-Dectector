@@ -64,6 +64,10 @@ Classifier / BriefDrafter / …
 
 ## 4. Embedding model: `BAAI/bge-small-en-v1.5`
 
+> **Superseded for embeddings by ADR-33 (proposed, 7 Nov 2026):** measured on benchmark v2, bge-small was no
+> better than `all-MiniLM-L6-v2` at the same LLM cost, so the code stays on MiniLM; new projects start at a 0.70
+> threshold. Evidence: `eval/reports/s6_embedding_threshold.md`. The rest of this section is the original plan.
+
 | Property | Value | Consequence |
 |---|---|---|
 | Output size | **384** dimensions | same as all-MiniLM-L6-v2, so `embeddings.vector vector(384)`, `document_sections.embedding` and the HNSW index stay — **no migration** |

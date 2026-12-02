@@ -1,0 +1,87 @@
+{
+  "style": "post",
+  "context_pack": true,
+  "prompt_version": "v2",
+  "embedder": "all-MiniLM-L6-v2",
+  "k": 10,
+  "similarity_threshold": 0.7,
+  "split": "all",
+  "requirements_analysed": 40,
+  "requirements_extracted": 60,
+  "labels": 56,
+  "candidate_pairs": 31,
+  "candidate_recall": 0.6486486486486487,
+  "candidate_recall_by_category": {
+    "Conflicting": {
+      "labelled": 17,
+      "candidates": 12
+    },
+    "Duplicate": {
+      "labelled": 12,
+      "candidates": 9
+    },
+    "Dependent": {
+      "labelled": 8,
+      "candidates": 3
+    }
+  },
+  "missed_by_prefilter": [
+    "P-01\u2013REQ-032 (Conflicting)",
+    "P-04\u2013REQ-026 (Conflicting)",
+    "P-07\u2013REQ-037 (Conflicting)",
+    "P-10\u2013REQ-003 (Duplicate)",
+    "P-10\u2013REQ-031 (Duplicate)",
+    "P-11\u2013REQ-012 (Conflicting)",
+    "P-12\u2013REQ-042 (Duplicate)",
+    "P-13\u2013REQ-024 (Conflicting)",
+    "P-14\u2013REQ-049 (Dependent)",
+    "P-15\u2013REQ-040 (Dependent)",
+    "P-15\u2013REQ-041 (Dependent)",
+    "P-17\u2013REQ-046 (Dependent)",
+    "P-19\u2013REQ-027 (Dependent)"
+  ],
+  "llm_calls": 71,
+  "failed_items": 0,
+  "per_category": {
+    "Conflicting": {
+      "tp": 12,
+      "fp": 1,
+      "fn": 5,
+      "precision": 0.9230769230769231,
+      "recall": 0.7058823529411765,
+      "f1": 0.8000000000000002
+    },
+    "Duplicate": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 4,
+      "precision": 1.0,
+      "recall": 0.6666666666666666,
+      "f1": 0.8
+    },
+    "Dependent": {
+      "tp": 1,
+      "fp": 1,
+      "fn": 7,
+      "precision": 0.5,
+      "recall": 0.125,
+      "f1": 0.2
+    },
+    "Ambiguous": {
+      "tp": 6,
+      "fp": 10,
+      "fn": 0,
+      "precision": 0.375,
+      "recall": 1.0,
+      "f1": 0.5454545454545454
+    },
+    "Incomplete": {
+      "tp": 2,
+      "fp": 5,
+      "fn": 3,
+      "precision": 0.2857142857142857,
+      "recall": 0.4,
+      "f1": 0.3333333333333333
+    }
+  }
+}

@@ -50,7 +50,10 @@ services:
     restart: "no"
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        INSTALL_DEV: "1"  # pytest, ruff, mypy for `make test/lint/typecheck` (dev only)
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     env_file: .env
@@ -85,6 +88,13 @@ services:
     volumes:
       - ./backend:/app
       - uploads:/data/uploads   # same volume as `backend`: the worker reads what the API saved
+    # The image's check calls the API on :8000, which a worker does not serve; ask the worker.
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 20s
+      start_period: 60s
+      retries: 3
 
   # Periodic jobs (join-code expiry; later the LLM budget reset). Exactly one beat may run.
   beat:
@@ -93,6 +103,8 @@ services:
     environment:
       RUN_MIGRATIONS: "0"
     command: ["celery", "-A", "app.core.celery_app", "beat", "--loglevel=INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    healthcheck:
+      disable: true  # beat serves nothing to probe; the image's API check would always fail
     depends_on:
       redis:
         condition: service_healthy

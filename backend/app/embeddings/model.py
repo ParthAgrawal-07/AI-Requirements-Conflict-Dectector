@@ -19,8 +19,16 @@ from typing import Any, Protocol
 from app.models.embedding import EMBEDDING_DIM
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
-MODEL_VERSION = "all-MiniLM-L6-v2"
+BGE_SMALL = "BAAI/bge-small-en-v1.5"  # ADR-31's model, pending the threshold re-tune
 BATCH_SIZE = 64
+
+
+def version_of(model_name: str) -> str:
+    """The ``model_version`` stored with every vector: the model's name without its owner."""
+    return model_name.rsplit("/", 1)[-1]
+
+
+MODEL_VERSION = version_of(MODEL_NAME)
 
 
 class Embedder(Protocol):
@@ -34,10 +42,9 @@ class Embedder(Protocol):
 class SentenceTransformerEmbedder:
     """The production embedder. The model loads on first use, once per process."""
 
-    version = MODEL_VERSION
-
     def __init__(self, model_name: str = MODEL_NAME) -> None:
         self._model_name = model_name
+        self.version = version_of(model_name)
         self._model: Any = None
         self._lock = threading.Lock()
 
