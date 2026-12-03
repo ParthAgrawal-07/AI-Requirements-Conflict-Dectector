@@ -7,7 +7,7 @@
 | **Course** | IT314 — Software Engineering, Autumn 2026–27 |
 | **Team** | 10 members |
 | **Plan** | Revision 5 — planning documents in [`docs/planning/v5/`](../planning/v5/) |
-| **Note** | Status re-checked against `main` (`57d7906`) on 30 Nov 2026. Sprints 0–6 are merged: every scheduled story is implemented. What was deferred or not measured is in `project-status.md` §3 |
+| **Note** | Status re-checked against `main` (`782fad8`, the last merge before the 3 Dec 2026 deadline) on 3 Dec 2026. Sprints 0–7 are done: every scheduled story is implemented. What was deferred or not measured is in `project-status.md` §3. Measured test results: [`docs/testing/`](../testing/README.md). Final-submission documents: [`docs/final-submission/`](../final-submission/README.md) |
 
 ---
 
@@ -28,16 +28,23 @@
 | `data-model.md` | ER diagram, tables, data dictionary, indexing notes |
 | `api-reference.md` | Implemented endpoints (Sprint 0–1) and planned endpoints |
 | `task-breakdown.md` | Sprint 0–7 work with owners and dependencies |
-| `test-plan.md` | Test strategy, testing plan by sprint, test cases, accuracy validation |
+| `test-plan.md` | Test strategy, testing plan by sprint, test cases, accuracy validation, latest measured results (§8) |
 | `devops-guide.md` | Local setup, env config, Docker Compose, CI/CD |
 | `migration-runbook.md` | Running and writing Alembic migrations |
 | `conflict-detection-strategy.md` | How conflicts are found without losing them to the similarity filter: hybrid candidates, attribute extraction, pre-check notes, recall gates (ADR-30, Sprint 2 and 5) |
-| `ai-providers.md` | Gemini (primary) and Groq (backup) LLM providers, failover rules, the bge-small-en-v1.5 embedding model, configuration and open questions (ADR-31) |
-| `decision-log.md` | ADR-01–ADR-31 |
+| `ai-providers.md` | Gemini (primary) and Groq (backup) LLM providers, failover rules, the embedding model (all-MiniLM-L6-v2, ADR-33), configuration and open questions (ADR-31) |
+| `decision-log.md` | ADR-01–ADR-37 |
 | `history.md` | Planning revisions and merged pull requests, with attribution |
 | `INDEX.md` (this file) | Master index and change-impact matrix |
 
 Interface contracts agreed in Sprint 0 are in [`docs/contracts/`](../contracts/).
+
+Outside this folder:
+
+| Folder | Covers |
+|---|---|
+| [`docs/testing/`](../testing/README.md) | Latest measured test results (CI and local coverage on `782fad8`) and the evidence summaries behind them |
+| [`docs/final-submission/`](../final-submission/README.md) | Final-submission documents not held elsewhere in the repo: sprint details; unit, system, GUI, mutation and non-functional testing; not completed |
 
 ## 2. Source Documents (revision 5)
 
@@ -70,6 +77,7 @@ When one of these changes, check the documents in the "Also update" column befor
 | A new architecture decision | `decision-log.md`, and any doc whose content the decision overrides |
 | The issue taxonomy or requirement numbering | `requirements-spec.md` §0, and every doc that cites an FR/NFR/DR ID |
 | Anything merged in a given week | `history.md` |
+| Test results re-measured (CI run, coverage, mutation, load) | `docs/testing/README.md` and its `evidence/`, `test-plan.md` §8, `project-status.md` §1 |
 
 ## 4. Known Cross-Document Inconsistencies
 

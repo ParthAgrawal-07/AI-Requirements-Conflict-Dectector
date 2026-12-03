@@ -1,0 +1,92 @@
+# Frontend tests with v8 coverage on main at 782fad8 (PR #157), run locally on 3 Dec 2026.
+# Command: cd frontend && npx vitest run --coverage --coverage.reportOnFailure --coverage.reporter=text --coverage.reporter=json-summary
+# Environment: Windows 11, Node v22.13.0, vitest/2.1.9 win32-x64 node-v22.13.0, dependencies from 'npm install' (package-lock.json on main is out of sync with package.json, so 'npm ci' refuses).
+# Coverage settings from frontend/vite.config.ts: 141 files under src/; excluded are src/main.tsx, the developer-only pages
+# MapSpike.tsx, Prototypes.tsx and KitPage.tsx, and the type-only modules src/types.ts and src/api/types.ts.
+#
+# One test fails on this machine only: tests/ux-fixes.test.tsx > channel dates > 'names today and yesterday, and spells out any other day'.
+# dayLabel() formats with the machine's locale; on this en-IN Windows box it prints 'Sat, 3 Oct, 2026', which the
+# test's /3 Oct 2026|Oct 3, 2026/ does not accept. CI (Linux, run 46966726048) passes all 660 on the same commit.
+
+ Test Files  1 failed | 60 passed (61)
+      Tests  1 failed | 659 passed (660)
+   Duration  80.29s (transform 10.52s, setup 57.05s, collect 44.94s, tests 189.08s, environment 195.16s, prepare 18.17s)
+
+== Failure ==
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/ux-fixes.test.tsx > channel dates > names today and yesterday, and spells out any other day
+AssertionError: expected 'Sat, 3 Oct, 2026' to match /3 Oct 2026|Oct 3, 2026/
+
+- Expected: 
+/3 Oct 2026|Oct 3, 2026/
+
++ Received: 
+"Sat, 3 Oct, 2026"
+
+ ❯ tests/ux-fixes.test.tsx:97:70
+
+== Coverage: totals, then every file below 100% on any measure ==
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   99.23 |       98 |    97.9 |   99.23 |                   
+ api               |     100 |    98.95 |     100 |     100 |                   
+  client.ts        |     100 |    98.73 |     100 |     100 | 80                
+ app               |   99.88 |    98.87 |     100 |   99.88 |                   
+  routes.tsx       |     100 |    97.91 |     100 |     100 | 51,58             
+  socket.ts        |   99.65 |    99.37 |     100 |   99.65 | 40                
+  ...ermissions.ts |     100 |    95.23 |     100 |     100 | 34                
+ components        |   99.01 |    97.41 |     100 |   99.01 |                   
+  Charts.tsx       |     100 |       80 |     100 |     100 | 21,73             
+  Drawer.tsx       |   94.36 |    95.23 |     100 |   94.36 | 40-43             
+ ...ures/analytics |     100 |     97.7 |     100 |     100 |                   
+  ChangesPanel.tsx |     100 |    96.92 |     100 |     100 | 117,149           
+ features/auth     |   98.56 |    92.23 |     100 |   98.56 |                   
+  AccountPage.tsx  |   91.66 |    58.33 |     100 |   91.66 | 47-49,56-58       
+  ...countPage.tsx |   98.52 |       95 |     100 |   98.52 | 48-49             
+  ...EmailPage.tsx |     100 |    86.66 |     100 |     100 | 32,34             
+ ...ures/baselines |     100 |     97.5 |    90.9 |     100 |                   
+  BaselineList.tsx |     100 |    95.55 |   85.71 |     100 | 135,146           
+ features/changes  |   97.84 |    96.72 |   96.85 |   97.84 |                   
+  ChangeEditor.tsx |    98.3 |    96.94 |      88 |    98.3 | 85-87,98-100      
+  ...questList.tsx |   93.93 |    81.81 |     100 |   93.93 | 58-60,65-68       
+  ...questPage.tsx |   96.57 |    95.65 |     100 |   96.57 | 113-118           
+  DiffView.tsx     |     100 |    96.77 |     100 |     100 | 72-73             
+  ReviewsTab.tsx   |   94.68 |    97.56 |   93.33 |   94.68 | 144-154           
+  api.ts           |   98.63 |    97.56 |     100 |   98.63 | 315-316           
+ features/channels |   99.39 |    96.72 |   97.77 |   99.39 |                   
+  ChannelList.tsx  |     100 |      100 |   88.88 |     100 |                   
+  ChannelView.tsx  |     100 |    98.43 |     100 |     100 | 47                
+  Composer.tsx     |     100 |    98.24 |     100 |     100 | 59                
+  MessageItem.tsx  |     100 |       98 |     100 |     100 | 76                
+  Thread.tsx       |   94.11 |     87.5 |   66.66 |   94.11 | 53-55             
+  api.ts           |   98.02 |    92.68 |     100 |   98.02 | 240-242           
+  mentions.ts      |     100 |    91.66 |     100 |     100 | 13                
+ features/composer |   99.32 |      100 |   98.59 |   99.32 |                   
+  ...ringPanel.tsx |   97.18 |      100 |    90.9 |   97.18 | 270-275           
+ ...ures/dashboard |     100 |    97.75 |     100 |     100 |                   
+  ...boardPage.tsx |     100 |    98.48 |     100 |     100 | 153               
+  ScopeNote.tsx    |     100 |       80 |     100 |     100 | 24                
+ ...res/discussion |     100 |    98.44 |     100 |     100 |                   
+  ...sionPanel.tsx |     100 |    97.26 |     100 |     100 | 66,131            
+ features/findings |     100 |    99.56 |     100 |     100 |                   
+  FindingsPage.tsx |     100 |    96.42 |     100 |     100 | 67                
+ features/issues   |   99.18 |    99.01 |   98.52 |   99.18 |                   
+  IssueList.tsx    |   97.95 |    98.57 |   95.23 |   97.95 | 60-61,126-128     
+  ...ernDialog.tsx |     100 |    97.43 |     100 |     100 | 40                
+ features/map      |   98.25 |     97.6 |   93.75 |   98.25 |                   
+  GraphCanvas.tsx  |    94.9 |    92.95 |   64.28 |    94.9 | ...04-510,512-516 
+  MapPage.tsx      |     100 |    98.26 |     100 |     100 | 147-148           
+ features/members  |   99.85 |    98.92 |   97.36 |   99.85 |                   
+  ...rmissions.tsx |    98.8 |       88 |   71.42 |    98.8 | 65                
+  MembersTab.tsx   |   99.45 |    96.66 |   89.47 |   99.45 | 165               
+ .../notifications |      99 |     94.2 |   86.95 |      99 |                   
+  Inbox.tsx        |   98.62 |    91.83 |   78.57 |   98.62 | 36,133            
+ features/projects |   97.33 |     90.9 |    92.3 |   97.33 |                   
+  ...tHomePage.tsx |    92.3 |    96.55 |      80 |    92.3 | 98,108-113        
+  ...tOverview.tsx |     100 |       65 |     100 |     100 | 41-69             
+  ...tSwitcher.tsx |     100 |    94.11 |     100 |     100 | 20                
+  ...eHomePage.tsx |    90.9 |    80.95 |     100 |    90.9 | 65-70             
+  api.ts           |     100 |      100 |   88.23 |     100 |                   
+ ...s/requirements |     100 |    99.43 |     100 |     100 |                   
+  ...entsTable.tsx |     100 |    98.52 |     100 |     100 | 182               

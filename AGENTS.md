@@ -102,7 +102,8 @@ a single-Alembic-head check, and Docker builds. Run the same locally before push
 - Validate every LLM reply against its Pydantic schema. Record the provider and model on every stored AI result.
 - Prompts live in `prompts/` folders as versioned files, not inline strings.
 - Never log prompt text, requirement text or API keys.
-- Embeddings: `BAAI/bge-small-en-v1.5`, run locally (384 dims). A model change means re-embedding by `model_version`.
+- Embeddings: `sentence-transformers/all-MiniLM-L6-v2`, run locally (384 dims; ADR-33 kept it over ADR-31's
+  `bge-small-en-v1.5`). A model change means re-embedding by `model_version`.
 - Candidate generation follows ADR-30 (`conflict-detection-strategy.md`): similarity is a retrieval signal, not proof.
 
 ## 7. Domain rules — never break these

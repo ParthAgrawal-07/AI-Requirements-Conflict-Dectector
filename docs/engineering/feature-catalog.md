@@ -7,7 +7,7 @@
 | **Source** | [`IT314_RCD_Product_Backlog_v5.md`](../planning/v5/IT314_RCD_Product_Backlog_v5.md) (v3.4, 61 stories) and [`IT314_RCD_Epics_v5.md`](../planning/v5/IT314_RCD_Epics_v5.md) (15 epics) |
 | **Points** | **284 total · 224 scheduled** in Sprints 1–6 (37 · 38 · 37 · 37 · 38 · 37) · 60 deferred · US-23 is an outcome story with no points |
 | **Priorities (points)** | Must 168 · Should 74 · Could 42 |
-| **Status legend** | ✅ merged to `main` (merged PRs in brackets) · ⏸ deferred (post-MVP or cut in rev. 3–5). Status reflects `main` at `57d7906`, checked 30 Nov 2026 |
+| **Status legend** | ✅ merged to `main` (merged PRs in brackets) · ⏸ deferred (post-MVP or cut in rev. 3–5). Status reflects `main` at `782fad8` (#157, the last merge before the 3 Dec 2026 deadline), checked 3 Dec 2026 |
 | **Delivered on `main`** | All 48 scheduled stories are merged to `main` (224 points). The 13 deferred stories (60 points) were not built |
 
 ---
@@ -77,6 +77,25 @@
 | US-59 | Open-Items Report Beside the Approved Baseline | Should | 2 | S6 | EP-14 | Abhyudit | FR-74, FR-102, DR-22 | ✅ on `main` (#106) |
 | US-60 | Project Context Required Before Analysis | Must | 3 | S1 | EP-10 | Bansil (context service, SRS draft of the brief), Abhijeet (setup wizard UI), Keval (context pack in prompts) | FR-47, FR-103, FR-104, FR-105, NFR-39, DR-24 | ✅ on `main` (#27, #39) |
 | US-61 | Generate the Updated SRS with the LLM and Review It | Must | 5 | S6 | EP-14 | Bansil (generator, readiness, fidelity check, publishing), Pranshu (SRS API), Keval (section prompts, section review, SRS screen) | FR-106, FR-107, NFR-38, DR-25 | ✅ on `main` (#107, #108, #128, #129) |
+
+### 1.1 Changes after Sprint 6 (final push, 30 Nov – 2 Dec 2026)
+
+No new stories were added. These PRs hardened or extended delivered stories; the full list is in
+[`history.md`](history.md#sprint-7--release-and-final-push-30-nov--2-dec-2026).
+
+| Stories | Change | PRs |
+|---|---|---|
+| US-05, US-07, US-31 | Hybrid candidates (ADR-35), one-vs-many classification (ADR-34), hand-off check for Dependent (ADR-36), pair prompt v6, group prompt v3, single prompt v3; first live-model accuracy ([`eval/reports/accuracy_hybrid.md`](../../eval/reports/accuracy_hybrid.md)) | #136, #137, #143, #144, #148, #149, #151, #152, #153 |
+| US-10, US-35, US-37 | Approvals and lifecycle moves bound to the reviewed revision (FR-98) | #134, #136 |
+| US-03, US-31 | Interrupted analysis recovered; each pair or single check counted once | #134 |
+| US-14, US-50 | Map snapshot cached per revision (ADR-32), graph performance | #138 |
+| US-13 | Every dashboard number opens on exactly the rows it counted; project overview tiles | #140 |
+| US-19, US-25, US-27 | Role-bypass fix, response hardening; optional open sign-up with e-mail verification (ADR-37, off by default); join link on the account page | #146, #147, #156 |
+| US-49, US-26 | Per-member permission overrides (migration `0014`) | #141 |
+| US-61 | SRS access audited, discard wins over an in-flight generation, fidelity matched per printed ID; archiving an old SRS | #132, #141 |
+| US-29, US-38 | Paged threads and message links by id; unread counts; inbox redesign | #141, #153, #154 |
+| — | UI redesign (slate surfaces) and CohereSpace branding; deployment gated on CI | #132, #139, #155, #157 |
+| — | Coverage work: frontend and backend white-box tests; measured results on `782fad8` in [`docs/testing/`](../testing/README.md) | #145, #150 |
 
 ## 2. MVP Scope Note
 

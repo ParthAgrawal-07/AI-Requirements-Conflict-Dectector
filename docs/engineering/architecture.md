@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Status** | Modular monolith with API and worker processes, deployed on one Azure VM. Every module in this document is implemented on `main` (`57d7906`, 30 Nov 2026), including the updated SRS (`app/srs/`), exports (`app/export/`) and compliance |
+| **Status** | Modular monolith with API and worker processes, deployed on one Azure VM. Every module in this document is implemented on `main` (`782fad8`, checked 3 Dec 2026), including the updated SRS (`app/srs/`), exports (`app/export/`) and compliance |
 | **Detail** | `system-design.md` and `object-design.md`; changes for the extended scope in [`IT314_RCD_Design_Update_v5.md`](../planning/v5/IT314_RCD_Design_Update_v5.md) |
 
 ---
@@ -98,9 +98,9 @@ Directories that exist on `main` today: `api`, `clarification`, `classification`
 - **Backend API** — FastAPI with Pydantic schemas and SQLAlchemy; every route declares the permission it needs; services own transactions (ADR-09).
 - **Real-time** — WebSocket in the API process, fan-out via Redis pub/sub; events are published after commit; REST is the only write path; clients re-sync by REST on reconnect (ADR-15).
 - **Async processing** — Celery workers run extraction, analysis runs, consequence reports, suggestions and SRS drafting; tasks are idempotent per run ID (ADR-13).
-- **AI/NLP** — Sentence-Transformers with **BAAI/bge-small-en-v1.5** (384 dimensions, run locally in the worker) for embeddings; **Google Gemini** as the LLM with **Groq** as the backup when Gemini is unavailable (ADR-31, [`ai-providers.md`](ai-providers.md)); an `LLMClient` adapter for classification, clarification, suggestions, brief drafting and SRS narrative; every project-scoped call carries the context pack (ADR-28); a `BudgetGuard` enforces the per-project LLM budget (NFR-28).
+- **AI/NLP** — Sentence-Transformers with **all-MiniLM-L6-v2** (384 dimensions, run locally in the worker; ADR-33) for embeddings; **Google Gemini** as the LLM with **Groq** as the backup when Gemini is unavailable (ADR-31, [`ai-providers.md`](ai-providers.md)); an `LLMClient` adapter for classification, clarification, suggestions, brief drafting and SRS narrative; every project-scoped call carries the context pack (ADR-28); a `BudgetGuard` enforces the per-project LLM budget (NFR-28).
 - **Data** — PostgreSQL with pgvector for relational data and vector search (ADR-03); see `data-model.md`.
-- **Deployment** — Docker Compose for local dev and CI; Railway/Render for the backend, Vercel for the frontend, GitHub Actions for CI/CD (see `devops-guide.md`).
+- **Deployment** — Docker Compose for local dev and CI; production is one Azure VM running Docker Compose with Caddy (TLS), deployed by GitHub Actions once backend CI, frontend CI and E2E pass (see `devops-guide.md`). Railway/Render and Vercel were the original plan.
 
 ## 4. Key Architecture Decisions
 

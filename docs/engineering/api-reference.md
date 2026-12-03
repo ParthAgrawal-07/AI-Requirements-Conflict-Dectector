@@ -6,7 +6,7 @@
 |---|---|
 | **Base path** | `/api/v1` |
 | **Auth** | Bearer JWT (FR-37) on every endpoint except `/auth/login`, `/auth/signup`, `/auth/register`, `/auth/register/verify`, `/auth/signup-options`, `/auth/refresh` and `/auth/logout`. Every route also declares the **permission** it needs (`roles-and-access.md`) |
-| **Status** | 183 HTTP operations and the `/ws` WebSocket are implemented on `main` (`57d7906`); the full list is generated in [Appendix A](#appendix-a--every-implemented-operation). Section 0 details the Sprint 0–1 endpoints; sections 1+ are the original design and may differ from the code, which wins. The live schema is at `/docs` on a running backend |
+| **Status** | 189 HTTP operations and the `/ws` WebSocket are implemented on `main` (`782fad8`, 3 Dec 2026); the full list is generated in [Appendix A](#appendix-a--every-implemented-operation). Section 0 details the Sprint 0–1 endpoints; sections 1+ are the original design and may differ from the code, which wins. The live schema is at `/docs` on a running backend |
 
 ---
 
@@ -412,7 +412,7 @@ US-20 calls for a documented, versioned, public REST API for third-party consume
 
 ## Appendix A — Every Implemented Operation
 
-Generated on 30 Nov 2026 from the FastAPI OpenAPI schema of `main` at `57d7906` (`app.openapi()`), so it lists
+Generated on 3 Dec 2026 from the FastAPI OpenAPI schema of `main` at `782fad8` (`app.openapi()`; 189 operations), so it lists
 exactly what the code serves. Grouped by tag. Permissions per route are in each route module's docstring and
 in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket gateway is `/ws`
 (`app/realtime/gateway.py`, authenticates in its first frame); it is not in the OpenAPI schema.
@@ -429,6 +429,9 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | auth | `GET` | `/api/v1/auth/me` | Return the authenticated user and their workspaces |
 | auth | `POST` | `/api/v1/auth/refresh` | Trade the refresh cookie for a new access token (silent re-login) |
 | auth | `POST` | `/api/v1/auth/signup` | Create an account with a join code |
+| auth | `POST` | `/api/v1/auth/register` | Open sign-up, step 1: e-mail a verification link (ADR-37) |
+| auth | `POST` | `/api/v1/auth/register/verify` | Open sign-up, step 2: verify the e-mail and create the account and workspace |
+| auth | `GET` | `/api/v1/auth/signup-options` | Which ways to create an account this server offers |
 | baselines | `GET` | `/api/v1/baselines/{baseline_id}` | One baseline and the requirements it froze |
 | baselines | `GET` | `/api/v1/baselines/{baseline_id}/compare/{other_baseline_id}` | What changed from one baseline to another |
 | baselines | `GET` | `/api/v1/projects/{project_id}/baselines` | The project's baselines |
@@ -511,7 +514,7 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | discussion | `DELETE` | `/api/v1/requirements/{requirement_id}/watch` | Stop watching a requirement |
 | discussion | `GET` | `/api/v1/requirements/{requirement_id}/watch` | Am I watching this requirement? |
 | discussion | `PUT` | `/api/v1/requirements/{requirement_id}/watch` | Watch a requirement |
-| documents | `DELETE` | `/api/v1/documents/{document_id}` | Remove an uploaded SRS from the project (requirements and baselines stay) |
+| documents | `DELETE` | `/api/v1/documents/{document_id}` | Remove an uploaded SRS from the project (its requirements and baselines stay) |
 | documents | `GET` | `/api/v1/documents/{document_id}` | Get a document's processing status and progress |
 | documents | `GET` | `/api/v1/projects/{project_id}/documents` | List the project's documents |
 | documents | `POST` | `/api/v1/projects/{project_id}/documents` | Upload an SRS document into a project and queue it for extraction |
@@ -548,7 +551,7 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | messages | `DELETE` | `/api/v1/messages/{message_id}` | Delete your own chat message (its replies stay) |
 | messages | `GET` | `/api/v1/messages/{message_id}` | One message (clients re-read it after a message.* event) |
 | messages | `PATCH` | `/api/v1/messages/{message_id}` | Edit your own chat message (shown as edited) |
-| messages | `GET` | `/api/v1/messages/{message_id}/thread` | A thread: its first message, then the replies, oldest first |
+| messages | `GET` | `/api/v1/messages/{message_id}/thread` | A thread: its first message, then a page of replies, oldest first |
 | notifications | `GET` | `/api/v1/notifications` | My inbox |
 | notifications | `GET` | `/api/v1/notifications/counts` | Unread counts per group |
 | notifications | `POST` | `/api/v1/notifications/read` | Mark notifications as read |
@@ -601,7 +604,7 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | workspaces | `POST` | `/api/v1/workspaces/{workspace_id}/leave` | Leave the workspace (the last Owner must transfer ownership first) |
 | workspaces | `GET` | `/api/v1/workspaces/{workspace_id}/members` | The workspace's active members and their roles |
 | workspaces | `GET` | `/api/v1/workspaces/{workspace_id}/members/{user_id}/permissions` | A member's role permissions and the grants and revokes on top of them |
-| workspaces | `PUT` | `/api/v1/workspaces/{workspace_id}/members/{user_id}/permissions` | Give or take away specific permissions for one member |
+| workspaces | `PUT` | `/api/v1/workspaces/{workspace_id}/members/{user_id}/permissions` | Give or take away specific permissions for one member (applies on their next request) |
 | workspaces | `DELETE` | `/api/v1/workspaces/{workspace_id}/members/{user_id}` | Remove a member: access ends at once and their sockets close |
 | workspaces | `PATCH` | `/api/v1/workspaces/{workspace_id}/members/{user_id}` | Change a member's workspace role (applies on their next request) |
 | workspaces | `GET` | `/api/v1/workspaces/{workspace_id}/needs-reassignment` | Items still owned by former members (SX-11) |

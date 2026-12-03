@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Engine** | PostgreSQL + pgvector extension |
-| **Status** | 30 Alembic migrations on `main` (`57d7906`), from `0001` (initial schema) to `0012a` (updated SRS documents, the head). The ER diagram and tables below were written at Sprint 1; the models in `backend/app/models/` and the migrations in `backend/alembic/versions/` are authoritative for tables added since. Plan: [`IT314_RCD_Design_Update_v5.md` §4.3](../planning/v5/IT314_RCD_Design_Update_v5.md#43-migration-plan) |
+| **Status** | 35 Alembic migrations on `main` (`782fad8`, 3 Dec 2026), from `0001` (initial schema) to `0014` (per-member permission overrides and SRS archiving, the single head). The ER diagram and tables below were written at Sprint 1; the models in `backend/app/models/` and the migrations in `backend/alembic/versions/` are authoritative for tables added since. Plan: [`IT314_RCD_Design_Update_v5.md` §4.3](../planning/v5/IT314_RCD_Design_Update_v5.md#43-migration-plan) |
 
 ---
 
@@ -184,7 +184,7 @@ No context is backfilled: projects that `0004` created as `active` keep `context
 |---|---|---|
 | id | UUID (PK) | |
 | requirement_id | UUID (FK, unique) | |
-| vector | vector(384) | BAAI/bge-small-en-v1.5 output (ADR-31; same size as the earlier all-MiniLM-L6-v2, so no migration) — FR-07, FR-08 |
+| vector | vector(384) | all-MiniLM-L6-v2 output (ADR-33; ADR-31's bge-small-en-v1.5 has the same size, so either needs no migration) — FR-07, FR-08 |
 | model_version | varchar | For re-embedding on model upgrade |
 
 ### candidate_pairs

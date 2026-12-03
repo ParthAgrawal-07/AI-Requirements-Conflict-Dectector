@@ -93,7 +93,7 @@ Full feature list: [`docs/planning/v5/IT314_RCD_Requirements_Spec_v5.md`](docs/p
 
 **AI / NLP Core**
 - Google Gemini API (primary) and Groq API (backup) — classification, clarification, suggestions, brief drafting
-- Sentence-Transformers (`BAAI/bge-small-en-v1.5`, run locally) — requirement embeddings
+- Sentence-Transformers (`all-MiniLM-L6-v2`, run locally; ADR-33) — requirement embeddings
 - pgvector (PostgreSQL extension) — vector similarity search / candidate-pair pre-filtering
 
 **Document Ingestion**
@@ -298,7 +298,6 @@ See [`.env.example`](.env.example) for the full, commented list. Key variables:
 | `LLM_PROVIDER` / `LLM_FALLBACK_PROVIDER` | `gemini` / `groq` — see `docs/engineering/ai-providers.md` |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Google Gemini API key and model |
 | `GROQ_API_KEY`, `GROQ_MODEL` | Groq API key and model (backup) |
-| `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` |
 | `JWT_SECRET` | Secret for signing auth tokens |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | JWT lifetime in minutes (default 60) |
 | `MAX_UPLOAD_SIZE_MB` | Upload size cap enforced by the API (default 25) |
@@ -326,8 +325,8 @@ These were the seven Week 0 roles. From Sprint 3 the 10 members own features end
 
 ## Project Status
 
-**Sprint 7 (release week)** — IT314 Autumn 2026–27. Checked against `main` on 30 Nov 2026; detail in
-[`docs/engineering/project-status.md`](docs/engineering/project-status.md).
+**Complete** — IT314 Autumn 2026–27. Checked against `main` at `782fad8` (the last merge before the 3 Dec 2026
+deadline); detail in [`docs/engineering/project-status.md`](docs/engineering/project-status.md).
 
 - [x] Requirements (FR-01–FR-107, NFR-01–NFR-39, DR-01–DR-25), 61-story backlog, sprint plan (revision 5)
 - [x] Sprint 0–1: tenancy, roles and permissions, join codes, project context, upload, extraction
@@ -336,7 +335,10 @@ These were the seven Week 0 roles. From Sprint 3 the 10 members own features end
 - [x] Sprint 4: issues, raise a concern, PR-style change requests with consequence checks, review and merge, version history
 - [x] Sprint 5 (Checkpoint 2): AI suggestions with feedback, decision rules, rule-based cross-checks, notifications, dashboard, baselines
 - [x] Sprint 6: LLM-generated updated SRS with fidelity check, DOCX/PDF/Markdown export, open-items report, compliance protection, severity, timeline, change log, map preview and time slider, discussion and votes
-- [x] Deployment: Azure VM, deploy on push to `main`
+- [x] Deployment: Azure VM, deploy on push to `main` once backend CI, frontend CI and E2E pass
+- [x] Sprint 7 final push (#131–#157): post-review fixes, hybrid candidates and the hand-off check, open sign-up, coverage, CohereSpace rebrand
+- [x] Tests on `782fad8`: backend 4,790 passed (99% statements), frontend 660 passed (99.23% statements, 98.00% branches), E2E 31 passed / 3 skipped — [test results](docs/testing/README.md)
+- [x] Final submission documents (3 Dec 2026) — [`docs/final-submission/`](docs/final-submission/README.md)
 - [ ] Final demo (Week 14)
 
 ---
@@ -347,6 +349,7 @@ These were the seven Week 0 roles. From Sprint 3 the 10 members own features end
 - [Planning documents, revision 5](docs/planning/v5/) — requirements spec, product backlog, epics, sprint plan, design
 - [Project status](docs/engineering/project-status.md) · [Feature catalog](docs/engineering/feature-catalog.md) · [History of merged PRs](docs/engineering/history.md)
 - [System design](docs/engineering/system-design.md) · [Object design](docs/engineering/object-design.md) · [Diagrams](docs/engineering/diagrams.md) · [API reference](docs/engineering/api-reference.md)
+- [Test results and evidence](docs/testing/README.md) · [Final-submission documents](docs/final-submission/README.md)
 - [Test plan](docs/engineering/test-plan.md) · [DevOps guide](docs/engineering/devops-guide.md) · [Decision log](docs/engineering/decision-log.md)
 
 ---

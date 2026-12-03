@@ -7,7 +7,7 @@
 | **Scope** | The classes and modules inside the backend, from the domain model down to collaborations |
 | **Companion** | `system-design.md` (architecture, runtime, deployment, cross-cutting) |
 | **Supersedes** | The class diagram in `diagrams.md`, which predates the implementation (differences in §2.3) |
-| **Status legend** | ✅ implemented and tested · ⬜ not built. Re-checked against `main` (`57d7906`) on 30 Nov 2026 |
+| **Status legend** | ✅ implemented and tested · ⬜ not built. Re-checked against `main` (`57d7906`) on 30 Nov 2026; changes merged up to `782fad8` (2 Dec) are listed in [`feature-catalog.md` §1.1](feature-catalog.md#11-changes-after-sprint-6-final-push-30-nov--2-dec-2026) |
 | **Revision 5** | Written before the Step 7 scope extension. [`IT314_RCD_Design_Update_v5.md`](../planning/v5/IT314_RCD_Design_Update_v5.md) extends §2–§5 and replaces §10 (done below); anything it does not mention is unchanged |
 
 **Notation.** The backend is Python, and much of it is modules of functions rather than classes. A module that plays a class-like role in a diagram is drawn as `<<module>>`. `<<DTO>>` marks Pydantic data-transfer objects, `<<entity>>` marks SQLAlchemy ORM classes, `<<interface>>` marks a Protocol/ABC.

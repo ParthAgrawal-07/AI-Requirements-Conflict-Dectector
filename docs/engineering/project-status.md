@@ -7,8 +7,8 @@
 | **Course** | IT314 — Software Engineering, Autumn 2026–27 |
 | **Team size** | 10 members |
 | **Plan** | Revision 5 — [`IT314_RCD_Sprint_Plan_v5.md`](../planning/v5/IT314_RCD_Sprint_Plan_v5.md) |
-| **Current phase** | Sprint 7 (Week 14): release — bug bash, demo data, rehearsal, final report. All Sprint 1–6 stories are merged. Submission deadline 3 Dec 2026 |
-| **Last updated** | 30 Nov 2026 (against `main` at `57d7906`, 29 Nov 2026) |
+| **Current phase** | Complete. Sprint 7 (release) closed with the final submission on 3 Dec 2026; all Sprint 1–6 stories are merged. Submission documents: [`docs/final-submission/`](../final-submission/README.md) |
+| **Last updated** | 3 Dec 2026 (against `main` at `782fad8`, PR #157, the last merge before the deadline) |
 
 ---
 
@@ -16,9 +16,10 @@
 
 | Metric | Value | Note |
 |---|---|---|
-| Overall phase | Sprint 7 (release) | Sprints 0–6 merged; every scheduled story is on `main` |
+| Overall phase | Complete | Sprints 0–7 done; every scheduled story is on `main` |
 | Delivered on `main` | 48 of 48 scheduled stories (224 points) | See [`feature-catalog.md`](feature-catalog.md) for each story's PRs |
-| CI on `main` | Green | Backend CI, Frontend CI, E2E and Deploy (Azure VM) all passed on the last push (#130, 29 Nov) |
+| CI on `main` | Green | Every job of `Deploy (Azure VM)` passed on `782fad8` (run 46966726048, 2 Dec): lint and types, backend 4,790 tests, frontend 660 tests, E2E 31 passed / 3 skipped, pip-audit, Docker builds, deploy |
+| Tests | Backend 99.34% statements, 98.27% branches · frontend 99.23% statements, 98.00% branches (local runs; CI: backend 99% statements) | Full results and evidence: [`docs/testing/`](../testing/README.md) |
 | Deployment | Live on one Azure VM | Deployed by `.github/workflows/deploy-azure.yml` on every push to `main` ([`devops-guide.md`](devops-guide.md)) |
 | Sprints | S0 (1 week) + S1–S6 (2 weeks each) + S7 release week | 14 weeks |
 | Backlog stories | 61 (US-01–US-61) in 15 epics | US-23 is outcome-only, no development task |
@@ -41,7 +42,7 @@
 | S4 | 8–9 | Issues (AI and human-raised), PR-style change requests, findings delta, agreement rules, versions | 37 | ✅ All 7 stories merged (#71–#88) |
 | S5 | 10–11 | AI suggestions with feedback, decision rules, rule-based cross-checks, notifications, dashboard, baselines, lint and pre-flight → **CP2** | 38 | ✅ All 8 stories merged (#87–#103); CP2 report `eval/reports/cp2.md`, load test `load/reports/cp2.md` |
 | S6 | 12–13 | Written change log, map preview and time slider, **LLM-generated updated SRS**, export + open-items report, compliance, severity, votes | 37 | ✅ All 10 stories merged (#106–#111, #113, #114, #116, #118, #122, #128, #129); final accuracy report `eval/reports/final.md` (#105) |
-| S7 | 14 | Release: bug bash, deployment freeze, demo data, rehearsal, final report | 0 | 🟡 In progress |
+| S7 | 14 | Release: bug bash, deployment freeze, demo data, rehearsal, final report | 0 | ✅ Final push merged 30 Nov – 2 Dec (#131–#157, see [`history.md`](history.md#sprint-7--release-and-final-push-30-nov--2-dec-2026)); final submission 3 Dec |
 
 ## 3. What Is Not Complete
 
@@ -54,18 +55,35 @@ US-43 Q&A over the baseline, US-44 health analytics, US-46 workspace search, US-
 US-48 links to work items, US-54 structural change requests. Reasons in
 [`feature-catalog.md` §3](feature-catalog.md#3-deferred--post-mvp-backlog).
 
-**Not measured:**
+**Measured after Sprint 6** (detail in [`docs/testing/README.md`](../testing/README.md)):
 
-* Classification precision/recall/F1 per category and the 30-suggestion correctness study need a live
-  model run; the final accuracy report ([`eval/reports/final.md`](../../eval/reports/final.md)) leaves them
-  empty rather than estimated. What is measured: extraction 60/60; candidate pre-filter recall 50.0%
-  (document) and 48.6% (posts) at threshold 0.75; rule checks catch 16/16 rule-labelled reworded
-  conflicts with 0/5 false positives, 4/5 held-out, and 5 of 8 planted conflicts with 0 hits on 1,770
-  non-conflicting pairs (NFR-37); SRS fidelity and change-log checks pass.
-* Advanced ML depth (a fine-tuned embedding model, gap D6) was not done.
+* Live-model classification ([`eval/reports/accuracy_hybrid.md`](../../eval/reports/accuracy_hybrid.md) §6,
+  Groq `openai/gpt-oss-120b`, hybrid candidates, benchmark v2): 73 of 82 labelled issues found (recall
+  **0.89**), strict precision **0.75**; recall 1.00 for Conflicting, Ambiguous and Incomplete. **Dependent is
+  weak**: held-out precision / recall / F1 0.43 / 0.75 / 0.55. The labelled set is small.
+* Rules and other checks, unchanged since the final accuracy report ([`eval/reports/final.md`](../../eval/reports/final.md)):
+  extraction 60/60; rule checks catch 16/16 rule-labelled reworded conflicts with 0/5 false positives, 4/5
+  held-out, and 5 of 8 planted conflicts with 0 hits on 1,770 non-conflicting pairs (NFR-37); SRS fidelity and
+  change-log checks pass.
+* Mutation testing: backend (mutmut) 73.9% over 10 modules; frontend (Stryker) 79.67% over 9 files.
+* Load (k6, rules-only, local stack): NFR-24, NFR-25, NFR-26 and NFR-32 pass; the map snapshot under a
+  reconnect storm does not (p95 5.59 s against NFR-02's 2 s).
+* Live site: production smoke test 9/9; TLS grade A+ (HSTS not sent at the time of the scan); NFR-03 dashboard
+  warm median 475 ms, cold median 3.26 s (1 of 6 cold loads under 3 s).
+
+**Not measured or not done:**
+
+* The 30-suggestion correctness study (NFR-36) needs human raters; it has no results.
+* A manual WCAG 2.1 AA audit (only the automated axe checks run), per-story acceptance on the live site, and
+  usability-session numbers for US-22.
+* NFR-01 and NFR-38 were timed without a model and on 60 requirements, so they are not the NFRs as written.
+* Backups (NFR-09) are not implemented.
+* Advanced ML depth (a fine-tuned embedding model, gap D6) was not done; the NLI cross-encoder is exploratory
+  (open PR #160, ADR-38 proposed).
 
 **Known limits:** upload is not rate-limited (login, sign-up, join codes, messages and authoring aids are);
-e-mail notifications need SMTP, which the MVP does not have; files are stored on the VM's local disk.
+notifications are in-app only (e-mail digests are US-39, deferred); the only mail sent is the open sign-up
+verification link (ADR-37, needs `SMTP_HOST`); files are stored on the VM's local disk.
 
 ## 4. Team and Areas of Ownership
 

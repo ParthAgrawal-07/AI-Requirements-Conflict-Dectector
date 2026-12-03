@@ -1,5 +1,11 @@
 # Final Accuracy and Regression Report — Sprint 6 (feature freeze)
 
+> **Update, 3 Dec 2026:** classification precision / recall was measured after this report, with a live model:
+> [`accuracy_hybrid.md`](accuracy_hybrid.md) §6 (Groq `openai/gpt-oss-120b`, hybrid candidates): recall 73 / 82 =
+> **0.89**, strict precision **0.75**; Dependent stays weak (held-out P / R / F1 0.43 / 0.75 / 0.55). First scores:
+> [`s6_live_classification.md`](s6_live_classification.md). The suggestion correctness study (§4) still has no
+> results. This report is otherwise unchanged.
+
 | | |
 |---|---|
 | **Owner** | Abhyudit (QA — accuracy) · reviewers Heet (candidates, rules), Keval (classification, SRS prompts), Bansil (SRS fidelity), Dhavni (change log) |
