@@ -33,7 +33,7 @@
 | `migration-runbook.md` | Running and writing Alembic migrations |
 | `conflict-detection-strategy.md` | How conflicts are found without losing them to the similarity filter: hybrid candidates, attribute extraction, pre-check notes, recall gates (ADR-30, Sprint 2 and 5) |
 | `ai-providers.md` | Gemini (primary) and Groq (backup) LLM providers, failover rules, the embedding model (all-MiniLM-L6-v2, ADR-33), configuration and open questions (ADR-31) |
-| `decision-log.md` | ADR-01–ADR-37 |
+| `decision-log.md` | ADR-01–ADR-38 |
 | `history.md` | Planning revisions and merged pull requests, with attribution |
 | `INDEX.md` (this file) | Master index and change-impact matrix |
 

@@ -203,11 +203,16 @@ None of these carries a story; all scheduled work is merged.
 
 | PR | Change |
 |---|---|
-| #160 | feat(embeddings): rank pending pairs with the NLI cross-encoder (ADR-38, proposed) |
-| #159 | docs(readme): map CohereSpace brand assets, resolve placeholders, and add MIT LICENSE |
 | #117 | chore: add SECURITY.md, CONTRIBUTING.md, fix config/LLM provider type, add pipeline timing logs |
 | #115 | docs: Comprehensive Code Review — Security, Architecture & Quality Audit |
 | #104 | Verify #94 Docker runtime fixes against current main |
+
+### Merged after the deadline (3 Dec 2026)
+
+| Date | PR | Change | Author |
+|---|---|---|---|
+| 2026-12-03 | #160 | feat(embeddings): rank pending pairs with the NLI cross-encoder (ADR-38; ranking only, on when `NLI_MODEL` is set; migration `0015`) | the-heet-shah |
+| 2026-12-03 | #159 | docs(readme): rewrite the README around CohereSpace, map brand assets, add the MIT LICENSE | the-heet-shah |
 
 ### Documentation (3 Dec 2026)
 

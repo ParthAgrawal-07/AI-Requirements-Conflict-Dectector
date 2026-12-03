@@ -46,6 +46,7 @@ from sqlalchemy.orm import Session
 from app.classification.grouping import PairGroup, plan_groups
 from app.core.celery_app import celery_app
 from app.core.config import get_settings
+from app.embeddings.nli import rank_pairs
 from app.models import (
     AnalysisRun,
     AnalysisRunStatus,
@@ -186,7 +187,13 @@ def start_requirement_run(
         )
         run.pairs_total = len(candidates.pending)
         run.checks_total = 1 if needs_check else 0
-        _save_work(db, run, candidates.pending, [requirement.id] if needs_check else [])
+        _save_work(
+            db,
+            run,
+            candidates.pending,
+            [requirement.id] if needs_check else [],
+            rank=llm_configured,
+        )
     except Exception:
         # Hand the claim back, or the run stays RUNNING with nothing dispatched and neither a
         # redelivery, activation nor the budget sweep would ever pick it up again.
@@ -249,7 +256,7 @@ def start_document_run(
         started_at=datetime.now(UTC),
     )
     db.add(run)
-    _save_work(db, run, candidates.pending, to_check)
+    _save_work(db, run, candidates.pending, to_check, rank=llm_configured)
     _fan_out(
         db,
         run,
@@ -265,12 +272,23 @@ def _save_work(
     run: AnalysisRun,
     pair_ids: list[uuid.UUID],
     requirement_ids: list[uuid.UUID],
+    *,
+    rank: bool,
 ) -> None:
+    """Store the run's work items. With ``rank``, pairs get a dispatch priority from the NLI
+    cross-encoder (ADR-38) when one is configured; without one they keep the old order."""
     db.flush()
+    ranked = rank_pairs(db, pair_ids) if rank else None
+    priority = {pair_id: i for i, pair_id in enumerate(ranked or [])}
     db.add_all(
-        AnalysisWorkItem(run_id=run.id, kind=kind, subject_id=subject_id)
-        for kind, ids in (("pair", pair_ids), ("check", requirement_ids))
-        for subject_id in ids
+        AnalysisWorkItem(
+            run_id=run.id, kind="pair", subject_id=pair_id, priority=priority.get(pair_id)
+        )
+        for pair_id in pair_ids
+    )
+    db.add_all(
+        AnalysisWorkItem(run_id=run.id, kind="check", subject_id=requirement_id)
+        for requirement_id in requirement_ids
     )
     db.commit()
 
@@ -346,7 +364,12 @@ def dispatch_due_work(
                 AnalysisWorkItem.next_dispatch_at <= now,
             ),
         )
-        .order_by(AnalysisRun.created_at, AnalysisWorkItem.kind.desc(), AnalysisWorkItem.subject_id)
+        .order_by(
+            AnalysisRun.created_at,
+            AnalysisWorkItem.kind.desc(),
+            AnalysisWorkItem.priority.asc().nulls_last(),
+            AnalysisWorkItem.subject_id,
+        )
         .with_for_update(of=AnalysisWorkItem, skip_locked=True)
         .execution_options(populate_existing=True)
     )
@@ -371,8 +394,14 @@ def dispatch_due_work(
         by_run: dict[uuid.UUID, list[uuid.UUID]] = {}
         for item in pair_items:
             by_run.setdefault(item.run_id, []).append(item.subject_id)
+        ranked_runs = {item.run_id for item in pair_items if item.priority is not None}
         for current_run_id, pair_ids in by_run.items():
             groups = pair_groups(db, pair_ids, size)
+            if current_run_id in ranked_runs:
+                # Groups form around shared requirements, not ranks: send first the group
+                # holding the best-ranked pair (ADR-38).
+                position = {pair_id: i for i, pair_id in enumerate(pair_ids)}
+                groups.sort(key=lambda group: min(position[p] for p in group.pairs))
             grouped_ids = {pair_id for group in groups for pair_id in group.pairs}
             for group in groups:
                 args = [
@@ -684,7 +713,7 @@ def _resume_work(
         run.pairs_total = run.pairs_done + run.pairs_failed + len(pair_ids)
         run.checks_total = run.checks_done + run.checks_failed + len(to_check)
         has_work = bool(pair_ids or to_check)
-        _save_work(db, run, pair_ids, to_check)
+        _save_work(db, run, pair_ids, to_check, rank=llm_configured)
     _fan_out(db, run, has_work=has_work, llm_configured=llm_configured, dispatch=dispatch)
 
 

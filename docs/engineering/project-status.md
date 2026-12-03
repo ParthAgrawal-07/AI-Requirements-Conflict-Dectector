@@ -78,8 +78,8 @@ US-48 links to work items, US-54 structural change requests. Reasons in
   usability-session numbers for US-22.
 * NFR-01 and NFR-38 were timed without a model and on 60 requirements, so they are not the NFRs as written.
 * Backups (NFR-09) are not implemented.
-* Advanced ML depth (a fine-tuned embedding model, gap D6) was not done; the NLI cross-encoder is exploratory
-  (open PR #160, ADR-38 proposed).
+* Advanced ML depth (a fine-tuned embedding model, gap D6) was not done; an NLI cross-encoder that orders the pairs to
+  classify (ADR-38) was merged after the deadline (#160, 3 Dec) and is off unless `NLI_MODEL` is set.
 
 **Known limits:** upload is not rate-limited (login, sign-up, join codes, messages and authoring aids are);
 notifications are in-app only (e-mail digests are US-39, deferred); the only mail sent is the open sign-up

@@ -1081,6 +1081,222 @@
    }
   },
   {
+   "order": "fusion: v2 + v2 duplicate + similarity (app, ADR-38)",
+   "budget": 0.25,
+   "pairs": 93,
+   "calls": 42,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 12,
+      "fp": 1,
+      "fn": 3,
+      "precision": 0.9230769230769231,
+      "recall": 0.8
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 4,
+      "fp": 3,
+      "fn": 6,
+      "precision": 0.5714285714285714,
+      "recall": 0.4
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 9,
+      "fp": 2,
+      "fn": 1,
+      "precision": 0.8181818181818182,
+      "recall": 0.9
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 1,
+      "fp": 3,
+      "fn": 3,
+      "precision": 0.25,
+      "recall": 0.25
+     }
+    }
+   }
+  },
+  {
+   "order": "fusion: v2 + v2 duplicate + similarity (app, ADR-38)",
+   "budget": 0.5,
+   "pairs": 186,
+   "calls": 57,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 2,
+      "fn": 0,
+      "precision": 0.8823529411764706,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 4,
+      "fp": 5,
+      "fn": 6,
+      "precision": 0.4444444444444444,
+      "recall": 0.4
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 9,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.6923076923076923,
+      "recall": 0.9
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 2,
+      "fp": 4,
+      "fn": 2,
+      "precision": 0.3333333333333333,
+      "recall": 0.5
+     }
+    }
+   }
+  },
+  {
+   "order": "fusion: v2 + v2 duplicate + similarity (app, ADR-38)",
+   "budget": 0.75,
+   "pairs": 279,
+   "calls": 70,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.42857142857142855,
+      "recall": 0.75
+     }
+    }
+   }
+  },
+  {
+   "order": "fusion: v2 + v2 duplicate + similarity (app, ADR-38)",
+   "budget": 1.0,
+   "pairs": 372,
+   "calls": 82,
+   "scores": {
+    "dev": {
+     "Conflicting": {
+      "tp": 15,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7894736842105263,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 11,
+      "fp": 0,
+      "fn": 3,
+      "precision": 1.0,
+      "recall": 0.7857142857142857
+     },
+     "Dependent": {
+      "tp": 5,
+      "fp": 5,
+      "fn": 5,
+      "precision": 0.5,
+      "recall": 0.5
+     }
+    },
+    "heldout": {
+     "Conflicting": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 0,
+      "precision": 0.7142857142857143,
+      "recall": 1.0
+     },
+     "Duplicate": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0
+     },
+     "Dependent": {
+      "tp": 3,
+      "fp": 4,
+      "fn": 1,
+      "precision": 0.42857142857142855,
+      "recall": 0.75
+     }
+    }
+   }
+  },
+  {
    "order": "random (mean of 50)",
    "budget": 0.25,
    "pairs": 93,
@@ -1317,6 +1533,10 @@
   "fusion: v2 + zero-shot duplicate + similarity": {
    "document": 16,
    "post": 1
+  },
+  "fusion: v2 + v2 duplicate + similarity (app, ADR-38)": {
+   "document": 10,
+   "post": 3
   }
  }
 }

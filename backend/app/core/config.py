@@ -149,6 +149,12 @@ class Settings(BaseSettings):
     # artifact. Reaches dependencies worded differently; on benchmark v2 it fires on 30 pairs,
     # 11 of them labelled dependencies (eval/reports/handoff.md).
     candidate_handoff: bool = True
+    # ADR-38: a fine-tuned NLI cross-encoder orders the pending pairs of a run so the likeliest
+    # conflicts and duplicates are classified first when the LLM budget runs out mid-run. A
+    # Hugging Face model id or a local folder; empty switches it off (pairs keep the old order).
+    # It only orders — it never drops a pair or decides a category (ADR-30 §2, DR-10).
+    nli_model: str = ""
+    nli_batch_size: int = Field(default=16, ge=1, le=256)
     # Heet (US-51, FR-83): the composer's "similar requirements" panel. Lower than the candidate
     # threshold on purpose — a hint is cheap to ignore, a missed duplicate is not.
     similar_hint_min_similarity: float = Field(default=0.5, ge=0, le=1)

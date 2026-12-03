@@ -6,7 +6,7 @@
 | **Requirements** | US-05 (recall first), NFR-21, NFR-37, DR-10 (similarity ≠ conflict), ADR-30 §2 (no signal vetoes a pair), ADR-35 |
 | **Base model** | `cross-encoder/nli-deberta-v3-base` (MNLI/SNLI-trained DeBERTa-v3, 3 labels: contradiction / entailment / neutral) |
 | **Benchmark** | benchmark v2: planted SRS + 40 posts, 4,950 pairs, 25 labelled conflicts (15 dev, 10 held-out), 18 duplicates, 13 dependencies |
-| **Status** | Measured only. Nothing in the app uses it. Using it needs an ADR and the owners of `embeddings/` and `classification/` |
+| **Status** | §7.1 is built as ADR-38 (Proposed): the fine-tuned v2 model orders a run's pending pairs (`app/embeddings/nli.py`), off unless `NLI_MODEL` is set. The pre-check note in the prompt (§7.1, second half) is not built |
 | **Date** | 22–23 Nov 2026 |
 
 ## 1. Summary

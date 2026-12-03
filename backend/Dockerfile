@@ -54,7 +54,9 @@ COPY --from=builder /opt/venv /opt/venv
 WORKDIR /app
 COPY --chown=app:app . .
 
-RUN mkdir -p /data/uploads && chown app:app /data/uploads
+# The model cache is created here, owned by app, so a named volume mounted on it starts out
+# writable (docker-compose.prod.yml keeps the downloaded models across deploys).
+RUN mkdir -p /data/uploads /home/app/.cache && chown app:app /data/uploads /home/app/.cache
 VOLUME ["/data/uploads"]
 
 USER app
