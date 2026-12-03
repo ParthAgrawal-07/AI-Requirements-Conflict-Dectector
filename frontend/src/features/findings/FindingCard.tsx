@@ -28,8 +28,8 @@ export function FindingCard({ finding, onOpen }: FindingCardProps) {
         {finding.requirements.some((requirement) => requirement.is_protected) && (
           <ProtectedBadge compact />
         )}
-        <span className="meter" title="How sure the analysis is that the category is right">
-          <span className="meter-track" aria-hidden="true">
+        <span className="confidence-meter" title="How sure the analysis is that the category is right">
+          <span className="confidence-meter-track" aria-hidden="true">
             <span style={{ width: `${finding.confidence_percent}%` }} />
           </span>
           <span className="confidence">{finding.confidence_percent}% confidence</span>

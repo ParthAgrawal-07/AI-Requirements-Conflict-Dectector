@@ -793,10 +793,11 @@
 .finding-card[data-category="Incomplete"] { --category: var(--proposed); }
 .finding-card[data-category="Dependent"] { --category: var(--ink-faint); }
 .finding-header { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
-.finding-header .meter { margin-left: var(--space-2); }
+.finding-header .confidence-meter { margin-left: var(--space-2); }
 .finding-header .badge-ai { margin-left: auto; }
-.meter { display: inline-flex; align-items: center; gap: var(--space-2); }
-.meter-track {
+/* Not ".meter": the usage panel's global .meter (fixed height, clipped) would crop the label. */
+.confidence-meter { display: inline-flex; align-items: center; gap: var(--space-2); }
+.confidence-meter-track {
   width: 56px;
   height: 4px;
   border-radius: 999px;
@@ -804,7 +805,7 @@
   box-shadow: inset 0 0 0 1px var(--line);
   overflow: hidden;
 }
-.meter-track > span { display: block; height: 100%; background: var(--ink-soft); border-radius: inherit; }
+.confidence-meter-track > span { display: block; height: 100%; background: var(--ink-soft); border-radius: inherit; }
 .confidence { font-weight: 550; font-size: 13.5px; color: var(--ink-soft); }
 .low-confidence { margin: var(--space-2) 0 0; color: var(--proposed); font-size: 14px; }
 .finding-ids { margin: var(--space-3) 0 var(--space-1); font-weight: 500; color: var(--ink); }
