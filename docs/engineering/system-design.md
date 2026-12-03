@@ -349,7 +349,7 @@ erDiagram
   WORKSPACE {
     uuid id PK
     string name UK
-    float similarity_threshold "0 to 1, default 0.75"
+    float similarity_threshold "0 to 1, default 0.60"
   }
   USER {
     uuid id PK
