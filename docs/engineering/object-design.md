@@ -100,6 +100,8 @@ classDiagram
     <<entity>>
     +UUID id
     +float similarity_score
+    +float nli_contradiction
+    +float nli_entailment
     +ordered(first, second)$ tuple
   }
   class Finding {
