@@ -603,6 +603,9 @@ in [`docs/contracts/permissions.md`](../contracts/permissions.md). The WebSocket
 | workspaces | `PATCH` | `/api/v1/workspaces/{workspace_id}` | Rename a workspace |
 | workspaces | `POST` | `/api/v1/workspaces/{workspace_id}/leave` | Leave the workspace (the last Owner must transfer ownership first) |
 | workspaces | `GET` | `/api/v1/workspaces/{workspace_id}/members` | The workspace's active members and their roles |
+| ai-usage | `GET` | `/api/v1/projects/{project_id}/llm-usage` | AI calls used and left this month, estimated tokens, `exhausted` flag |
+| ai-usage | `GET` | `/api/v1/projects/{project_id}/llm-usage/log` | Latest AI calls (`baseline.manage`) |
+| ai-usage | `GET` | `/api/v1/workspaces/{workspace_id}/llm-usage` | AI usage totals across the workspace's projects |
 | workspaces | `GET` | `/api/v1/workspaces/{workspace_id}/members/{user_id}/permissions` | A member's role permissions and the grants and revokes on top of them |
 | workspaces | `PUT` | `/api/v1/workspaces/{workspace_id}/members/{user_id}/permissions` | Give or take away specific permissions for one member (applies on their next request) |
 | workspaces | `DELETE` | `/api/v1/workspaces/{workspace_id}/members/{user_id}` | Remove a member: access ends at once and their sockets close |

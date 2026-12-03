@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | **Engine** | PostgreSQL + pgvector extension |
-| **Status** | 36 Alembic migrations on `main` (3 Dec 2026), from `0001` (initial schema) to `0015` (NLI ranking scores on candidate pairs, ADR-38, the single head). `782fad8`, the submission commit, ended at `0014`. The ER diagram and tables below were written at Sprint 1; the models in `backend/app/models/` and the migrations in `backend/alembic/versions/` are authoritative for tables added since. Plan: [`IT314_RCD_Design_Update_v5.md` §4.3](../planning/v5/IT314_RCD_Design_Update_v5.md#43-migration-plan) |
+| **Status** | 37 Alembic migrations on `main` (3 Dec 2026), from `0001` (initial schema) to `0016` (the AI usage log, the single head); `0015` adds the NLI ranking scores on candidate pairs (ADR-38). `782fad8`, the submission commit, ended at `0014`. The ER diagram and tables below were written at Sprint 1; the models in `backend/app/models/` and the migrations in `backend/alembic/versions/` are authoritative for tables added since. Plan: [`IT314_RCD_Design_Update_v5.md` §4.3](../planning/v5/IT314_RCD_Design_Update_v5.md#43-migration-plan) |
 
 ---
 
@@ -66,6 +66,8 @@ the rows against `app/core/permissions.py`.
 `stakeholder_group`, `joined_at`, `ended_at`. **At most one active membership per (user, workspace)** — a
 partial unique index `WHERE ended_at IS NULL`; ended rows are history, so rejoining never edits old rows.
 `member_permission_overrides`: PK `(membership_id, permission)`, `granted` (true = given on top of the role, false = taken away), `set_by`; cascades with the membership, so rejoining never restores them. `documents.archived_at/archived_by`: an uploaded SRS removed from the list (file deleted, requirements kept).
+
+`llm_usage_log`: one row per AI call: `project_id` (nullable, SET NULL), `at`, `model`, `status` (`ok`, `failed`, `blocked`), `input_tokens`, `output_tokens` (estimates, about four characters per token). "Used" this month = non-blocked rows since the 1st (UTC); the limit is `projects.llm_budget_monthly_calls`.
 
 `project_members`: PK `(project_id, user_id)`, optional `role_override_id` (project-level role, FR-79).
 

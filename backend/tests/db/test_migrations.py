@@ -31,6 +31,7 @@ EXPECTED_TABLES = {
     "memberships",
     "project_members",
     "member_permission_overrides",
+    "llm_usage_log",
     # Sprint 1 (0011_project_context)
     "project_contexts",
     "document_sections",

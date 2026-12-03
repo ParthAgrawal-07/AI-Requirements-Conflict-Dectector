@@ -9,6 +9,7 @@ import { Button } from "../../components/Button";
 import { useToast } from "../../components/Toast";
 import { Icon } from "../../components/Icon";
 import { useArchiveDocument, useDocuments, useProject } from "./api";
+import { UsagePanel } from "../usage/UsagePanel";
 import { ProjectOverview } from "./ProjectOverview";
 import { DocumentProgressList, UploadDialog } from "./UploadDialog";
 
@@ -84,6 +85,10 @@ export function ProjectHomePage() {
       </div>
 
       <ProjectOverview projectId={projectId} base={`/w/${workspaceId}/p/${projectId}`} />
+
+      <div style={{ marginBottom: 24 }}>
+        <UsagePanel projectId={projectId} />
+      </div>
 
       <section aria-label="Documents">
         <h2 className="section-title">
