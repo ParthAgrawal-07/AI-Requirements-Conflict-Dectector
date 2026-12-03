@@ -197,6 +197,8 @@ No context is backfilled: projects that `0004` created as `active` keep `context
 | similarity_score | float | Above configurable threshold — FR-09, FR-10 |
 | generated_at | timestamp | |
 | is_active | boolean | Whether the pair is still part of analysis. Retired pairs keep their finding references (0013). |
+| nli_contradiction, nli_entailment | float, nullable | ADR-38 ranking scores from the NLI cross-encoder: mean P(contradiction) over both directions; mutual entailment (the smaller direction). A ranking signal, never a verdict (DR-10). NULL when no model is configured (0015) |
+| nli_model | varchar(128), nullable | The cross-encoder that produced the scores (0015) |
 
 ### analysis_work_items
 
@@ -205,6 +207,7 @@ No context is backfilled: projects that `0004` created as `active` keep `context
 | run_id, kind, subject_id | UUID, varchar, UUID (composite PK) | One item per pair or single check in an analysis run (0013) |
 | outcome | varchar, nullable | done or failed. NULL while pending, including when the run is waiting for budget. |
 | next_dispatch_at | timestamp with time zone, nullable | Expiration of a delivery lease. NULL means the item is ready to dispatch. |
+| priority | integer, nullable | ADR-38: dispatch position of a pair within its run, 0 first, from the NLI ranking. NULL when nothing was ranked (0015) |
 
 ### findings
 

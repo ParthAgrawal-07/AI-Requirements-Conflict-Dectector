@@ -74,6 +74,11 @@ class CandidatePair(UUIDPrimaryKeyMixin, Base):
     classified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     a_version: Mapped[int | None]
     b_version: Mapped[int | None]
+    # ADR-38 ranking signal, kept so an order can be explained; never a verdict (DR-10).
+    # ``nli_entailment`` is the mutual one: min(P(entail | A→B), P(entail | B→A)).
+    nli_contradiction: Mapped[float | None] = mapped_column(Float)
+    nli_entailment: Mapped[float | None] = mapped_column(Float)
+    nli_model: Mapped[str | None] = mapped_column(String(128))
 
     requirement_a: Mapped[Requirement] = relationship(foreign_keys=[requirement_a_id])
     requirement_b: Mapped[Requirement] = relationship(foreign_keys=[requirement_b_id])
@@ -304,3 +309,5 @@ class AnalysisWorkItem(Base):
     subject_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     outcome: Mapped[str | None] = mapped_column(String(6))
     next_dispatch_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Dispatch position within the run, 0 first (ADR-38); NULL when no ranking ran.
+    priority: Mapped[int | None]
