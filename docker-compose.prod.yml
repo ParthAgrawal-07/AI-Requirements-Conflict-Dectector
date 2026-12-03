@@ -25,12 +25,16 @@ services:
     ports: !reset []
     volumes: !override
       - uploads:/data/uploads
+      - models:/home/app/.cache   # downloaded models survive a deploy (see the worker)
     restart: unless-stopped
 
   # The image's healthcheck calls the API on :8000, which neither the worker nor beat serves.
   worker:
     volumes: !override
       - uploads:/data/uploads
+      # The embedding model and the NLI cross-encoder (ADR-38, ~370 MB) download on first use.
+      # Without this volume every deploy recreates the worker and downloads them again.
+      - models:/home/app/.cache
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.core.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
       interval: 60s
@@ -66,3 +70,4 @@ services:
 volumes:
   caddy_data:
   caddy_config:
+  models:
