@@ -27,3 +27,10 @@ Versioned IT314 RCD planning documents live in [`planning/`](planning/), one sub
 - [Sprint Plan](planning/v5/IT314_RCD_Sprint_Plan_v5.md)
 - [Sprint Work Assignment (PDF)](planning/v5/IT314_RCD_Sprint_Work_Assignment_v5.pdf)
 - [Sprint Detailed (PDF)](planning/v5/IT314_RCD_Sprint_Detailed_v5.pdf)
+
+## Final submission and test results
+
+- [`final-submission/`](final-submission/README.md) — sprint details, testing and not-completed documents of
+  the IT314 final submission (3 Dec 2026), as Markdown
+- [`testing/`](testing/README.md) — the latest measured test results on `main` (`782fad8`) and the evidence
+  summaries behind them

@@ -12,7 +12,7 @@
 |---|---|
 | **Primary LLM** | **Google Gemini API** |
 | **Backup LLM** | **Groq API** — used only when Gemini is unavailable (§3) |
-| **Embedding model** | **`BAAI/bge-small-en-v1.5`**, run locally in the worker with Sentence-Transformers (no API call, no cost per embedding) |
+| **Embedding model** | **`sentence-transformers/all-MiniLM-L6-v2`** (ADR-33; ADR-31 planned `BAAI/bge-small-en-v1.5`, see §4), run locally in the worker with Sentence-Transformers (no API call, no cost per embedding) |
 
 Every LLM call still goes through the one `LLMClient` adapter (`app/classification/llm_client.py`, ADR-28 context pack,
 NFR-38 budget): classification, clarification questions, suggestions, brief drafting, SRS narrative. Nothing else in the
@@ -111,7 +111,7 @@ directory in a volume in Compose). Measure similar-hint latency again with `eval
 | `GROQ_MODEL` | *to be decided* | see §7 |
 | `LLM_TIMEOUT_SECONDS`, `LLM_MAX_RETRIES` | `60`, `2` | per provider call |
 | `LLM_PAIR_GROUP_SIZE` | `10` | candidate pairs per one-vs-many call (ADR-34); `1` = one call per pair |
-| `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | `model_version` is derived from it |
+| `EMBEDDING_MODEL` | — | not built: the model is fixed in `app/embeddings/model.py` (`MODEL_NAME`, ADR-33) |
 
 These replace the single `LLM_API_KEY` / `LLM_MODEL` / `LLM_EFFORT` (the effort setting is specific to the previous
 provider). Keys live in `.env` locally and in the hosting provider's secret settings in staging and production; never in
@@ -125,7 +125,7 @@ the frontend.
 | `core/config.py`, `.env.example` | variables of §5 | Keval (Parth reviews config) | S2 |
 | `requirements.txt` | the official Google Gen AI SDK and the Groq SDK; drop `anthropic` | Keval | S2 |
 | tests | `FakeTransport` stays; add tests for the failover rules of §3 (outage → backup; refusal and invalid output → no backup) | Keval | S2 |
-| `embeddings/model.py` | `MODEL_NAME = "BAAI/bge-small-en-v1.5"`, `MODEL_VERSION = "bge-small-en-v1.5"`, read from `EMBEDDING_MODEL` | Heet | S2 |
+| `embeddings/model.py` | `MODEL_NAME = "BAAI/bge-small-en-v1.5"`, `MODEL_VERSION = "bge-small-en-v1.5"`, read from `EMBEDDING_MODEL` — **not done**: measured and kept on MiniLM (ADR-33) | Heet | S2 |
 | re-embedding | run the embedding stage over existing documents once (rows with the old `model_version` are re-embedded) | Heet | S2 |
 | threshold | re-tune `similarity_threshold` on the dev split; record in `eval/reports/s2.md` | Heet, Abhyudit | S2 |
 | benchmark | CP1 accuracy reported **per provider** (Gemini primary run; one Groq run for comparison), with and without the context pack | Abhyudit | S3 |

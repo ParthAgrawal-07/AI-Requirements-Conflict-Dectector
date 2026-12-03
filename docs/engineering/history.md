@@ -160,7 +160,44 @@ calendar weeks; each title carries the story IDs. Work for Sprints 3–6 was spl
 | 2026-11-29 | #129 | feat(srs): updated SRS screen, readiness card, section review, SRS page and tests (US-61) | kevaldarji6126 |
 | 2026-11-29 | #130 | test: add isolation, accessibility and production smoke tests | Affan689 |
 
-### Still open on 30 Nov 2026
+## Sprint 7 — Release and Final Push (30 Nov – 2 Dec 2026)
+
+Post-review fixes, AI-quality work and coverage, merged in the final-push order. No new stories; each PR
+names the stories it hardens. The last merge before the 3 Dec deadline is #157 (`782fad8`).
+
+| Date | PR | Change | Author |
+|---|---|---|---|
+| 2026-11-30 | #131 | docs: mark Sprint 6 complete and record 30 Nov test results | ParthAgrawal-07 |
+| 2026-11-30 | #132 | Gate Azure deployment on CI and fix SRS auditing, cancellation, and fidelity (US-61, NFR-13, DR-25) | ParthAgrawal-07 |
+| 2026-12-01 | #134 | Bind approvals to reviewed revisions and recover interrupted analysis (FR-98, US-03, US-31; migration `0013`) | ParthAgrawal-07 |
+| 2026-12-01 | #135 | docs: state the team as 10 members everywhere | ParthAgrawal-07 |
+| 2026-12-02 | #145 | test: frontend coverage for app, changes, findings, map, members and dashboard | Affan689 |
+| 2026-12-02 | #139 | feat(frontend): redesign the UI around slate surfaces and meaningful colour | pranshu-chovatiya |
+| 2026-12-02 | #146 | fix(security): close role bypass, harden responses, dev tools in compose (NFR-35, US-19, US-27) | ParthAgrawal-07 |
+| 2026-12-02 | #138 | feat: improve graph performance and add snapshot caching (US-14, ADR-32) | DC-01051 |
+| 2026-12-02 | #151 | fix(classification): harden LLM transports; first live classification scores | kevaldarji6126 |
+| 2026-12-02 | #143 | feat(classification): single-requirement prompt v3; inbox rail | aprk05 |
+| 2026-12-02 | #136 | fix(review): bind approvals to what was decided; composer fixes; pair prompts v3/v4 | Bansil08 |
+| 2026-12-02 | #140 | fix(dashboard): open each number on its rows; UI polish and project overview (US-13, FR-28) | pranshu-chovatiya |
+| 2026-12-02 | #149 | feat(embeddings): hybrid candidates, hand-off signal and NLI eval (ADR-35, ADR-36) | the-heet-shah |
+| 2026-12-02 | #153 | feat(classification): classify pairs one-vs-many and page threads (ADR-34) | PrimeNotFound |
+| 2026-12-02 | #152 | feat(classification): pair v6, group v3, single v4 and the hand-off check (ADR-35, ADR-36) | kevaldarji6126 |
+| 2026-12-02 | #144 | eval: benchmark with hybrid candidates, prompt evals and the accuracy report | aprk05 |
+| 2026-12-02 | #148 | eval: budget simulation of a cross-encoder pre-filter | DC-01051 |
+| 2026-12-02 | #137 | eval: dev recordings of group prompts v2 and v3 | Bansil08 |
+| 2026-12-02 | #147 | feat(auth): open sign-up with e-mail verification (ADR-37); ADR-35/36 docs (migration `0013b`) | ParthAgrawal-07 |
+| 2026-12-02 | #150 | test(backend): raise coverage to 100% of reachable code; remove the unreachable `AnthropicTransport` | abhyudits |
+| 2026-12-02 | #141 | UX fixes: inbox, map, permissions, help, insights, SRS removal (per-member permission overrides, migration `0014`) | Bansil08 |
+| 2026-12-02 | #154 | fix(channels): correlate read marker in channel list unread count | ParthAgrawal-07 |
+| 2026-12-02 | #155 | feat(frontend): add CohereSpace logo and icon assets | the-heet-shah |
+| 2026-12-02 | #156 | feat(frontend): link to the join page from the account page (US-25) | ParthAgrawal-07 |
+| 2026-12-02 | #157 | feat(frontend): rebrand the app as CohereSpace with its logo | ParthAgrawal-07 |
+
+Not on `main`: #133 (coverage branch `test/parth-coverage-final`) was closed unmerged, superseded by #145 and
+#150; #142 (project-only join codes, AI usage meter) was merged into `feat/bansil-ux-fixes`, not into `main`;
+#158 was closed.
+
+### Still open at the deadline (3 Dec 2026)
 
 None of these carries a story; all scheduled work is merged.
 
@@ -169,6 +206,19 @@ None of these carries a story; all scheduled work is merged.
 | #117 | chore: add SECURITY.md, CONTRIBUTING.md, fix config/LLM provider type, add pipeline timing logs |
 | #115 | docs: Comprehensive Code Review — Security, Architecture & Quality Audit |
 | #104 | Verify #94 Docker runtime fixes against current main |
+
+### Merged after the deadline (3 Dec 2026)
+
+| Date | PR | Change | Author |
+|---|---|---|---|
+| 2026-12-03 | #160 | feat(embeddings): rank pending pairs with the NLI cross-encoder (ADR-38; ranking only, on when `NLI_MODEL` is set; migration `0015`) | the-heet-shah |
+| 2026-12-03 | #159 | docs(readme): rewrite the README around CohereSpace, map brand assets, add the MIT LICENSE | the-heet-shah |
+
+### Documentation (3 Dec 2026)
+
+| Date | Change |
+|---|---|
+| 2026-12-03 | Final-submission documents added under [`docs/final-submission/`](../final-submission/); test results re-measured on `782fad8` in [`docs/testing/`](../testing/README.md); status, test and design documents brought up to `782fad8` |
 
 ## Open Items Status
 
@@ -180,5 +230,5 @@ None of these carries a story; all scheduled work is merged.
 
 ## Next Entry
 
-*Sprint 7 (release week): bug bash, demo data, rehearsal and the final demo. Submission deadline
-3 Dec 2026; no commits after it.*
+*None planned. Sprint 7 closed with the final submission on 3 Dec 2026; the open PRs above are
+post-semester work.*

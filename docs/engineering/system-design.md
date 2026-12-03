@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| **Scope** | The whole AI Requirements Conflict Detector. Status markers re-checked against `main` (`57d7906`) on 30 Nov 2026 |
+| **Scope** | The whole AI Requirements Conflict Detector. Status markers re-checked against `main` (`782fad8`, the last merge before the 3 Dec 2026 deadline) on 3 Dec 2026 |
 | **Companion** | `object-design.md` (classes, patterns, state machines, object-level interactions) |
 | **Builds on** | `architecture.md` (module ownership), `diagrams.md` (initial UML), `data-model.md`, `decision-log.md` |
 | **Status legend** | ✅ implemented and tested · 🟡 part done · ⬜ not built |
@@ -104,7 +104,7 @@ flowchart TB
 
 | Container | Technology | Responsibility | Status |
 |---|---|---|---|
-| SPA | React, Vite, TypeScript, Tailwind, TanStack Query, React Flow | UI; holds no business rules | ✅ |
+| SPA | React, Vite, TypeScript, Tailwind, TanStack Query, Cytoscape.js (live map; React Flow only in the Sprint 0 `MapSpike`) | UI; holds no business rules | ✅ |
 | API | FastAPI, Pydantic, SQLAlchemy | AuthN/Z, validation, short synchronous reads/writes, enqueueing jobs | ✅ |
 | Worker | Celery | Long-running pipeline stages | ✅ extraction, embedding, candidates, classification, suggestions |
 | PostgreSQL + pgvector | `pgvector/pgvector:pg16` | System of record and similarity search | ✅ schema + migrations |
@@ -120,50 +120,57 @@ flowchart TB
 ```mermaid
 flowchart TB
   subgraph mw["HTTP edge: middleware stack, outermost first"]
-    m1["RequestContextMiddleware<br/>request id, access log"]
+    m1["RequestContextMiddleware<br/>request id, access log, security headers"]
     m2["CORSMiddleware"]
     m3["MaxBodySizeMiddleware<br/>413 before the body is read"]
-    m1 --> m2 --> m3
+    m4["GZipMiddleware"]
+    m1 --> m2 --> m3 --> m4
   end
 
-  subgraph apil["API layer: app/api"]
-    r1["auth routes"]
-    r2["documents routes"]
-    r3["findings, reports, requirements<br/>stubs"]
-    h["health routes"]
+  subgraph apil["API layer: app/api (thin routes, one access declaration each)"]
+    r1["auth, me, join codes, workspaces, projects, roles"]
+    r2["documents, requirements, composer, drafts, context, intake"]
+    r3["findings, suggestions, severity, concerns, clarifications, AI feedback"]
+    r4["change requests, consequences, decision rules, baselines, SRS, exports, compliance"]
+    r5["channels, messages, social, timeline, analytics, reports"]
+    ws["/ws gateway (app/realtime)"]
   end
 
   subgraph svc["Service layer: app/services"]
-    s1["users"]
-    s2["documents"]
-    s3["processing"]
-    s4["storage + upload_validation"]
+    s1["access, membership, roles, sessions, signup, registration"]
+    s2["documents, processing, storage, upload_validation"]
+    s3["analysis_orchestrator, findings, review_state"]
+    s4["change_requests, reviews, agreement, lifecycle, decision_rules, baselines, compliance"]
+    s5["channels, messages, social, timeline, analytics, issues"]
   end
 
-  subgraph pipe["Pipeline modules"]
-    p1["ingestion"]
-    p2["embeddings"]
-    p3["classification"]
-    p4["clarification"]
+  subgraph pipe["Domain modules"]
+    p1["ingestion, intake, context"]
+    p2["embeddings, search (rule checks)"]
+    p3["classification (LLM client, prompts)"]
+    p4["clarification, suggestions, consequences"]
+    p5["graph, notifications, lint, srs, export"]
   end
 
   subgraph core["Cross-cutting: app/core"]
     c1["config"]
-    c2["security + auth"]
+    c2["security, auth, permissions"]
     c3["database"]
-    c4["errors + logging"]
-    c5["celery_app + tasks"]
+    c4["errors, logging, mail"]
+    c5["Celery app and tasks"]
   end
 
   dom["Domain models and schemas<br/>app/models, app/schemas"]
 
-  m3 --> apil
+  m4 --> apil
   apil --> svc
   svc --> dom
-  s3 --> p1
-  p1 -.->|"planned chain"| p2 -.-> p3 -.-> p4
+  s2 --> p1
+  s3 --> p2 --> p3
+  s4 --> p4
   apil --> c2
   svc --> c3
+  c5 --> s2
   c5 --> s3
 ```
 
@@ -342,7 +349,7 @@ erDiagram
   WORKSPACE {
     uuid id PK
     string name UK
-    float similarity_threshold "0 to 1, default 0.75"
+    float similarity_threshold "0 to 1, default 0.60"
   }
   USER {
     uuid id PK
@@ -440,7 +447,7 @@ erDiagram
 | **Constraint names are deterministic.** | `NAMING_CONVENTION` on `MetaData` | Migrations behave the same on every machine |
 | **Cascades follow ownership.** Deleting a document removes its requirements, versions, embeddings, findings. | `ON DELETE CASCADE` down the tree, `RESTRICT` toward audit/users | Cleanup is automatic; history that must survive cannot be cascaded away |
 
-**Vector search.** `embeddings.vector` is `vector(384)` (BAAI/bge-small-en-v1.5, ADR-31) behind an **HNSW** index with cosine distance. HNSW needs no training data and works from the first row, unlike IVFFlat. Changing the embedding model means a new migration plus a re-embed job; `model_version` identifies stale rows.
+**Vector search.** `embeddings.vector` is `vector(384)` (all-MiniLM-L6-v2, ADR-33) behind an **HNSW** index with cosine distance. HNSW needs no training data and works from the first row, unlike IVFFlat. Changing the embedding model means a new migration plus a re-embed job; `model_version` identifies stale rows.
 
 ---
 
@@ -473,22 +480,28 @@ flowchart LR
 
 `migrate` runs once and `backend`/`worker` wait for it, so two containers can never race to apply the same migration. GitHub Actions runs the same stack shape: real Postgres+pgvector and Redis service containers (not mocks), then ruff, mypy, pytest with coverage, a single-migration-head check, `pip-audit`, and a Docker build.
 
-### Production target
+### Production
 
 ```mermaid
 flowchart LR
-  user(["Users"]) --> cdn["Vercel<br/>static React build"]
-  cdn -->|"HTTPS"| api["Railway or Render<br/>API service"]
-  api --> pg[("Managed PostgreSQL<br/>with pgvector")]
-  api --> rd[("Managed Redis")]
-  rd --> wk["Same platform<br/>worker service"]
-  wk --> pg
-  api --- fs[/"Shared volume or<br/>object storage"/]
-  wk --- fs
-  wk -->|"HTTPS"| llm["LLM provider"]
+  user(["Users"]) -->|"HTTPS"| caddy["frontend container: Caddy<br/>TLS (Let's Encrypt), static React build,<br/>reverse proxy for /api and /ws"]
+  subgraph vm["One Azure VM: docker-compose.yml + docker-compose.prod.yml"]
+    caddy --> api["backend: uvicorn"]
+    api --> pg[("db: PostgreSQL 16 + pgvector")]
+    api --> rd[("redis")]
+    rd --> wk["worker: Celery"]
+    rd --> bt["beat: Celery scheduler"]
+    wk --> pg
+    api --- fs[/"uploads volume"/]
+    wk --- fs
+  end
+  wk -->|"HTTPS"| llm["Gemini (primary), Groq (backup)"]
 ```
 
-> **Open constraint (Sprint 5):** container disks on these platforms are private and ephemeral. API and worker run as **separate services**, so uploads need a shared volume or S3-compatible object storage. `app/services/storage.py` is the one place to swap, because callers use storage *keys*, never filesystem paths.
+A push to `main` runs `.github/workflows/deploy-azure.yml`: it calls backend CI, frontend CI and E2E, and deploys
+only when all three pass (#132). API and worker share the VM's uploads volume, so the Sprint 5 constraint on
+ephemeral platform disks does not apply; `app/services/storage.py` is still the one place to swap for object
+storage. Railway/Render and Vercel were the original plan ([`devops-guide.md`](devops-guide.md)).
 
 | Environment | `ENVIRONMENT` | Differences |
 |---|---|---|
@@ -511,7 +524,7 @@ flowchart LR
 | Stale privileges | Role and active flag re-read from the database on every request | ✅ |
 | Session theft | Access token in memory only; refresh token in an HttpOnly cookie scoped to `/api/v1/auth`, single-use and rotated, a replay revokes the whole session; logout revokes it; refresh/logout need a custom header (CSRF) | ✅ |
 | Cross-tenant access | Workspace filter in every query; 404 for foreign rows; an invariant test fails if any `/api/v1` route lacks authentication | ✅ |
-| Privilege escalation | `require_roles()` per route; no public sign-up, accounts are provisioned via CLI | ✅ |
+| Privilege escalation | Every `/api/v1` route declares one of `requires("perm")`, `requires_any(...)`, `Authenticated` or `PublicRoute`, checked by `tests/api/test_access_invariants.py`; permission names, never role names; no one grants a permission they do not hold. Sign-up needs a join code; open sign-up with e-mail verification exists for public deployments and is off by default (ADR-37) | ✅ |
 | Malicious uploads | Extension allow-list, **content sniffing** (never the client `Content-Type`), PDF end-marker check, DOCX structure and zip-bomb limits, sanitised filename used for display only, files stored under generated keys, storage keys cannot escape the root | ✅ |
 | Upload DoS | Size limit refused before the body is read, plus byte counting for chunked bodies | ✅ |
 | Tampering with history | Append-only audit trigger; immutable `original_ai_output` | ✅ |
@@ -527,7 +540,7 @@ flowchart LR
 - **Idempotent workers.** `acks_late` plus `task_reject_on_worker_lost` means a task may run twice. `process_document` claims the row with `SELECT … FOR UPDATE`; a `done`/`failed` document is skipped, and one stuck in `processing` is redone from scratch, replacing partial output.
 - **Failures are visible.** A failed document ends `failed` with a readable reason prefixed by the stage (`[storage]`, `[extraction]`, `[persistence]`) — US-02/US-03 forbid silent drops. Raw exception text goes to the logs only.
 - **Bounded runtime.** Celery soft and hard time limits stop a stuck LLM or parser call from holding a worker forever.
-- **LLM calls (planned, NFR-07).** Up to 3 retries with exponential backoff; a pair that still fails is recorded as failed, not dropped (see §12, gap G1).
+- **LLM calls (NFR-07).** Transports retry transient errors; invalid output is asked for again up to 3 times; a pair that still fails is recorded as failed (`classification_status`), never dropped. Groq is used only when Gemini is unavailable (ADR-31), and an exhausted budget parks the run until it returns (NFR-28).
 - **Health.** `/health` (liveness, touches nothing) and `/health/ready` (checks PostgreSQL and Redis, returns 503 when degraded).
 
 ### 9.3 Performance and scalability
@@ -553,7 +566,7 @@ One typed `Settings` object, populated from environment variables (12-factor), v
 
 ### 9.6 Testing strategy
 
-Real PostgreSQL + pgvector and Redis in tests and CI — not sqlite or mocks — because the design depends on database behaviour (CHECK constraints, triggers, HNSW, `FOR UPDATE`). The suite covers units (security, config, validation, storage), database guarantees (schema, migrations up/down, models in sync with migrations), API behaviour (RBAC matrix, workspace isolation, upload rejection paths, size limits, atomicity) and an upload → extract → list flow through the real HTTP API. A separate accuracy track measures precision/recall/F1 of classification on a planted-conflict benchmark (ADR-05).
+Measured results on `782fad8` (backend 4,790 passed, frontend 660 passed, E2E 31 passed and 3 skipped) are in [`docs/testing/`](../testing/README.md). Real PostgreSQL + pgvector and Redis in tests and CI — not sqlite or mocks — because the design depends on database behaviour (CHECK constraints, triggers, HNSW, `FOR UPDATE`). The suite covers units (security, config, validation, storage), database guarantees (schema, migrations up/down, models in sync with migrations), API behaviour (RBAC matrix, workspace isolation, upload rejection paths, size limits, atomicity) and an upload → extract → list flow through the real HTTP API. A separate accuracy track measures precision/recall/F1 of classification on a planted-conflict benchmark (ADR-05).
 
 ---
 
@@ -566,7 +579,7 @@ Real PostgreSQL + pgvector and Redis in tests and CI — not sqlite or mocks —
 | NFR-05 LLM-call reduction | HNSW candidate pre-filter | ✅ |
 | NFR-07 reliability | Retries with backoff; idempotent tasks; visible failures | ✅ |
 | NFR-10 encryption | TLS at the edge, managed DB encryption | ✅ TLS (Caddy) |
-| NFR-11 RBAC | JWT + `require_roles` + workspace scoping | ✅ |
+| NFR-11 RBAC | JWT + permission checks (`requires(...)`) + workspace scoping | ✅ |
 | NFR-12 credential protection | Env-only secrets, `SecretStr`, production start-up checks | ✅ |
 | NFR-13 audit | Append-only trigger-protected `audit_log`; viewing protected requirements logged | ✅ |
 | NFR-14 residency / erasure | See open question Q3 | ⬜ |
@@ -581,7 +594,7 @@ Real PostgreSQL + pgvector and Redis in tests and CI — not sqlite or mocks —
 
 > ADR-14 to ADR-29 (Step 7, revisions 1–5) are listed in `decision-log.md`.
 
-Existing ADR-01 to ADR-07 are in `decision-log.md`. These decisions were made during implementation and are **proposed as ADR-08 to ADR-13**:
+ADR-01 to ADR-07 are in `decision-log.md`. These decisions were made during implementation and are recorded there as **ADR-08 to ADR-13**; ADR-30 to ADR-37 cover hybrid candidates, AI providers, the map snapshot cache, embeddings, one-vs-many classification, the hand-off check and open sign-up:
 
 | # | Decision | Rationale and consequence |
 |---|---|---|
@@ -596,18 +609,18 @@ Existing ADR-01 to ADR-07 are in `decision-log.md`. These decisions were made du
 
 ## 12. Risks, Gaps and Open Questions
 
-| # | Item | Impact | Proposed handling |
-|---|---|---|---|
-| **G1** | No place to record a **failed classification** per pair: `candidate_pairs` has no status column, yet NFR-07 and `api-reference.md` say failures must not be silently dropped | A pair that fails 3 retries would vanish | Add `classification_status` (pending/classified/failed) and `error` to `candidate_pairs` in the Sprint 2 migration (owners: Keval + Parth) |
-| **G2** | `done` is currently set when *extraction* finishes | Wrong once embedding/classification are chained | Move `done` to the last stage; extraction ends at progress 25 |
-| **G3** | `ingest()` returns every non-empty line as a "requirement" | Headings and prose will be sent to the classifier, wasting cost and adding noise (US-02 requires excluding them) | Bansil: plan in `docs/ingestion-design.md` §12. Sprint 1 excludes TOC, headers/footers, headings, fragments and intro-section prose; the remaining prose is flagged for review. Sprint 2 "G3 cleanup" removes it |
-| **G4** | Upload accepts only `.pdf` and `.docx`; the backlog also lists `.txt` and ReqIF | Spec gap | Add parsers; a test fails if the parser registry and the upload allow-list drift apart |
-| **G5** | `failed` documents have no retry endpoint | Users must re-upload | Add `POST /documents/{id}/reprocess` (small, idempotent) |
-| **Q1** | LLM cost and latency are unmeasured | May threaten the 5-minute NFR-01 target | Measure on the benchmark at Checkpoint 1; cache by pair hash |
-| **Q2** | Classification accuracy is unknown until the benchmark exists | Core value proposition | Abhyudit's planted-conflict SRS; track precision/recall/F1 per category |
-| **Q3** | **Erasure vs immutable audit.** NFR-14 wants right-to-erasure; NFR-13 wants an append-only audit log | They pull in opposite directions | Keep requirement *text* out of audit rows (ids and actions only), so deleting content leaves a pseudonymous trail; decide with the team before any real-data pilot |
-| **Q4** | Uploaded files on ephemeral hosts | Worker cannot read API files | Shared volume or object storage in Sprint 5 (§8) |
-| **Q5** | Requirement text is sent to a third-party LLM | Data residency and confidentiality | Make the provider configurable (already) and state the data flow in deployment docs |
+| # | Item | Impact | Proposed handling | Status (3 Dec 2026) |
+|---|---|---|---|---|
+| **G1** | No place to record a **failed classification** per pair: `candidate_pairs` has no status column, yet NFR-07 and `api-reference.md` say failures must not be silently dropped | A pair that fails 3 retries would vanish | Add `classification_status` (pending/classified/failed) and `error` to `candidate_pairs` in the Sprint 2 migration (owners: Keval + Parth) | Closed: `candidate_pairs.classification_status` and `error` (migration `0006`) |
+| **G2** | `done` is currently set when *extraction* finishes | Wrong once embedding/classification are chained | Move `done` to the last stage; extraction ends at progress 25 | Closed by design: `done` means extracted; analysis progress is tracked per analysis run (US-03, `analysis_orchestrator`) |
+| **G3** | `ingest()` returns every non-empty line as a "requirement" | Headings and prose will be sent to the classifier, wasting cost and adding noise (US-02 requires excluding them) | Bansil: plan in `docs/ingestion-design.md` §12. Sprint 1 excludes TOC, headers/footers, headings, fragments and intro-section prose; the remaining prose is flagged for review. Sprint 2 "G3 cleanup" removes it | Closed: segmentation excludes TOC, headers, headings and prose (US-02, `docs/ingestion-design.md`) |
+| **G4** | Upload accepts only `.pdf` and `.docx`; the backlog also lists `.txt` and ReqIF | Spec gap | Add parsers; a test fails if the parser registry and the upload allow-list drift apart | Open: `.txt` and ReqIF uploads are still refused with a clear message |
+| **G5** | `failed` documents have no retry endpoint | Users must re-upload | Add `POST /documents/{id}/reprocess` (small, idempotent) | Open: no reprocess endpoint; a failed document is uploaded again |
+| **Q1** | LLM cost and latency are unmeasured | May threaten the 5-minute NFR-01 target | Measure on the benchmark at Checkpoint 1; cache by pair hash | Partly: LLM calls per run measured ([`one_vs_many.md`](../../eval/reports/one_vs_many.md), [`nli_budget_sim.md`](../../eval/reports/nli_budget_sim.md)); NFR-01 timed rules-only, not with a model |
+| **Q2** | Classification accuracy is unknown until the benchmark exists | Core value proposition | Abhyudit's planted-conflict SRS; track precision/recall/F1 per category | Measured: recall 0.89, strict precision 0.75 on benchmark v2 (`accuracy_hybrid.md` §6) |
+| **Q3** | **Erasure vs immutable audit.** NFR-14 wants right-to-erasure; NFR-13 wants an append-only audit log | They pull in opposite directions | Keep requirement *text* out of audit rows (ids and actions only), so deleting content leaves a pseudonymous trail; decide with the team before any real-data pilot | Open |
+| **Q4** | Uploaded files on ephemeral hosts | Worker cannot read API files | Shared volume or object storage in Sprint 5 (§8) | Closed: one VM, shared uploads volume (§8) |
+| **Q5** | Requirement text is sent to a third-party LLM | Data residency and confidentiality | Make the provider configurable (already) and state the data flow in deployment docs | Open: provider configurable (Gemini, Groq); data flow stated in `ai-providers.md` |
 
 ---
 

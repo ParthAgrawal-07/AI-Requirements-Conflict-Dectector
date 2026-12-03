@@ -8,7 +8,7 @@
 | **Frontend** | Vitest + React Testing Library |
 | **E2E, load, security** | Playwright, load tests, permission and join-code abuse tests |
 | **Testers** | Abhyudit (accuracy, backend) · Affan (E2E, performance, security). Every developer owns the unit tests for their code (D8) |
-| **Status** | Backend, frontend and E2E suites run in CI on every push (all green on `main`, 24 Nov 2026). Measured results in §8. Accuracy harness and CP2 load test merged; mutation testing started 28 Nov |
+| **Status** | Backend, frontend and E2E suites run in CI on every push; all green on `main` at `782fad8` (3 Dec 2026). Measured results in §8; full results and evidence in [`docs/testing/`](../testing/README.md) |
 
 ---
 
@@ -59,7 +59,7 @@ US-10 finding review) and test those like any other owner.
 | US-60 | Confirm the last required brief field | Project becomes `active`; AI-drafted fields stay labelled until confirmed |
 | US-19 | Sign up without a valid join code | Rejected with one generic message (NFR-35) |
 | US-27 | Any route, for every permission × default role | Allowed exactly when the catalogue grants it; another workspace's resource is 404 (ADR-12) |
-| US-25 | Join code that is expired, used up or revoked | Rejected with one generic message; attempts limited to 5/min per IP and account |
+| US-25 | Join code that is expired, used up or revoked | Rejected with one generic message; attempts limited to 10 per 600 s (`JOIN_ATTEMPTS_PER_WINDOW`, `JOIN_ATTEMPT_WINDOW_SECONDS`); a valid code after the limit is still refused |
 | US-05 | Two requirements with contradictory numeric constraints ("2 s" vs "10 s") | Conflicting, both IDs cited |
 | US-05 | Same wording in different sections | Duplicate, not Conflicting |
 | US-05 | A requirement using a vague term ("fast") | Ambiguous with the vague term identified, from the pattern catalogue (DR-07) |
@@ -108,37 +108,29 @@ Accuracy is measured as precision, recall and F1 **per category** on a labelled 
 - WebSocket disconnect: the client re-syncs by REST from its `since` cursor or `graph_revision`.
 - Backups cover requirement data, messages and audit logs; the restore procedure is documented.
 
-## 8. Measured Results (30 Nov 2026, `main` at `57d7906`)
+## 8. Measured Results (`main` at `782fad8`, 3 Dec 2026)
+
+`782fad8` is PR #157, the last merge before the deadline. Full results, history and evidence:
+[`docs/testing/README.md`](../testing/README.md).
 
 | Suite | Tool | Result | Coverage |
 |---|---|---|---|
-| Backend unit + integration | pytest against Postgres+pgvector and Redis | **3,759 passed**, 0 failed, 36 skipped | **93%** statements and branches combined (16,208 statements, 3,302 branches) |
-| Frontend unit + component | Vitest + React Testing Library | **209 passed** in 28 files | **78.7%** statements, **77.9%** branches, 69.9% functions |
-| End-to-end and accessibility | Playwright (`e2e/`: smoke, join → upload, CP1 collaboration, change request, CP2 full loop, axe accessibility) | Green in the E2E workflow on `main` | — |
-| Security | pytest: `tests/security/` (tenant isolation, injection in posts, rate limits, join-code abuse, merge rules) and `tests/realtime/` (WebSocket security, isolation) | Part of the backend run above | — |
-| Load | k6 scripts in `load/` | [`load/reports/cp2.md`](../../load/reports/cp2.md) | — |
-| Accuracy | `eval/` harness on benchmark v2 | [`eval/reports/final.md`](../../eval/reports/final.md): extraction 60/60; rule checks 16/16 rule-labelled reworded conflicts, 0 false positives; live-model precision/recall not run | — |
+| Backend unit + integration | pytest against Postgres+pgvector and Redis | **4,790 passed**, 0 failed (CI, run 46966726048) | **99%** of statements in CI (17,544 statements, 115 missed); **99.34%** statements, **98.27%** branches (3,640 of 3,704), 99.16% combined with branches (local) |
+| Frontend unit + component | Vitest + React Testing Library | **660 passed** in 61 files (CI) | **99.23%** statements, **98.00%** branches, 97.90% functions (local; CI collects none) |
+| End-to-end and accessibility | Playwright (`e2e/`: smoke, join → upload, CP1 collaboration, change request, CP2 full loop, axe accessibility) | **31 passed, 3 skipped** of 34 in CI; the CP2 full loop is skipped without a model key (`E2E_LLM`) | — |
+| Security | pytest: `tests/security/` (tenant isolation, injection in posts, rate limits, join-code abuse, merge rules) and `tests/realtime/`; `pip-audit` | Part of the backend run; `pip-audit` finds no known vulnerabilities | — |
+| Mutation | mutmut (backend), Stryker (frontend), on code equal to `57d7906` | Backend **73.9%** over 10 modules (695 of 941); frontend **79.67%** over 9 files (388 of 487) | — |
+| Load | k6 scripts in `load/` | Re-run on `9018402`, rules-only: NFR-24, -25, -26, -32 pass; the snapshot under a reconnect storm misses NFR-02 (p95 5.59 s vs 2 s) — [`load_test_summary.md`](../testing/evidence/load/load_test_summary.md), earlier [`load/reports/cp2.md`](../../load/reports/cp2.md) | — |
+| Accuracy | `eval/` harness on benchmark v2 | Live model ([`accuracy_hybrid.md`](../../eval/reports/accuracy_hybrid.md) §6): recall 73/82 = 0.89, strict precision 0.75, Dependent weak (held-out F1 0.55). Extraction 60/60; rule checks 16/16 rule-labelled reworded conflicts, 0 false positives ([`final.md`](../../eval/reports/final.md)) | — |
 
-**Coverage is not 100%.** Work toward it is on branches that are not merged: `test/parth-coverage` brings
-`app/core/tasks.py`, `app/graph/preview.py`, the `app/embeddings` package and
-`app/classification/llm_client.py` to 100% statement and branch coverage (and removes the unreachable
-`AnthropicTransport`, ADR-31); per-area branches cover further services, API, graph, classification and
-frontend modules. Three developer-only frontend pages are meant to be excluded from frontend coverage:
-`MapSpike.tsx` (Sprint 0 spike), `Prototypes.tsx` (US-22 low-fidelity prototypes) and `KitPage.tsx`
-(component kit preview).
+**Coverage is not 100%.** The remaining backend statements are mostly code merged on 1–2 Dec (#134, #138, #147,
+#153); the per-module list is in [`docs/testing/README.md`](../testing/README.md#backend-modules-below-100-of-statements-ci).
+The frontend excludes three developer-only pages (`MapSpike.tsx`, `Prototypes.tsx`, `KitPage.tsx`) and two
+type-only modules from coverage (`frontend/vite.config.ts`).
 
-**Mutation testing** (mutmut 2.5.1, five core backend modules, run 1 with the tests on `main`):
+**Not done:** a manual WCAG 2.1 AA audit (the automated axe checks run in E2E), the 30-suggestion correctness study
+(NFR-36, needs human raters), and the US-22 usability-session numbers.
 
-| Module | Mutants | Score |
-|---|---|---|
-| `app/ingestion/segmentation/rules.py` | 36 | 86.1% |
-| `app/core/security.py` | 84 | 79.8% |
-| `app/lint/engine.py` | 56 | 60.7% |
-| `app/consequences/risk.py` | 37 | 51.4% |
-| `app/core/permissions.py` (catalogue tests only) | 215 | 2.8% |
-
-Surviving mutants in the lint engine and risk rules were boundary-value gaps (quality bands at 80 and 50,
-affected counts at 3 and 10); tests that kill them are written on `test/parth-coverage` (not merged).
-`permissions.py` is checked by the permission matrix tests, which run 1 did not use; a re-run with them was
-not completed. Remaining survivors are equivalent mutants (type aliases, `frozen=` on dataclasses, `@cache`).
-Frontend mutation testing (Stryker) was not run.
+**Earlier measurements** (30 Nov, `57d7906`): backend 3,759 passed, 93% statements and branches; frontend 209
+passed, 78.7% statements. Mutation run 1 (five modules, tests on `main`) is superseded by the 10-module run above;
+detail in [`mutation_testing.md`](../testing/evidence/mutation_testing.md).

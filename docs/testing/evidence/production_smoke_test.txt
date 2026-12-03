@@ -1,0 +1,18 @@
+Production smoke test, run 2 Dec 2026 against https://rcd-demo.indiasouthcentral.cloudapp.azure.com
+Command (in e2e/): E2E_PRODUCTION=1 E2E_BASE_URL=<site> E2E_API_URL=<site> E2E_SMOKE_EMAIL=<real account> E2E_SMOKE_PASSWORD=<...> npm run test:smoke
+Run at 14:34 IST (09:04 UTC). The live site was then running main at 9018402 (#138; its Azure deploy finished about 07:46 UTC).
+Spec: e2e/smoke.spec.ts from the 57d7906 tree, Playwright 1.48.2, Chromium. API is served on the same host (Caddyfile routes /api/*, /ws, /health to the backend).
+
+Running 9 tests using 1 worker
+
+  ok 1 [chromium] › smoke.spec.ts:13:5 › the API is healthy (584ms)
+  ok 2 [chromium] › smoke.spec.ts:18:5 › the API is ready: database and Redis answer (252ms)
+  ok 3 [chromium] › smoke.spec.ts:24:5 › a signed-out visitor is sent to sign in (6.5s)
+  ok 4 [chromium] › smoke.spec.ts:30:5 › a deep link survives a reload: the server falls back to the app (4.3s)
+  ok 5 [chromium] › smoke.spec.ts:36:5 › the component kit renders (3.4s)
+  ok 6 [chromium] › smoke.spec.ts:42:5 › the API refuses without a token, in the standard error shape, and leaks nothing (121ms)
+  ok 7 [chromium] › smoke.spec.ts:53:5 › a wrong password is refused without saying which part was wrong (572ms)
+  ok 8 [chromium] › smoke.spec.ts:63:5 › production hides the API docs and schema (197ms)
+  ok 9 [chromium] › smoke.spec.ts:69:5 › a member signs in and reaches their workspace (5.5s)
+
+  9 passed (26.9s)

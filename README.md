@@ -161,7 +161,7 @@ Still weak: precision is 0.75 because the wider net also flags pairs nobody labe
 | AI and NLP | Google Gemini, Groq, Sentence-Transformers (`all-MiniLM-L6-v2`), pgvector, spaCy |
 | Documents | PyMuPDF and python-docx to read SRS files; DOCX, PDF and Markdown export |
 | Data | PostgreSQL 16 with pgvector |
-| Testing | pytest (2,200+ test functions, 3,600+ cases with parameters), Vitest + React Testing Library, Playwright, k6 |
+| Testing | pytest, Vitest + React Testing Library, Playwright, k6 ([latest results](docs/testing/README.md)) |
 | Delivery | Docker Compose, GitHub Actions, Caddy, deployed to an Azure VM whenever code on `main` changes |
  
 ## Try it
@@ -244,7 +244,7 @@ docs/                   specifications, design, contracts, planning, QA and wire
  
 ## Project status
  
-**Sprint 7 (release week)** — IT314 Autumn 2026–27. Checked against `main` on 30 Nov 2026; detail in
+**Complete** — IT314 Autumn 2026–27. Final submission on 3 Dec 2026, against `main` at `782fad8` (#157); detail in
 [`docs/engineering/project-status.md`](docs/engineering/project-status.md).
  
 - [x] Requirements (FR-01–FR-107, NFR-01–NFR-39, DR-01–DR-25), 61-story backlog, sprint plan (revision 5)
@@ -254,7 +254,10 @@ docs/                   specifications, design, contracts, planning, QA and wire
 - [x] Sprint 4: issues, raise a concern, PR-style change requests with consequence checks, review and merge, version history
 - [x] Sprint 5 (Checkpoint 2): AI suggestions with feedback, decision rules, rule-based cross-checks, notifications, dashboard, baselines
 - [x] Sprint 6: LLM-generated updated SRS with fidelity check, DOCX/PDF/Markdown export, open-items report, compliance protection, severity, timeline, change log, map preview and time slider, discussion and votes
-- [x] Deployment: Azure VM, deploy on push to `main`
+- [x] Deployment: Azure VM, deploy on push to `main` once backend CI, frontend CI and E2E pass
+- [x] Sprint 7 final push (#131–#157): post-review fixes, hybrid candidates and the hand-off check, open sign-up, coverage, CohereSpace rebrand
+- [x] Tests on `782fad8`: backend 4,790 passed (99% statements), frontend 660 passed (99.23% statements, 98.00% branches), E2E 31 passed / 3 skipped — [test results](docs/testing/README.md)
+- [x] Final submission (3 Dec 2026): sprint details and testing documents in [`docs/final-submission/`](docs/final-submission/README.md)
 - [ ] Final demo (Week 14)
  
 ## Documentation
@@ -284,7 +287,8 @@ most people need:
   [clarification and impact design](docs/clarification-impact-design.md)
 - **Decisions**: the [decision log](docs/engineering/decision-log.md), 37 short records of what we
   chose and why
-- **Quality**: [test plan](docs/engineering/test-plan.md), [QA checklists](docs/qa/),
+- **Quality**: [test results and evidence](docs/testing/README.md), [test plan](docs/engineering/test-plan.md),
+  [final-submission testing documents](docs/final-submission/README.md), [QA checklists](docs/qa/),
   [usability sessions](docs/usability/s2-sessions.md), [technical spikes](docs/spikes/) and
   [sample SRS fixtures](sample_docs/)
 - **Running it**: [DevOps guide](docs/engineering/devops-guide.md) and

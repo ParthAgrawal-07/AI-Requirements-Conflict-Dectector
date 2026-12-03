@@ -6,7 +6,7 @@
 |---|---|
 | **Source** | [`IT314_RCD_Sprint_Plan_v5.md`](../planning/v5/IT314_RCD_Sprint_Plan_v5.md) §3–§4; story detail in [`IT314_RCD_Product_Backlog_v5.md`](../planning/v5/IT314_RCD_Product_Backlog_v5.md) |
 | **Replaces** | The earlier 60-task list (T01–T60) for the old 6-sprint, 94-point plan |
-| **Status legend** | ✅ on `main` (merged PRs). Checked against `main` at `57d7906` on 30 Nov 2026 |
+| **Status legend** | ✅ on `main` (merged PRs). Checked against `main` at `782fad8` on 3 Dec 2026; Sprint 7 final-push PRs in [`history.md`](history.md#sprint-7--release-and-final-push-30-nov--2-dec-2026) |
 
 ---
 
@@ -132,6 +132,12 @@ No stretch item. **Feature freeze at the end of Week 13**; anything unfinished r
 | 4 | Demo script and two rehearsals | Pranshu, Abhijeet |
 | 4–5 | Final report: accuracy, load, usability, retrospective, extensions | Madhav, Heet, Keval |
 | 5 | **Final demo** | All |
+
+**Outcome:** 25 PRs merged 30 Nov – 2 Dec (#131–#157): fixes from the post-Sprint-6 review, AI-quality work
+(ADR-34 to ADR-36), open sign-up (ADR-37), coverage and the CohereSpace rebrand. Each merge deployed to the Azure VM
+after CI, frontend CI and E2E passed; the last is #157 (`782fad8`). The submission documents are in
+[`docs/final-submission/`](../final-submission/README.md) and the measured test results in
+[`docs/testing/`](../testing/README.md).
 
 ## 4. Dependency Notes
 
