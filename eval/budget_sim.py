@@ -164,6 +164,20 @@ def simulate(
     )
 
 
+def fusion(
+    items: list[dict[str, Any]], signals: tuple[str, ...]
+) -> Callable[[dict[str, Any]], float]:
+    """Reciprocal-rank fusion of ``signals`` within each analysis (``app.embeddings.nli``)."""
+    fused: dict[Key, float] = {}
+    for style in pe.STYLES:
+        mine = [i for i in items if i["style"] == style]
+        for signal in signals:
+            for rank, i in enumerate(sorted(mine, key=lambda i: -i[signal]), 1):
+                key = (i["style"], i["a"], i["b"])
+                fused[key] = fused.get(key, 0.0) + 1 / (RRF_K + rank)
+    return lambda i: fused[(i["style"], i["a"], i["b"])]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -183,6 +197,7 @@ def main() -> None:
         item["nli_v2"] = v2[key]["contradiction"]
         item["nli_zero"] = zero[key]["contradiction"]
         item["dup_zero"] = zero[key]["mutual_entailment"]
+        item["dup_v2"] = v2[key]["mutual_entailment"]
     world = World()
 
     orders: dict[str, Callable[[dict[str, Any]], float]] = {
@@ -194,16 +209,13 @@ def main() -> None:
     # Reciprocal-rank fusion: one order serving each category's best signal — v2 for conflicts,
     # zero-shot mutual entailment for duplicates, similarity for dependencies (a Dependent verdict
     # only stands above the similarity threshold, ADR-35, so similar pairs are where they are).
-    fused: dict[Key, float] = {}
-    for style in pe.STYLES:
-        mine = [i for i in items if i["style"] == style]
-        for signal in ("nli_v2", "dup_zero", "similarity"):
-            for rank, i in enumerate(sorted(mine, key=lambda i: -i[signal]), 1):
-                key = (i["style"], i["a"], i["b"])
-                fused[key] = fused.get(key, 0.0) + 1 / (RRF_K + rank)
-    orders["fusion: v2 + zero-shot duplicate + similarity"] = lambda i: fused[
-        (i["style"], i["a"], i["b"])
-    ]
+    orders["fusion: v2 + zero-shot duplicate + similarity"] = fusion(
+        items, ("nli_v2", "dup_zero", "similarity")
+    )
+    # ADR-38, the order the app uses: one model only (v2's own mutual entailment for duplicates).
+    orders["fusion: v2 + v2 duplicate + similarity (app, ADR-38)"] = fusion(
+        items, ("nli_v2", "dup_v2", "similarity")
+    )
     results: list[dict[str, Any]] = []
     for name, order in orders.items():
         for budget in BUDGETS:
