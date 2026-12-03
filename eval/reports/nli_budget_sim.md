@@ -26,6 +26,10 @@
 | fusion: v2 + zero-shot duplicate + similarity | 50% | 186 | 61 | 15/15 (0.79) | 11/14 (1.00) | 4/10 (0.44) |
 | fusion: v2 + zero-shot duplicate + similarity | 75% | 279 | 72 | 15/15 (0.79) | 11/14 (1.00) | 5/10 (0.50) |
 | fusion: v2 + zero-shot duplicate + similarity | 100% | 372 | 81 | 15/15 (0.79) | 11/14 (1.00) | 5/10 (0.50) |
+| fusion: v2 + v2 duplicate + similarity (app, ADR-38) | 25% | 93 | 42 | 12/15 (0.92) | 11/14 (1.00) | 4/10 (0.57) |
+| fusion: v2 + v2 duplicate + similarity (app, ADR-38) | 50% | 186 | 57 | 15/15 (0.88) | 11/14 (1.00) | 4/10 (0.44) |
+| fusion: v2 + v2 duplicate + similarity (app, ADR-38) | 75% | 279 | 70 | 15/15 (0.79) | 11/14 (1.00) | 5/10 (0.50) |
+| fusion: v2 + v2 duplicate + similarity (app, ADR-38) | 100% | 372 | 82 | 15/15 (0.79) | 11/14 (1.00) | 5/10 (0.50) |
 | random (mean of 50) | 25% | 93 | 45 | 9.1/15 (0.90) | 2.7/14 (0.98) | 1.1/10 (0.44) |
 | random (mean of 50) | 50% | 186 | 64 | 11.0/15 (0.85) | 5.7/14 (1.00) | 2.3/10 (0.52) |
 | random (mean of 50) | 75% | 279 | 75 | 13.0/15 (0.83) | 8.5/14 (1.00) | 3.6/10 (0.48) |
@@ -55,6 +59,10 @@
 | fusion: v2 + zero-shot duplicate + similarity | 50% | 186 | 61 | 9/10 (0.69) | 4/4 (1.00) | 3/4 (0.43) |
 | fusion: v2 + zero-shot duplicate + similarity | 75% | 279 | 72 | 10/10 (0.71) | 4/4 (1.00) | 3/4 (0.43) |
 | fusion: v2 + zero-shot duplicate + similarity | 100% | 372 | 81 | 10/10 (0.71) | 4/4 (1.00) | 3/4 (0.43) |
+| fusion: v2 + v2 duplicate + similarity (app, ADR-38) | 25% | 93 | 42 | 9/10 (0.82) | 4/4 (1.00) | 1/4 (0.25) |
+| fusion: v2 + v2 duplicate + similarity (app, ADR-38) | 50% | 186 | 57 | 9/10 (0.69) | 4/4 (1.00) | 2/4 (0.33) |
+| fusion: v2 + v2 duplicate + similarity (app, ADR-38) | 75% | 279 | 70 | 10/10 (0.71) | 4/4 (1.00) | 3/4 (0.43) |
+| fusion: v2 + v2 duplicate + similarity (app, ADR-38) | 100% | 372 | 82 | 10/10 (0.71) | 4/4 (1.00) | 3/4 (0.43) |
 | random (mean of 50) | 25% | 93 | 45 | 7.8/10 (0.89) | 1.1/4 (0.72) | 0.7/4 (0.41) |
 | random (mean of 50) | 50% | 186 | 64 | 8.3/10 (0.81) | 2.0/4 (0.94) | 1.4/4 (0.40) |
 | random (mean of 50) | 75% | 279 | 75 | 9.3/10 (0.76) | 3.0/4 (0.98) | 2.2/4 (0.42) |
@@ -69,3 +77,4 @@
 | zero-shot contradiction | 8 | 1 |
 | v2 conflict or zero-shot duplicate | 1 | 1 |
 | fusion: v2 + zero-shot duplicate + similarity | 16 | 1 |
+| fusion: v2 + v2 duplicate + similarity (app, ADR-38) | 10 | 3 |
