@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { ProjectUsageNotice, UsageChip } from "../features/usage/UsagePanel";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { ChannelList } from "../features/channels/ChannelList";
 import { Bell } from "../features/notifications/Bell";
@@ -61,6 +62,7 @@ export function AppShell() {
         </NavLink>
         <ProjectSwitcher workspaceId={workspaceId} projectId={projectId} />
         <div className="topbar-spacer" />
+        <UsageChip workspaceId={workspaceId} projectId={projectId} />
         <NavLink to="/help" className="nav-link topbar-help" title="Help and documentation">
           ? Help
         </NavLink>
@@ -136,6 +138,7 @@ export function AppShell() {
       </nav>
 
       <main className="main" id="main">
+        {workspaceId && projectId && <ProjectUsageNotice projectId={projectId} />}
         <Outlet />
       </main>
     </div>
